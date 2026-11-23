@@ -1,0 +1,362 @@
+/* Free IPTV Player – core: networking, M3U / Xtream parsing, merge, storage.
+   Plain ES2015 + Promises (no async/await) so it runs on older Samsung / LG TVs. */
+var Core = (function () {
+  'use strict';
+  var NO_GROUP = 'Uncategorized';
+
+  // ───────────────────────── networking ─────────────────────────
+  function friendly(status, url) {
+    if (status === 0) return 'Cannot connect to the server (no internet, wrong address, or the request was blocked).';
+    if (status === 401 || status === 403)
+      return 'Access denied (HTTP ' + status + ').\nWrong username/password, expired subscription, too many devices, or the provider blocks this IP.';
+    if (status === 404) return 'Not found (HTTP 404) – check the server address / link.';
+    if (status >= 500 || status === 512 || status === 884) return 'Server error (HTTP ' + status + ') – provider problem, try again later.';
+    return 'HTTP error ' + status;
+  }
+
+  function httpGet(url, progress, timeoutMs) {
+    return new Promise(function (resolve, reject) {
+      var x = new XMLHttpRequest();
+      x.open('GET', url, true);
+      x.timeout = timeoutMs || 90000;
+      x.onprogress = function (e) {
+        if (progress && e.loaded) progress('Downloading… ' + (e.loaded / 1048576).toFixed(1) + ' MB');
+      };
+      x.onload = function () {
+        if (x.status >= 200 && x.status < 300 || (x.status === 0 && x.responseText)) {
+          if (!x.responseText || !x.responseText.trim()) reject(new Error('The server returned an empty response (account expired or blocked?).'));
+          else resolve(x.responseText);
+        } else reject(new Error(friendly(x.status, url)));
+      };
+      x.onerror = function () { reject(new Error(friendly(0, url))); };
+      x.ontimeout = function () { reject(new Error('The server did not answer in time (timeout).')); };
+      x.send();
+    });
+  }
+
+  function httpJson(url, progress) {
+    return httpGet(url, progress).then(function (t) {
+      try { return JSON.parse(t); } catch (e) { throw new Error('The server did not return valid data:\n' + t.slice(0, 200)); }
+    });
+  }
+
+  function asList(x) {
+    if (Array.isArray(x)) return x;
+    if (x && typeof x === 'object') return Object.keys(x).map(function (k) { return x[k]; });
+    return [];
+  }
+
+  // ───────────────────────── model ─────────────────────────
+  function newGroup(name, section, custom, orig) {
+    return { name: name, orig_name: orig || (section + ':' + name), section: section || 'live',
+      hidden: false, locked: false, custom: !!custom, channels: [] };
+  }
+
+  function newChannel(name, url, key, logo, extra) {
+    var c = { name: name, orig_name: name, key: key, url: url, logo: logo || '', tvg_id: '', tvg_name: '',
+      opts: [], hidden: false, stream_id: null, series_id: null };
+    if (extra) for (var k in extra) if (extra.hasOwnProperty(k)) c[k] = extra[k];
+    return c;
+  }
+
+  function urlSection(url) {
+    var p = url.toLowerCase().split('?')[0];
+    if (p.indexOf('/movie/') >= 0) return 'movie';
+    if (p.indexOf('/series/') >= 0) return 'series';
+    return 'live';
+  }
+
+  // ───────────────────────── M3U ─────────────────────────
+  var ATTR_RE = /([A-Za-z0-9_-]+)="([^"]*)"/g;
+
+  function splitExtinf(line) {
+    var q = false;
+    for (var i = 0; i < line.length; i++) {
+      var ch = line.charAt(i);
+      if (ch === '"') q = !q;
+      else if (ch === ',' && !q) return [line.slice(0, i), line.slice(i + 1).trim()];
+    }
+    return [line, ''];
+  }
+
+  function parseM3U(text) {
+    var groups = [], byKey = {}, seen = {};
+    var info = null, extgrp = null, opts = [];
+    var lines = text.split(/\r?\n/);
+    for (var i = 0; i < lines.length; i++) {
+      var line = lines[i].replace(/^﻿/, '').trim();
+      if (!line) continue;
+      var up = line.slice(0, 11).toUpperCase();
+      if (up.indexOf('#EXTINF') === 0) {
+        var parts = splitExtinf(line), attrs = {}, m;
+        ATTR_RE.lastIndex = 0;
+        while ((m = ATTR_RE.exec(parts[0]))) attrs[m[1].toLowerCase()] = m[2];
+        info = { name: parts[1] || attrs['tvg-name'] || 'No name', logo: attrs['tvg-logo'] || '',
+          tvg_id: attrs['tvg-id'] || '', tvg_name: attrs['tvg-name'] || '', group: (attrs['group-title'] || '').trim() };
+        extgrp = null; opts = [];
+      } else if (up.indexOf('#EXTGRP:') === 0) {
+        extgrp = line.slice(8).trim();
+      } else if (up.indexOf('#EXTVLCOPT:') === 0) {
+        opts.push(line.slice(11).trim());
+      } else if (line.charAt(0) === '#') {
+        continue;
+      } else {
+        if (!info) info = { name: line.replace(/\/$/, '').split('/').pop() || line, logo: '', tvg_id: '', tvg_name: '', group: '' };
+        var section = urlSection(line);
+        var gname = info.group || extgrp || NO_GROUP;
+        var gkey = section + ':' + gname;
+        if (!byKey[gkey]) { byKey[gkey] = newGroup(gname, section); groups.push(byKey[gkey]); }
+        var sk = gkey + '\x1f' + info.name;
+        var n = seen[sk] || 0; seen[sk] = n + 1;
+        byKey[gkey].channels.push(newChannel(info.name, line, sk + '\x1f' + n, info.logo,
+          { tvg_id: info.tvg_id, tvg_name: info.tvg_name, opts: opts.slice() }));
+        info = null; extgrp = null; opts = [];
+      }
+    }
+    return groups;
+  }
+
+  function checkM3U(text) {
+    var head = text.replace(/^﻿/, '').trim().slice(0, 5000).toUpperCase();
+    if (head.indexOf('#EXTM3U') !== 0 && head.indexOf('#EXTINF') < 0)
+      throw new Error('This is not an M3U playlist. The server answered:\n\n' + (text.trim().slice(0, 200) || '(empty)'));
+    return text;
+  }
+
+  function exportM3U(groups) {
+    var q = function (s) { return String(s).replace(/"/g, "'"); };
+    var out = ['#EXTM3U'];
+    groups.forEach(function (g) {
+      if (g.hidden) return;
+      g.channels.forEach(function (c) {
+        if (c.hidden || !c.url) return;
+        var a = [];
+        if (c.tvg_id) a.push('tvg-id="' + q(c.tvg_id) + '"');
+        if (c.tvg_name) a.push('tvg-name="' + q(c.tvg_name) + '"');
+        if (c.logo) a.push('tvg-logo="' + q(c.logo) + '"');
+        a.push('group-title="' + q(g.name) + '"');
+        out.push('#EXTINF:-1 ' + a.join(' ') + ',' + c.name);
+        (c.opts || []).forEach(function (o) { out.push('#EXTVLCOPT:' + o); });
+        out.push(c.url);
+      });
+    });
+    return out.join('\n') + '\n';
+  }
+
+  // ───────────────────────── Xtream ─────────────────────────
+  function parseXtreamUrl(url) {
+    var m = /^(https?:\/\/[^\/?#]+)\/(?:get|player_api)\.php\?(.*)$/i.exec(url.trim());
+    if (!m) return null;
+    var q = {};
+    m[2].split('&').forEach(function (kv) {
+      var p = kv.split('=');
+      try { q[decodeURIComponent(p[0])] = decodeURIComponent((p[1] || '').replace(/\+/g, ' ')); } catch (e) { /* ignore */ }
+    });
+    if (!q.username || !q.password) return null;
+    return { type: 'xtream', server: m[1], user: q.username, pass: q.password };
+  }
+
+  function xtBase(src) {
+    return { base: src.server.replace(/\/+$/, ''), u: encodeURIComponent(src.user), p: encodeURIComponent(src.pass) };
+  }
+  function xtApi(src) { var b = xtBase(src); return b.base + '/player_api.php?username=' + b.u + '&password=' + b.p; }
+  function xtM3U(src) { var b = xtBase(src); return b.base + '/get.php?username=' + b.u + '&password=' + b.p + '&type=m3u_plus&output=ts'; }
+
+  function xtreamLoad(src, progress) {
+    var b = xtBase(src), api = xtApi(src), msg = '';
+    progress('Logging in…');
+    return httpJson(api).then(function (info) {
+      var ui = info && info.user_info;
+      if (!ui || String(ui.auth) === '0') { var e = new Error('Login failed – wrong username / password, or the account is not active.'); e.auth = true; throw e; }
+      var exp = ui.exp_date, expTxt = (exp && /^\d+$/.test(String(exp))) ? new Date(parseInt(exp, 10) * 1000).toISOString().slice(0, 10) : 'never';
+      if (String(ui.status || '').toLowerCase() !== 'active') { var e2 = new Error('Account status: ' + ui.status + ' (expires: ' + expTxt + ').'); e2.auth = true; throw e2; }
+      msg = 'Account ' + ui.status + ' · expires ' + expTxt + ' · max connections ' + (ui.max_connections || '?');
+      var plan = [['live', 'get_live_categories', 'get_live_streams', 'Live TV'],
+        ['movie', 'get_vod_categories', 'get_vod_streams', 'Movies'],
+        ['series', 'get_series_categories', 'get_series', 'Series']];
+      var groups = [];
+      return plan.reduce(function (p, step) {
+        return p.then(function () {
+          var section = step[0], label = step[3], cats;
+          progress('Loading ' + label + ' categories…');
+          return httpJson(api + '&action=' + step[1]).then(function (c) {
+            cats = asList(c);
+            progress('Loading ' + label + '…');
+            return httpJson(api + '&action=' + step[2], function (t) { progress(label + ': ' + t); });
+          }).then(function (streams) {
+            streams = asList(streams);
+            var byId = {}, secGroups = [], seen = {};
+            cats.forEach(function (c) {
+              if (!c || typeof c !== 'object') return;
+              var g = newGroup(String(c.category_name || NO_GROUP).trim(), section);
+              byId[String(c.category_id)] = g; secGroups.push(g);
+            });
+            streams.forEach(function (s) {
+              if (!s || typeof s !== 'object') return;
+              var g = byId[String(s.category_id)];
+              if (!g) {
+                g = byId.__none__;
+                if (!g) { g = byId.__none__ = newGroup(NO_GROUP, section); secGroups.push(g); }
+              }
+              var name = String(s.name || 'No name').trim();
+              var sk = g.orig_name + '\x1f' + name, n = seen[sk] || 0; seen[sk] = n + 1;
+              var key = sk + '\x1f' + n;
+              if (section === 'live') {
+                g.channels.push(newChannel(name, b.base + '/live/' + b.u + '/' + b.p + '/' + s.stream_id + '.ts', key,
+                  s.stream_icon || '', { tvg_id: s.epg_channel_id || '', tvg_name: name, stream_id: s.stream_id }));
+              } else if (section === 'movie') {
+                g.channels.push(newChannel(name, b.base + '/movie/' + b.u + '/' + b.p + '/' + s.stream_id + '.' + (s.container_extension || 'mp4'),
+                  key, s.stream_icon || '', { stream_id: s.stream_id }));
+              } else {
+                g.channels.push(newChannel(name, '', key, s.cover || '', { series_id: s.series_id }));
+              }
+            });
+            secGroups.forEach(function (g) { if (g.channels.length) groups.push(g); });
+          }).catch(function (err) {
+            if (section === 'live') throw err; // movies / series are optional
+          });
+        });
+      }, Promise.resolve()).then(function () { return { groups: groups, msg: msg }; });
+    });
+  }
+
+  function xtVodInfo(src, id) {
+    return httpJson(xtApi(src) + '&action=get_vod_info&vod_id=' + id).then(function (d) { return (d && d.info) || {}; });
+  }
+
+  function xtSeriesInfo(src, id) {
+    var b = xtBase(src);
+    return httpJson(xtApi(src) + '&action=get_series_info&series_id=' + id).then(function (d) {
+      var eps = d && d.episodes, seasons = [];
+      if (Array.isArray(eps)) eps.forEach(function (l, i) { seasons.push([String(i + 1), l]); });
+      else if (eps && typeof eps === 'object') {
+        Object.keys(eps).sort(function (a, c) { return (parseInt(a, 10) || 0) - (parseInt(c, 10) || 0); })
+          .forEach(function (k) { seasons.push([k, eps[k]]); });
+      }
+      var out = [];
+      seasons.forEach(function (s) {
+        var items = [];
+        asList(s[1]).forEach(function (e) {
+          if (!e || typeof e !== 'object') return;
+          var num = e.episode_num != null ? e.episode_num : '?';
+          items.push({ label: 'E' + num + ' · ' + (e.title || ('Episode ' + num)), id: String(e.id),
+            url: b.base + '/series/' + b.u + '/' + b.p + '/' + e.id + '.' + (e.container_extension || 'mp4') });
+        });
+        if (items.length) out.push({ season: s[0], episodes: items });
+      });
+      return { info: (d && d.info) || {}, seasons: out };
+    });
+  }
+
+  function b64utf8(s) {
+    try { return decodeURIComponent(escape(atob(s))); } catch (e) { return s; }
+  }
+
+  function xtShortEpg(src, id) {
+    return httpJson(xtApi(src) + '&action=get_short_epg&stream_id=' + id + '&limit=3').then(function (d) {
+      return asList(d && d.epg_listings).map(function (e) {
+        return String(e.start || '').slice(11, 16) + '–' + String(e.end || '').slice(11, 16) + '  ' + b64utf8(e.title || '');
+      });
+    });
+  }
+
+  function loadSource(src, progress) {
+    if (src.type === 'xtream') {
+      return xtreamLoad(src, progress).catch(function (apiErr) {
+        if (apiErr.auth) throw apiErr;
+        progress('Xtream API failed, trying the M3U link…');
+        return httpGet(xtM3U(src), progress, 180000).then(function (t) {
+          return { groups: parseM3U(checkM3U(t)), msg: 'Loaded via M3U link' };
+        }).catch(function (m3uErr) {
+          throw new Error('Xtream API: ' + apiErr.message + '\n\nM3U link: ' + m3uErr.message);
+        });
+      });
+    }
+    progress('Loading playlist…');
+    return httpGet(src.location, progress, 180000).then(function (t) {
+      return { groups: parseM3U(checkM3U(t)), msg: 'Playlist loaded' };
+    });
+  }
+
+  function mergeLibrary(old, fresh) {
+    var newAll = {}, used = {}, result = [], byOrig = {}, added = 0;
+    fresh.forEach(function (g) { g.channels.forEach(function (c) { newAll[c.key] = c; }); });
+    old.forEach(function (og) {
+      var kept = [];
+      og.channels.forEach(function (oc) {
+        var nc = newAll[oc.key];
+        if (nc && !used[oc.key]) {
+          used[oc.key] = 1;
+          ['url', 'logo', 'tvg_id', 'tvg_name', 'opts', 'stream_id', 'series_id'].forEach(function (k) { oc[k] = nc[k]; });
+          kept.push(oc);
+        }
+      });
+      og.channels = kept;
+      if (kept.length || og.custom) { result.push(og); if (!byOrig[og.orig_name]) byOrig[og.orig_name] = og; }
+    });
+    fresh.forEach(function (ng) {
+      ng.channels.forEach(function (nc) {
+        if (used[nc.key]) return;
+        used[nc.key] = 1;
+        var t = byOrig[ng.orig_name];
+        if (!t) { t = newGroup(ng.name, ng.section, false, ng.orig_name); result.push(t); byOrig[ng.orig_name] = t; }
+        t.channels.push(nc); added++;
+      });
+    });
+    return { groups: result, added: added };
+  }
+
+  function describeSource(src) {
+    if (!src) return '';
+    var host = function (u) { var m = /^https?:\/\/([^\/:?#]+)/i.exec(u || ''); return m ? m[1] : u; };
+    return src.type === 'xtream' ? 'Xtream · ' + src.user + ' @ ' + host(src.server) : 'M3U · ' + host(src.location);
+  }
+
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function fmtMs(ms) {
+    var s = Math.max(0, Math.floor((ms || 0) / 1000));
+    return s >= 3600 ? Math.floor(s / 3600) + ':' + pad(Math.floor(s % 3600 / 60)) + ':' + pad(s % 60)
+      : Math.floor(s / 60) + ':' + pad(s % 60);
+  }
+
+  // ───────────────────────── storage (IndexedDB, localStorage fallback) ─────────────────────────
+  var dbp = null;
+  function openDb() {
+    if (!dbp) dbp = new Promise(function (res, rej) {
+      if (!window.indexedDB) { rej(new Error('no indexedDB')); return; }
+      var r = indexedDB.open('freeiptv', 1);
+      r.onupgradeneeded = function () { r.result.createObjectStore('kv'); };
+      r.onsuccess = function () { res(r.result); };
+      r.onerror = function () { rej(r.error); };
+    });
+    return dbp;
+  }
+  function req(mode, fn) {
+    return openDb().then(function (db) {
+      return new Promise(function (res, rej) {
+        var r = fn(db.transaction('kv', mode).objectStore('kv'));
+        r.onsuccess = function () { res(r.result); };
+        r.onerror = function () { rej(r.error); };
+      });
+    });
+  }
+  var store = {
+    get: function (k) {
+      return req('readonly', function (s) { return s.get(k); }).catch(function () {
+        try { return JSON.parse(localStorage.getItem('fi_' + k)); } catch (e) { return null; }
+      });
+    },
+    set: function (k, v) {
+      return req('readwrite', function (s) { return s.put(v, k); }).catch(function () {
+        try { localStorage.setItem('fi_' + k, JSON.stringify(v)); } catch (e) { /* full */ }
+      });
+    },
+    del: function (k) {
+      return req('readwrite', function (s) { return s['delete'](k); }).catch(function () { localStorage.removeItem('fi_' + k); });
+    }
+  };
+
+  return { httpGet: httpGet, httpJson: httpJson, parseM3U: parseM3U, exportM3U: exportM3U, parseXtreamUrl: parseXtreamUrl,
+    xtBase: xtBase, xtVodInfo: xtVodInfo, xtSeriesInfo: xtSeriesInfo, xtShortEpg: xtShortEpg, loadSource: loadSource,
+    mergeLibrary: mergeLibrary, newGroup: newGroup, describeSource: describeSource, fmtMs: fmtMs, store: store };
+})();

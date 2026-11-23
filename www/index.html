@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Free IPTV Player</title>
+<link rel="stylesheet" href="style.css">
+<script>
+  // Samsung Tizen: load the TV APIs (AVPlay, remote keys) only on the TV
+  if (/Tizen/i.test(navigator.userAgent)) document.write('<script src="$WEBAPIS/webapis/webapis.js"><\/script>');
+</script>
+</head>
+<body>
+<div id="app">
+
+  <!-- ═════════ HOME ═════════ -->
+  <section id="s-home" class="screen">
+    <header class="home-top">
+      <div class="logo">▶ Free IPTV Player</div>
+      <div id="home-pl" class="sub"></div>
+      <div class="spacer"></div>
+      <div id="clock" class="clock"></div>
+    </header>
+    <div class="tiles">
+      <div class="tile" data-f data-zone="tiles" data-act="section" data-arg="live"><div class="ti">📺</div><div class="tt">LIVE TV</div><div class="tc" id="cnt-live"></div></div>
+      <div class="tile" data-f data-zone="tiles" data-act="section" data-arg="movie"><div class="ti">🎬</div><div class="tt">MOVIES</div><div class="tc" id="cnt-movie"></div></div>
+      <div class="tile" data-f data-zone="tiles" data-act="section" data-arg="series"><div class="ti">📼</div><div class="tt">SERIES</div><div class="tc" id="cnt-series"></div></div>
+    </div>
+    <div class="smalls">
+      <div class="sbtn" data-f data-zone="smalls" data-act="playlists">📋 Playlists</div>
+      <div class="sbtn" data-f data-zone="smalls" data-act="settings">⚙ Settings</div>
+      <div class="sbtn" data-f data-zone="smalls" data-act="reload">🔄 Reload</div>
+    </div>
+    <div class="hint">Arrows / OK on the remote · Back to return · free – no MAC, no activation</div>
+  </section>
+
+  <!-- ═════════ PLAYLISTS ═════════ -->
+  <section id="s-playlists" class="screen">
+    <header class="bar">
+      <div class="btn" data-f data-zone="head" data-act="home">← Back</div>
+      <h1>Playlists</h1>
+    </header>
+    <p class="hint left">Add your M3U link or Xtream account. Everything stays on this device – no MAC address, no QR code, no activation.</p>
+    <div id="pl-list" class="list plist"></div>
+    <div class="row-btns"><div class="btn primary" data-f data-zone="plbtn" data-act="pl-add">➕ Add playlist</div></div>
+  </section>
+
+  <!-- ═════════ ADD PLAYLIST ═════════ -->
+  <section id="s-add" class="screen">
+    <header class="bar">
+      <div class="btn" data-f data-zone="head" data-act="playlists">← Back</div>
+      <h1>Add playlist</h1>
+    </header>
+    <div class="form scroll">
+      <div class="seg">
+        <div class="btn" id="t-xtream" data-f data-zone="seg" data-act="add-type" data-arg="xtream">Xtream account</div>
+        <div class="btn" id="t-m3u" data-f data-zone="seg" data-act="add-type" data-arg="m3u">M3U link</div>
+      </div>
+      <label>Playlist name</label>
+      <input id="f-name" data-f data-zone="form" placeholder="e.g. Home TV" autocomplete="off">
+      <div id="g-m3u">
+        <label>M3U link</label>
+        <input id="f-url" data-f data-zone="form" placeholder="http://…/get.php?username=…&password=…" autocomplete="off" autocapitalize="off">
+      </div>
+      <div id="g-xt">
+        <label>Server URL</label>
+        <input id="f-server" data-f data-zone="form" placeholder="http://example.com:8080" autocomplete="off" autocapitalize="off">
+        <label>Username</label>
+        <input id="f-user" data-f data-zone="form" autocomplete="off" autocapitalize="off">
+        <label>Password</label>
+        <input id="f-pass" data-f data-zone="form" type="password" autocomplete="off">
+      </div>
+      <div class="row-btns"><div class="btn primary" data-f data-zone="form" data-act="add-save">✔ Add &amp; load</div></div>
+    </div>
+  </section>
+
+  <!-- ═════════ BROWSE ═════════ -->
+  <section id="s-browse" class="screen">
+    <header class="bar" id="b-head">
+      <div class="btn" data-f data-zone="head" data-act="back">←</div>
+      <h1 id="b-title"></h1>
+      <div class="spacer"></div>
+      <input id="b-search" data-f data-zone="head" placeholder="🔍 Search" autocomplete="off">
+      <div class="btn" id="b-edit" data-f data-zone="head" data-act="edit">✏️ Edit</div>
+    </header>
+    <div class="cols">
+      <div class="pane" id="p-cats"><div id="cats" class="list"></div></div>
+      <div class="pane" id="p-items"><div class="ptitle" id="items-title"></div><div id="items" class="list"></div></div>
+      <div class="pane" id="p-detail">
+        <div id="d-live">
+          <div id="preview"><div class="pv-empty">Select a channel</div></div>
+          <div id="pv-title"></div>
+          <div id="pv-epg"></div>
+          <div class="hint left" id="pv-hint">OK = fullscreen · ▲▼ / CH± = change channel · RED = favorite</div>
+        </div>
+        <div id="d-info" class="scroll">
+          <div class="info-top">
+            <div class="poster"><img id="i-poster" alt=""></div>
+            <div class="info-col">
+              <h2 id="i-title"></h2>
+              <div id="i-meta" class="meta"></div>
+              <div id="i-plot" class="plot"></div>
+              <div class="row-btns">
+                <div class="btn primary" id="i-play" data-f data-zone="info" data-act="i-play">▶ Play</div>
+                <div class="btn" id="i-resume" data-f data-zone="info" data-act="i-resume">⏯ Resume</div>
+                <div class="btn" id="i-fav" data-f data-zone="info" data-act="i-fav">⭐ Favorite</div>
+              </div>
+            </div>
+          </div>
+          <div id="i-seasons" class="seasons"></div>
+          <div id="i-eps" class="list eps"></div>
+        </div>
+      </div>
+    </div>
+    <div id="movebar" class="hidden">
+      <span id="move-text"></span>
+      <div class="btn" data-act="move-up">▲</div><div class="btn" data-act="move-down">▼</div><div class="btn primary" data-act="move-done">✔ Done</div>
+    </div>
+  </section>
+
+  <!-- ═════════ SETTINGS ═════════ -->
+  <section id="s-settings" class="screen">
+    <header class="bar">
+      <div class="btn" data-f data-zone="head" data-act="home">← Back</div>
+      <h1>Settings</h1>
+    </header>
+    <div class="list settings">
+      <div class="srow" data-f data-zone="set" data-act="set-pin">🔒 Change parental PIN<span class="val">default 0000</span></div>
+      <div class="srow" data-f data-zone="set" data-act="set-format">📡 Live stream format<span class="val" id="v-format"></span></div>
+      <div class="srow" data-f data-zone="set" data-act="set-reset">🧹 Delete all playlists and data<span class="val"></span></div>
+    </div>
+    <p class="hint left" id="about"></p>
+  </section>
+</div>
+
+<!-- ═════════ PLAYER ═════════ -->
+<div id="player" class="hidden">
+  <video id="video" playsinline webkit-playsinline></video>
+  <div id="o-sub"></div>
+  <div id="o-msg"></div>
+  <div id="o-num"></div>
+  <div id="osd">
+    <div class="osd-top"><span id="o-title"></span><span id="o-clock"></span></div>
+    <div id="o-epg"></div>
+    <div id="o-prog"><div id="o-bar"><div id="o-fill"></div></div><span id="o-time"></span></div>
+    <div class="osd-btns">
+      <div class="obtn" data-pact="prev">⏮</div><div class="obtn" data-pact="pause">⏯</div><div class="obtn" data-pact="next">⏭</div>
+      <div class="obtn" data-pact="back10">⏪</div><div class="obtn" data-pact="fwd30">⏩</div>
+      <div class="obtn" data-pact="audio">🎧 Audio</div><div class="obtn" data-pact="subs">💬 Subtitles</div>
+      <div class="obtn" data-pact="fav">⭐</div><div class="obtn" data-pact="close">✕</div>
+    </div>
+    <div class="osd-hint">▲▼ channel · ◀▶ seek · OK pause/info · GREEN audio · YELLOW subtitles · RED favorite · BACK exit</div>
+  </div>
+</div>
+
+<div id="modal" class="hidden"><div class="mbox"><h2 id="m-title"></h2><div id="m-text"></div><input id="m-input" data-f data-zone="m"><div id="m-list" class="list"></div><div id="m-btns"></div></div></div>
+<div id="toast"></div>
+
+<script src="lib/hls.min.js"></script>
+<script src="lib/mpegts.js"></script>
+<script src="js/core.js"></script>
+<script src="js/player.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,95 @@
+package com.freeiptv.player;
+
+import android.annotation.SuppressLint;
+import android.app.Activity;
+import android.content.Intent;
+import android.os.Bundle;
+import android.view.View;
+import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebChromeClient;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+
+import org.json.JSONObject;
+
+/**
+ * Hosts the shared HTML/JS app (assets/www) in a WebView.
+ * Video is played by the native PlayerActivity (ExoPlayer) for best TS / HLS support.
+ */
+public class MainActivity extends Activity {
+    private static final int REQ_PLAY = 1;
+    private WebView web;
+
+    @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+
+        web = new WebView(this);
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setDatabaseEnabled(true);
+        s.setAllowFileAccess(true);
+        s.setAllowFileAccessFromFileURLs(true);
+        s.setAllowUniversalAccessFromFileURLs(true);   // lets the app talk to any IPTV server
+        s.setMediaPlaybackRequiresUserGesture(false);
+        s.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
+        s.setUseWideViewPort(true);
+        s.setLoadWithOverviewMode(true);
+
+        web.setWebViewClient(new WebViewClient());
+        web.setWebChromeClient(new WebChromeClient());
+        web.addJavascriptInterface(new Bridge(), "AndroidApp");
+        web.setBackgroundColor(0xFF0E1016);
+        web.setFocusable(true);
+        web.setFocusableInTouchMode(true);
+        setContentView(web);
+        web.requestFocus(View.FOCUS_DOWN);
+        web.loadUrl("file:///android_asset/www/index.html");
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public void onBackPressed() {
+        web.evaluateJavascript("window.app ? app.onBack() : 'exit'", value -> {
+            if (value == null || value.contains("exit")) finish();
+        });
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQ_PLAY && data != null) {
+            String r = data.getStringExtra("result");
+            if (r != null) web.evaluateJavascript("window.app && app.onNativeResult(" + JSONObject.quote(r) + ")", null);
+        }
+        web.requestFocus();
+    }
+
+    @Override
+    protected void onPause() { super.onPause(); web.onPause(); }
+
+    @Override
+    protected void onResume() { super.onResume(); web.onResume(); }
+
+    /** Methods callable from JavaScript as window.AndroidApp.* */
+    private class Bridge {
+        @JavascriptInterface
+        @SuppressWarnings("deprecation")
+        public void play(String payload) {
+            runOnUiThread(() -> {
+                Intent i = new Intent(MainActivity.this, PlayerActivity.class);
+                i.putExtra("payload", payload);
+                startActivityForResult(i, REQ_PLAY);
+            });
+        }
+
+        @JavascriptInterface
+        public void exit() { runOnUiThread(MainActivity.this::finish); }
+    }
+}
