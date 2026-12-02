@@ -7,9 +7,9 @@
   };
   var fmt = Core.fmtMs;
   var SECTIONS = { live: ['📺', 'Live TV'], movie: ['🎬', 'Movies'], series: ['📼', 'Series'] };  // names translated with T()
-  var CHUNK = 120, RECENT_LIMIT = 60, SEARCH_LIMIT = 1000;
+  var CHUNK = /Android|Tizen|Web0S|webOS/i.test(navigator.userAgent) ? 60 : 120, RECENT_LIMIT = 60, SEARCH_LIMIT = 1000;
   var BACK_KEYS = [8, 27, 10009, 461], CH_UP = [33, 427], CH_DOWN = [34, 428];
-  var DEFAULT_SETTINGS = { pin: '0000', liveFormat: 'auto', lang: 'auto' };
+  var DEFAULT_SETTINGS = { pin: '0000', liveFormat: 'auto', lang: 'auto', player: 'vlc' };
   var android = Player.mode() === 'native';   // Android app or Python PC app: native player
 
   var S = {
@@ -37,19 +37,31 @@
   function settings() { return S.meta.settings; }
 
   // ───────────────────────── storage ─────────────────────────
-  var saveT;
+  // Two records per playlist: 'pl_<id>' = the (big) channel list, 'st_<id>' = small state.
+  // Changing channel / favorites only writes the small one – important for speed on TV boxes.
+  var saveT, saveAllT;
+  function stateOf(d) { return { favorites: d.favorites, recent: d.recent, positions: d.positions, removed: d.removed || null }; }
   function saveData(now) {
     clearTimeout(saveT);
     var id = S.meta.active, data = S.data;
     if (!id || !data) return;
-    if (now) Core.store.set('pl_' + id, data);
-    else saveT = setTimeout(function () { Core.store.set('pl_' + id, data); }, 400);
+    var go = function () { Core.store.set('st_' + id, stateOf(data)); };
+    if (now) go(); else saveT = setTimeout(go, 600);
+  }
+  function saveAll(now) {
+    clearTimeout(saveAllT);
+    var id = S.meta.active, data = S.data;
+    if (!id || !data) return;
+    var go = function () { Core.store.set('pl_' + id, { groups: data.groups }); };
+    saveData(now);
+    if (now) go(); else saveAllT = setTimeout(go, 800);
   }
   function saveMeta() { Core.store.set('meta', S.meta); }
   function loadData(id) {
-    return Core.store.get('pl_' + id).then(function (d) {
-      var data = emptyData();
-      if (d) for (var k in d) if (d.hasOwnProperty(k)) data[k] = d[k];
+    return Promise.all([Core.store.get('pl_' + id), Core.store.get('st_' + id)]).then(function (r) {
+      var d = r[0], st = r[1], data = emptyData();
+      if (d) for (var k in d) if (d.hasOwnProperty(k)) data[k] = d[k];          // older versions kept everything here
+      if (st) ['favorites', 'recent', 'positions', 'removed'].forEach(function (k) { if (st[k]) data[k] = st[k]; });
       data.groups.forEach(function (g) { if (!g.section) g.section = 'live'; if (g.locked == null) g.locked = false; });
       S.data = data;
       rebuild();
@@ -124,7 +136,14 @@
       this.focus(c[0] || null);
     },
     move: function (dir) {
-      var c = this.cur, cands = this.cands();
+      var c = this.cur;
+      if (c && (dir === 'up' || dir === 'down') && !c.classList.contains('card') && visible(c)) {
+        var z0 = c.getAttribute('data-zone'), sib = c;
+        do { sib = dir === 'down' ? sib.nextElementSibling : sib.previousElementSibling; }
+        while (sib && !(sib.hasAttribute('data-f') && visible(sib)));
+        if (sib && z0 && sib.getAttribute('data-zone') === z0) { this.focus(sib); return; }
+      }
+      var cands = this.cands();
       if (!c || cands.indexOf(c) < 0) { this.focus(cands[0] || null); return; }
       var r = c.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
       var best = null, bs = 1e9;
@@ -308,7 +327,7 @@
       else if (v === 'delete') confirmBox(T('Delete playlist'), T('Delete “{0}”?', it.name), T('Delete')).then(function (ok) {
         if (!ok) return;
         S.meta.items = S.meta.items.filter(function (i) { return i.id !== id; });
-        Core.store.del('pl_' + id);
+        Core.store.del('pl_' + id); Core.store.del('st_' + id);
         var p = Promise.resolve();
         if (S.meta.active === id) {
           S.meta.active = S.meta.items.length ? S.meta.items[0].id : null;
@@ -385,7 +404,7 @@
       S.data.groups = applyRemoved(S.data.groups);
       if (res.account) it.info = res.msg;
       it.updated = now();
-      rebuild(); saveData(true); saveMeta();
+      rebuild(); saveAll(true); saveMeta();
       closeModal();
       toast(msg);
       showScreen('home');
@@ -452,6 +471,9 @@
   function renderSettings() {
     var f = settings().liveFormat;
     $('v-format').textContent = f === 'auto' ? T('Auto ({0})', autoFormat()) : f.toUpperCase();
+    var pl = settings().player;
+    $('row-player').classList.toggle('hidden', Player.platform !== 'android');
+    $('v-player').textContent = pl === 'exo' ? 'ExoPlayer' : 'VLC';
     LAN = lanInfo();
     $('v-code').textContent = LAN ? T('code {0} · {1}', LAN.key, LAN.url.replace(/^https?:\/\//, '')) : T('Android app only');
     $('about').textContent = T('Free IPTV Player 1.0 · device: {0} · player: {1}', Player.platform, Player.mode()) +
@@ -478,6 +500,12 @@
     } else if (a === 'set-code') {
       if (!LAN) modal({ title: T('Send from phone'), text: T('Sending a playlist from the phone works in the Android app (Android TV, boxes, phones): the phone must be on the same Wi-Fi.\n\nSamsung and LG TVs do not allow apps to receive data this way – type the playlist with the remote there.') });
       else showScreen('playlists');
+    } else if (a === 'set-player') {
+      var cp = settings().player;
+      modal({ title: T('▶ Player'), text: T('Change it if channels do not play on this TV.'), list: [
+        { label: (cp !== 'exo' ? '✓ ' : '') + T('VLC – built in, plays everything (recommended)'), value: 'vlc' },
+        { label: (cp === 'exo' ? '✓ ' : '') + T('ExoPlayer – built in, lighter'), value: 'exo' }] })
+        .then(function (v) { if (v) { settings().player = v; saveMeta(); renderSettings(); Nav.reset($('row-player')); } });
     } else if (a === 'set-lang') {
       var cur = settings().lang;
       modal({ title: T('Language'), list: [{ label: (cur === 'auto' ? '✓ ' : '') + T('Auto (device language)'), value: 'auto' },
@@ -493,7 +521,8 @@
     } else if (a === 'set-reset') {
       confirmBox(T('Delete everything'), T('Delete all playlists, favorites and settings on this device?'), T('Delete')).then(function (ok) {
         if (!ok) return;
-        var ps = S.meta.items.map(function (i) { return Core.store.del('pl_' + i.id); });
+        var ps = [];
+        S.meta.items.forEach(function (i) { ps.push(Core.store.del('pl_' + i.id), Core.store.del('st_' + i.id)); });
         ps.push(Core.store.del('meta'));
         Promise.all(ps).then(function () { location.reload(); });
       });
@@ -928,7 +957,7 @@
     $('pv-epg').textContent = ''; $('o-epg').textContent = '';
     loadEpg(c);
     if (android) {
-      Player.nativePlay({ lang: I18N.lang(), live: true, index: S.zap.indexOf(c), startMs: 0,
+      Player.nativePlay({ lang: I18N.lang(), player: settings().player, live: true, index: S.zap.indexOf(c), startMs: 0,
         items: S.zap.map(function (x) { return { url: streamUrl(x), title: x.name, key: x.key }; }) });
       return;
     }
@@ -949,7 +978,7 @@
       S.vodTitle = ep ? c.name + ' · S' + S.seasons[S.season].season + ' ' + ep.label : c.name;
       addRecent(c);
       if (android) {
-        Player.nativePlay({ lang: I18N.lang(), live: false, index: 0, startMs: st, items: [{ url: url, title: S.vodTitle, key: pk }] });
+        Player.nativePlay({ lang: I18N.lang(), player: settings().player, live: false, index: 0, startMs: st, items: [{ url: url, title: S.vodTitle, key: pk }] });
         return;
       }
       openPlayer('full');
@@ -1137,7 +1166,7 @@
     var shown = 0, hid = 0;
     MG.rows.forEach(function (r) { r.obj.hidden = !r.on; if (r.on) shown++; else hid++; });
     MG.dirty = false;
-    rebuild(); saveData(true);
+    rebuild(); saveAll(true);
     return [shown, hid];
   }
   function mgSave() {
@@ -1156,7 +1185,7 @@
         MG.rows = MG.rows.filter(function (r) { return r.on; });
         MG.rows.forEach(function (r) { r.obj.hidden = false; });
         MG.dirty = false;
-        rebuild(); saveData(true);
+        rebuild(); saveAll(true);
         toast(T('Deleted: {0}', del.length));
         $('mg-filter').value = '';
         mgFilter();
@@ -1203,7 +1232,7 @@
     $('b-edit').textContent = S.edit ? T('✅ Done') : T('✏️ Edit');
     $('b-search').value = '';
     if (S.cur && !S.cur.g) S.cur = null;
-    rebuild(); saveData();
+    rebuild(); saveAll();
     renderCats();
     setMPane('cats');
     focusCurCat();
@@ -1251,7 +1280,7 @@
   }
 
   function afterEdit(g, c) {
-    rebuild(); saveData();
+    rebuild(); saveAll();
     if (g) S.cur = { g: g };
     renderCats();
     var el = c ? itemEl(c) : null;
@@ -1293,12 +1322,12 @@
       renderItems();
       Nav.focus(itemEl(m.obj));
     }
-    saveData();
+    saveAll();
   }
   function endMove() {
     S.move = null;
     $('movebar').classList.add('hidden');
-    rebuild(); saveData(true);
+    rebuild(); saveAll(true);
     toast(T('Saved'));
   }
 
@@ -1365,7 +1394,7 @@
       case 'mg-delete': mgDelete(); break;
       case 'mg-chans': mgChans(i); break;
       case 'mg-more': onFocus(el); break;
-      case 'set-lang': settingAction(a); break;
+      case 'set-lang': case 'set-player': settingAction(a); break;
       case 'cat': catActivate(i); break;
       case 'item': itemActivate(i); break;
       case 'unlock': unlock(); break;
@@ -1498,12 +1527,14 @@
   // ───────────────────────── start ─────────────────────────
   function start() {
     document.body.classList.add(Player.platform);
+    if (Player.platform === 'android' || Player.platform === 'tizen' || Player.platform === 'webos') document.body.classList.add('tv-lite');
     Player.init($('player'), $('video'));
     Core.store.get('meta').then(function (m) {
       S.meta = m || { active: null, items: [], settings: {} };
       if (!S.meta.settings) S.meta.settings = {};
       Object.keys(DEFAULT_SETTINGS).forEach(function (k) { if (S.meta.settings[k] == null) S.meta.settings[k] = DEFAULT_SETTINGS[k]; });
       I18N.set(S.meta.settings.lang);
+      if (S.meta.settings.player !== 'exo') S.meta.settings.player = 'vlc';   // older versions: 'builtin' / 'external'
       return S.meta.active ? loadData(S.meta.active) : null;
     }).then(function () {
       bindEvents();

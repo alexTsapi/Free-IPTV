@@ -10,8 +10,12 @@ android {
         applicationId "com.freeiptv.player"
         minSdk 21
         targetSdk 34
-        versionCode 1
-        versionName "1.0"
+        versionCode 2
+        versionName "1.1"
+        ndk {
+            // TVs, boxes and phones are ARM; x86_64 for emulators / a few boxes. Keeps the APK smaller.
+            abiFilters 'armeabi-v7a', 'arm64-v8a', 'x86_64'
+        }
     }
 
     buildTypes {
@@ -39,5 +43,8 @@ dependencies {
     implementation "androidx.media3:media3-exoplayer-hls:$media3"
     implementation "androidx.media3:media3-datasource:$media3"
     implementation "androidx.media3:media3-ui:$media3"
+    implementation "androidx.media3:media3-extractor:$media3"
     implementation "androidx.annotation:annotation:1.8.2"
+    // VLC engine built into the app (plays TS / HLS / MKV / AC3 … like VLC on the PC)
+    implementation "org.videolan.android:libvlc-all:3.6.0"
 }

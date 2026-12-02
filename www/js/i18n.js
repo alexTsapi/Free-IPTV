@@ -110,6 +110,13 @@ var I18N = (function () {
   add('Delete everything', 'Διαγραφή όλων', 'Alles löschen');
   add('Delete all playlists, favorites and settings on this device?', 'Διαγραφή όλων των λιστών, αγαπημένων και ρυθμίσεων σε αυτή τη συσκευή;', 'Alle Playlists, Favoriten und Einstellungen auf diesem Gerät löschen?');
 
+  add('▶ Player', '▶ Player', '▶ Player');
+  add('Built-in', 'Ενσωματωμένος', 'Integriert');
+  add('Other app', 'Άλλη εφαρμογή', 'Andere App');
+  add('Change it if channels do not play on this TV.', 'Άλλαξέ το αν τα κανάλια δεν παίζουν σε αυτή την TV.', 'Ändere es, wenn Sender auf diesem Fernseher nicht abspielen.');
+  add('VLC – built in, plays everything (recommended)', 'VLC – ενσωματωμένος, παίζει τα πάντα (προτείνεται)', 'VLC – integriert, spielt alles ab (empfohlen)');
+  add('ExoPlayer – built in, lighter', 'ExoPlayer – ενσωματωμένος, πιο ελαφρύς', 'ExoPlayer – integriert, leichter');
+
   // ── browse ──
   add('Add or load a playlist first', 'Πρόσθεσε ή φόρτωσε πρώτα μια λίστα', 'Füge zuerst eine Playlist hinzu');
   add('✏️ Edit', '✏️ Επεξεργασία', '✏️ Bearbeiten');

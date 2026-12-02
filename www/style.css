@@ -105,6 +105,15 @@ label { display: block; color: #9aa3b5; margin: 0.9rem 0 0.3rem; font-size: 0.95
 #movebar .btn { background: #111; color: #fff; border-color: #111; }
 #s-browse.editing #b-edit { background: #e0a100; color: #111; }
 
+/* lighter look on TVs / boxes: no animations, shadows or zoom (they are slow on weak hardware) */
+body.tv-lite [data-f] { transition: none; }
+body.tv-lite .focus { box-shadow: none; outline: 0.2rem solid #4d8dff; outline-offset: -0.2rem; }
+body.tv-lite .tile.focus, body.tv-lite .card.focus { transform: none; }
+body.tv-lite .tile { background: #1e2536; }
+body.tv-lite .tile.focus { background: #2f6fed !important; }
+body.tv-lite #osd { background: rgba(0,0,0,.8); }
+body.tv-lite #toast { transition: none; }
+
 /* manage (checklist) */
 .mg-btns { display: flex; gap: 0.7rem; align-items: center; flex-wrap: wrap; margin: 0.4rem 0 0.8rem; }
 .mg-count { color: #9aa3b5; margin-left: 0.6rem; }

@@ -1,0 +1,467 @@
+package com.freeiptv.player;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.Intent;
+import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.StateListDrawable;
+import android.net.Uri;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.KeyEvent;
+import android.view.View;
+import android.view.WindowManager;
+import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.SeekBar;
+import android.widget.TextView;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+import org.videolan.libvlc.LibVLC;
+import org.videolan.libvlc.Media;
+import org.videolan.libvlc.MediaPlayer;
+import org.videolan.libvlc.util.VLCVideoLayout;
+
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+
+/**
+ * Built-in VLC player (libVLC inside the APK – nothing else to install).
+ * Plays everything VLC plays: TS, HLS, MKV, MP4, AC3 …
+ *
+ * Remote: bar hidden → ▲▼ / CH± change channel, ◀▶ seek (movies), OK shows the bar, BACK closes.
+ *         bar visible → move between the buttons, OK presses, BACK hides the bar.
+ */
+public class VlcPlayerActivity extends Activity {
+    private LibVLC libVLC;
+    private MediaPlayer mp;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+
+    private final List<String> urls = new ArrayList<>(), titles = new ArrayList<>(), keys = new ArrayList<>();
+    private final Set<Integer> switched = new HashSet<>();
+    private int index;
+    private boolean live, finished, userSeeking;
+    private long startMs;
+    private String lang = "en";
+
+    private LinearLayout bar;
+    private TextView titleView, clockView, timeView, osd;
+    private SeekBar seek;
+    private Button bPause, bPrev, bNext;
+    private String numBuf = "";
+
+    // ───────────── texts ─────────────
+    private String t(String key) {
+        String[][] el = {{"audio", "🎧 Ήχος"}, {"subs", "💬 Υπότιτλοι"}, {"off", "Κλειστό"}, {"none", "Δεν υπάρχουν"},
+                {"loading", "Φόρτωση…"}, {"error", "⚠ Αυτή η ροή δεν παίζει\n(εκτός λειτουργίας ή όριο συνδέσεων)"}, {"close", "✕ Κλείσιμο"}};
+        String[][] de = {{"audio", "🎧 Ton"}, {"subs", "💬 Untertitel"}, {"off", "Aus"}, {"none", "Keine Spuren"},
+                {"loading", "Wird geladen…"}, {"error", "⚠ Dieser Stream kann nicht abgespielt werden\n(offline oder Verbindungslimit erreicht)"}, {"close", "✕ Schließen"}};
+        String[][] en = {{"audio", "🎧 Audio"}, {"subs", "💬 Subtitles"}, {"off", "Off"}, {"none", "No tracks"},
+                {"loading", "Loading…"}, {"error", "⚠ This stream could not be played\n(offline, or account limit reached)"}, {"close", "✕ Close"}};
+        String[][] d = "el".equals(lang) ? el : "de".equals(lang) ? de : en;
+        for (String[] p : d) if (p[0].equals(key)) return p[1];
+        return key;
+    }
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON | WindowManager.LayoutParams.FLAG_FULLSCREEN);
+        try {
+            JSONObject p = new JSONObject(getIntent().getStringExtra("payload"));
+            live = p.optBoolean("live");
+            index = p.optInt("index", 0);
+            startMs = p.optLong("startMs", 0);
+            lang = p.optString("lang", "en");
+            JSONArray arr = p.getJSONArray("items");
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject it = arr.getJSONObject(i);
+                urls.add(it.getString("url"));
+                titles.add(it.optString("title"));
+                keys.add(it.optString("key"));
+            }
+        } catch (Exception e) {
+            finish();
+            return;
+        }
+        if (urls.isEmpty()) { finish(); return; }
+        index = Math.max(0, Math.min(index, urls.size() - 1));
+
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(Color.BLACK);
+        VLCVideoLayout videoLayout = new VLCVideoLayout(this);
+        root.addView(videoLayout, new FrameLayout.LayoutParams(-1, -1));
+
+        osd = new TextView(this);
+        osd.setTextColor(Color.WHITE);
+        osd.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
+        osd.setBackgroundColor(0xAA000000);
+        osd.setPadding(dp(18), dp(10), dp(18), dp(10));
+        osd.setVisibility(View.GONE);
+        FrameLayout.LayoutParams olp = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.START);
+        olp.setMargins(dp(28), dp(24), dp(28), dp(24));
+        root.addView(osd, olp);
+
+        bar = buildBar();
+        root.addView(bar, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
+        setContentView(root);
+        hideSystemUi();
+
+        ArrayList<String> args = new ArrayList<>();
+        args.add("--network-caching=2500");
+        args.add("--http-reconnect");
+        args.add("--audio-time-stretch");
+        libVLC = new LibVLC(this, args);
+        mp = new MediaPlayer(libVLC);
+        mp.attachViews(videoLayout, null, true, false);
+        mp.setEventListener(this::onVlcEvent);
+
+        play(index, startMs);
+        handler.post(ticker);
+    }
+
+    private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
+
+    // ───────────── control bar ─────────────
+    private Button button(String text, View.OnClickListener l) {
+        Button b = new Button(this);
+        b.setText(text);
+        b.setAllCaps(false);
+        b.setTextColor(Color.WHITE);
+        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        b.setPadding(dp(14), dp(6), dp(14), dp(6));
+        GradientDrawable normal = new GradientDrawable();
+        normal.setColor(0xFF232835);
+        normal.setCornerRadius(dp(8));
+        GradientDrawable focused = new GradientDrawable();
+        focused.setColor(0xFF2F6FED);
+        focused.setCornerRadius(dp(8));
+        focused.setStroke(dp(2), Color.WHITE);
+        StateListDrawable sl = new StateListDrawable();
+        sl.addState(new int[]{android.R.attr.state_focused}, focused);
+        sl.addState(new int[]{android.R.attr.state_pressed}, focused);
+        sl.addState(new int[]{}, normal);
+        b.setBackground(sl);
+        b.setFocusable(true);
+        b.setOnClickListener(v -> { l.onClick(v); showBar(); });
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, dp(46));
+        lp.setMargins(0, 0, dp(8), 0);
+        b.setLayoutParams(lp);
+        return b;
+    }
+
+    private LinearLayout buildBar() {
+        LinearLayout v = new LinearLayout(this);
+        v.setOrientation(LinearLayout.VERTICAL);
+        v.setBackgroundColor(0xE6101218);
+        v.setPadding(dp(24), dp(12), dp(24), dp(16));
+
+        LinearLayout top = new LinearLayout(this);
+        titleView = new TextView(this);
+        titleView.setTextColor(Color.WHITE);
+        titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
+        titleView.setSingleLine(true);
+        clockView = new TextView(this);
+        clockView.setTextColor(0xFFCFD5E2);
+        clockView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+        top.addView(titleView, new LinearLayout.LayoutParams(0, -2, 1));
+        top.addView(clockView);
+        v.addView(top);
+
+        LinearLayout seekRow = new LinearLayout(this);
+        seekRow.setGravity(Gravity.CENTER_VERTICAL);
+        seek = new SeekBar(this);
+        seek.setMax(1000);
+        seek.setFocusable(false);
+        seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar s, int p, boolean fromUser) { }
+            @Override public void onStartTrackingTouch(SeekBar s) { userSeeking = true; }
+            @Override public void onStopTrackingTouch(SeekBar s) {
+                userSeeking = false;
+                long len = mp.getLength();
+                if (len > 0) mp.setTime(len * s.getProgress() / 1000);
+                showBar();
+            }
+        });
+        timeView = new TextView(this);
+        timeView.setTextColor(0xFFCFD5E2);
+        timeView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        seekRow.addView(seek, new LinearLayout.LayoutParams(0, -2, 1));
+        seekRow.addView(timeView);
+        seekRow.setVisibility(live ? View.GONE : View.VISIBLE);
+        v.addView(seekRow);
+
+        LinearLayout row = new LinearLayout(this);
+        row.setPadding(0, dp(8), 0, 0);
+        bPrev = button("⏮", x -> zap(-1));
+        bPause = button("⏯", x -> togglePause());
+        bNext = button("⏭", x -> zap(1));
+        Button bBack = button("⏪ 10", x -> seekBy(-10));
+        Button bFwd = button("30 ⏩", x -> seekBy(30));
+        Button bAudio = button(t("audio"), x -> trackDialog(true));
+        Button bSubs = button(t("subs"), x -> trackDialog(false));
+        Button bClose = button(t("close"), x -> finishWithResult());
+        if (live && urls.size() > 1) { row.addView(bPrev); row.addView(bPause); row.addView(bNext); }
+        else row.addView(bPause);
+        if (!live) { row.addView(bBack); row.addView(bFwd); }
+        row.addView(bAudio);
+        row.addView(bSubs);
+        row.addView(bClose);
+        v.addView(row);
+        return v;
+    }
+
+    private final Runnable hideBarTask = () -> {
+        if (bar != null && !userSeeking) { bar.setVisibility(View.GONE); hideSystemUi(); }
+    };
+
+    private void showBar() {
+        boolean wasHidden = bar.getVisibility() != View.VISIBLE;
+        bar.setVisibility(View.VISIBLE);
+        if (wasHidden) bPause.requestFocus();
+        handler.removeCallbacks(hideBarTask);
+        handler.postDelayed(hideBarTask, 5000);
+    }
+
+    private final Runnable hideOsd = () -> osd.setVisibility(View.GONE);
+
+    private void message(String text, int ms) {
+        osd.setText(text);
+        osd.setVisibility(View.VISIBLE);
+        handler.removeCallbacks(hideOsd);
+        handler.postDelayed(hideOsd, ms);
+    }
+
+    private final Runnable ticker = new Runnable() {
+        @Override public void run() {
+            if (mp != null) {
+                clockView.setText(new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date()));
+                if (!live) {
+                    long tm = mp.getTime(), len = mp.getLength();
+                    if (len > 0 && !userSeeking) seek.setProgress((int) (1000 * Math.max(0, tm) / len));
+                    timeView.setText("  " + fmt(tm) + " / " + fmt(len));
+                }
+            }
+            handler.postDelayed(this, 500);
+        }
+    };
+
+    private static String fmt(long ms) {
+        long s = Math.max(0, ms / 1000);
+        return s >= 3600 ? String.format(Locale.US, "%d:%02d:%02d", s / 3600, s % 3600 / 60, s % 60)
+                : String.format(Locale.US, "%d:%02d", s / 60, s % 60);
+    }
+
+    // ───────────── playback ─────────────
+    private String title() {
+        return live ? (index + 1) + ".  " + titles.get(index) : titles.get(index);
+    }
+
+    private void play(int i, long fromMs) {
+        index = (i % urls.size() + urls.size()) % urls.size();
+        Media m = new Media(libVLC, Uri.parse(urls.get(index)));
+        m.setHWDecoderEnabled(true, false);
+        m.addOption(":network-caching=2500");
+        m.addOption(":http-user-agent=VLC/3.0.20 LibVLC/3.0.20");
+        m.addOption(":http-reconnect");
+        if (fromMs > 0) m.addOption(":start-time=" + (fromMs / 1000.0));
+        mp.setMedia(m);
+        m.release();
+        mp.play();
+        titleView.setText(title());
+        message(title(), 3500);
+    }
+
+    private void onVlcEvent(MediaPlayer.Event e) {
+        switch (e.type) {
+            case MediaPlayer.Event.Buffering:
+                if (e.getBuffering() < 100f) { if (osd.getVisibility() != View.VISIBLE) message(t("loading"), 1500); }
+                break;
+            case MediaPlayer.Event.Playing:
+                handler.removeCallbacks(hideOsd);
+                handler.postDelayed(hideOsd, 2500);
+                break;
+            case MediaPlayer.Event.EncounteredError:
+                if (!tryOtherFormat()) { message(t("error"), 9000); showBar(); }
+                break;
+            case MediaPlayer.Event.EndReached:
+                if (!live) finishWithResult();
+                else if (!tryOtherFormat()) message(t("error"), 9000);
+                break;
+            default:
+                break;
+        }
+    }
+
+    /** some servers only deliver .m3u8 or only .ts – try the other one once */
+    private boolean tryOtherFormat() {
+        if (switched.contains(index)) return false;
+        String u = urls.get(index), low = u.toLowerCase(Locale.US), alt = null;
+        if (low.matches(".*\\.ts(\\?.*)?$")) alt = u.replaceFirst("(?i)\\.ts(\\?|$)", ".m3u8$1");
+        else if (low.matches(".*\\.m3u8(\\?.*)?$")) alt = u.replaceFirst("(?i)\\.m3u8(\\?|$)", ".ts$1");
+        if (alt == null) return false;
+        switched.add(index);
+        urls.set(index, alt);
+        handler.post(() -> play(index, 0));
+        return true;
+    }
+
+    private void zap(int d) {
+        if (!live || urls.size() < 2) return;
+        play(index + d, 0);
+    }
+
+    private void togglePause() {
+        if (mp.isPlaying()) mp.pause(); else mp.play();
+    }
+
+    private void seekBy(int sec) {
+        if (live) return;
+        mp.setTime(Math.max(0, mp.getTime() + sec * 1000L));
+        message((sec < 0 ? "⏪ " : "⏩ ") + fmt(mp.getTime()), 1200);
+    }
+
+    private void trackDialog(boolean audio) {
+        MediaPlayer.TrackDescription[] tracks = audio ? mp.getAudioTracks() : mp.getSpuTracks();
+        int cur = audio ? mp.getAudioTrack() : mp.getSpuTrack();
+        List<String> names = new ArrayList<>();
+        List<Integer> ids = new ArrayList<>();
+        if (tracks != null) for (MediaPlayer.TrackDescription td : tracks) {
+            if (audio && td.id < 0) continue;                 // "Disable" would only mute
+            ids.add(td.id);
+            names.add(td.id < 0 ? t("off") : td.name);
+        }
+        if (!audio && !ids.contains(-1)) { ids.add(0, -1); names.add(0, t("off")); }
+        if (names.isEmpty()) { message(t("none"), 2000); return; }
+        int checked = Math.max(0, ids.indexOf(cur));
+        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle(audio ? t("audio") : t("subs"))
+                .setSingleChoiceItems(names.toArray(new String[0]), checked, (dlg, which) -> {
+                    if (audio) mp.setAudioTrack(ids.get(which)); else mp.setSpuTrack(ids.get(which));
+                    message((audio ? "🎧 " : "💬 ") + names.get(which), 2000);
+                    dlg.dismiss();
+                    hideSystemUi();
+                })
+                .show();
+    }
+
+    // ───────────── remote / keys ─────────────
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent e) {
+        if (e.getAction() != KeyEvent.ACTION_DOWN) return super.dispatchKeyEvent(e);
+        int k = e.getKeyCode();
+        boolean barOn = bar.getVisibility() == View.VISIBLE;
+        if (k == KeyEvent.KEYCODE_BACK || k == KeyEvent.KEYCODE_ESCAPE) {
+            if (barOn) { handler.removeCallbacks(hideBarTask); bar.setVisibility(View.GONE); hideSystemUi(); }
+            else finishWithResult();
+            return true;
+        }
+        switch (k) {
+            case KeyEvent.KEYCODE_CHANNEL_UP: zap(1); return true;
+            case KeyEvent.KEYCODE_CHANNEL_DOWN: zap(-1); return true;
+            case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE: case KeyEvent.KEYCODE_MEDIA_PLAY: case KeyEvent.KEYCODE_MEDIA_PAUSE:
+                togglePause(); showBar(); return true;
+            case KeyEvent.KEYCODE_MEDIA_FAST_FORWARD: seekBy(30); return true;
+            case KeyEvent.KEYCODE_MEDIA_REWIND: seekBy(-10); return true;
+            case KeyEvent.KEYCODE_PROG_GREEN: trackDialog(true); return true;
+            case KeyEvent.KEYCODE_PROG_YELLOW: trackDialog(false); return true;
+            default: break;
+        }
+        if (k >= KeyEvent.KEYCODE_0 && k <= KeyEvent.KEYCODE_9 && live) {
+            numBuf = (numBuf + (k - KeyEvent.KEYCODE_0));
+            message(numBuf, 1500);
+            handler.removeCallbacks(numJump);
+            handler.postDelayed(numJump, 1500);
+            return true;
+        }
+        if (!barOn) {
+            switch (k) {
+                case KeyEvent.KEYCODE_DPAD_UP: if (live) { zap(-1); return true; } break;
+                case KeyEvent.KEYCODE_DPAD_DOWN: if (live) { zap(1); return true; } break;
+                case KeyEvent.KEYCODE_DPAD_LEFT: if (!live) { seekBy(-10); return true; } break;
+                case KeyEvent.KEYCODE_DPAD_RIGHT: if (!live) { seekBy(30); return true; } break;
+                default: break;
+            }
+            showBar();       // any other key (OK, arrows) shows the bar
+            if (live) message(title(), 2500);
+            return true;
+        }
+        showBar();           // bar visible: normal focus navigation between buttons
+        return super.dispatchKeyEvent(e);
+    }
+
+    private final Runnable numJump = () -> {
+        try {
+            int n = Integer.parseInt(numBuf);
+            if (n >= 1 && n <= urls.size()) play(n - 1, 0);
+        } catch (Exception ignored) { }
+        numBuf = "";
+    };
+
+    @Override
+    public boolean onTouchEvent(android.view.MotionEvent ev) {
+        if (ev.getAction() == android.view.MotionEvent.ACTION_UP) {
+            if (bar.getVisibility() == View.VISIBLE) { bar.setVisibility(View.GONE); hideSystemUi(); }
+            else showBar();
+        }
+        return true;
+    }
+
+    private void hideSystemUi() {
+        getWindow().getDecorView().setSystemUiVisibility(
+                View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                        | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
+    }
+
+    // ───────────── finish: give the position back to the app ─────────────
+    private void finishWithResult() {
+        if (finished) return;
+        finished = true;
+        try {
+            JSONObject r = new JSONObject();
+            long len = mp != null ? mp.getLength() : -1;
+            r.put("live", live);
+            r.put("index", index);
+            r.put("key", index < keys.size() ? keys.get(index) : "");
+            r.put("pos", mp != null ? Math.max(0, mp.getTime()) : 0);
+            r.put("dur", len > 0 ? len : -1);
+            Intent data = new Intent();
+            data.putExtra("result", r.toString());
+            setResult(RESULT_OK, data);
+        } catch (Exception ignored) {
+        }
+        finish();
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        if (!finished) finishWithResult();
+        handler.removeCallbacksAndMessages(null);
+        if (mp != null) {
+            mp.setEventListener(null);
+            mp.stop();
+            mp.detachViews();
+            mp.release();
+            mp = null;
+        }
+        if (libVLC != null) { libVLC.release(); libVLC = null; }
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) hideSystemUi();
+    }
+}

@@ -16,7 +16,7 @@ import org.json.JSONObject;
 
 /**
  * Hosts the shared HTML/JS app (assets/www) in a WebView.
- * Video is played by the native PlayerActivity (ExoPlayer) for best TS / HLS support.
+ * Video is played natively: built-in VLC (VlcPlayerActivity, default) or ExoPlayer (PlayerActivity).
  */
 public class MainActivity extends Activity {
     private static final int REQ_PLAY = 1;
@@ -46,6 +46,7 @@ public class MainActivity extends Activity {
         web.setWebChromeClient(new WebChromeClient());
         web.addJavascriptInterface(new Bridge(), "AndroidApp");
         web.setBackgroundColor(0xFF0E1016);
+        web.setLayerType(View.LAYER_TYPE_HARDWARE, null);
         web.setFocusable(true);
         web.setFocusableInTouchMode(true);
         setContentView(web);
@@ -95,7 +96,11 @@ public class MainActivity extends Activity {
         @SuppressWarnings("deprecation")
         public void play(String payload) {
             runOnUiThread(() -> {
-                Intent i = new Intent(MainActivity.this, PlayerActivity.class);
+                String mode = "";
+                try { mode = new JSONObject(payload).optString("player", ""); } catch (Exception ignored) { }
+                // built-in VLC (default) or built-in ExoPlayer – everything is inside the app
+                Class<?> target = mode.equals("exo") ? PlayerActivity.class : VlcPlayerActivity.class;
+                Intent i = new Intent(MainActivity.this, target);
                 i.putExtra("payload", payload);
                 startActivityForResult(i, REQ_PLAY);
             });

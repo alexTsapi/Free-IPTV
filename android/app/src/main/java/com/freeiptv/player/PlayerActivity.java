@@ -25,20 +25,26 @@ import androidx.media3.common.Player;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.datasource.DefaultDataSource;
 import androidx.media3.datasource.DefaultHttpDataSource;
+import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
+import androidx.media3.extractor.DefaultExtractorsFactory;
+import androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory;
 import androidx.media3.ui.PlayerView;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
- * Native full-screen player (ExoPlayer / Media3).
+ * Native full-screen player (ExoPlayer / Media3), tuned for IPTV.
  * Live: the whole channel list is a playlist → ▲▼, CH± and the ⏮⏭ buttons change channel.
- * Movies / episodes: normal seek bar, audio & subtitle selection (⚙ button), position is returned to the app.
+ * If a live stream fails, it is retried and then tried in the other format (.ts ⇄ .m3u8) automatically.
+ * Movies / episodes: seek bar, audio & subtitle selection (⚙ button), position is returned to the app.
  */
 @UnstableApi
 public class PlayerActivity extends Activity {
@@ -48,6 +54,8 @@ public class PlayerActivity extends Activity {
     private boolean live;
     private final List<String> keys = new ArrayList<>();
     private final List<String> titles = new ArrayList<>();
+    private final List<String> urls = new ArrayList<>();
+    private final Set<Integer> switched = new HashSet<>();
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable hideOverlay = () -> overlay.setVisibility(View.GONE);
     private boolean finished = false;
@@ -64,6 +72,7 @@ public class PlayerActivity extends Activity {
         view.setKeepScreenOn(true);
         view.setShowSubtitleButton(true);
         view.setControllerShowTimeoutMs(4000);
+        view.setShowBuffering(PlayerView.SHOW_BUFFERING_ALWAYS);
         root.addView(view, new FrameLayout.LayoutParams(-1, -1));
 
         overlay = new TextView(this);
@@ -93,11 +102,8 @@ public class PlayerActivity extends Activity {
                 String title = it.optString("title");
                 keys.add(it.optString("key"));
                 titles.add(title);
-                MediaItem.Builder b = new MediaItem.Builder()
-                        .setUri(url)
-                        .setMediaMetadata(new MediaMetadata.Builder().setTitle(title).build());
-                if (url.toLowerCase().contains(".m3u8")) b.setMimeType(MimeTypes.APPLICATION_M3U8);
-                items.add(b.build());
+                urls.add(url);
+                items.add(buildItem(url, title));
             }
         } catch (Exception e) {
             finish();
@@ -109,8 +115,15 @@ public class PlayerActivity extends Activity {
                 .setAllowCrossProtocolRedirects(true)
                 .setConnectTimeoutMs(15000)
                 .setReadTimeoutMs(20000);
-        player = new ExoPlayer.Builder(this)
-                .setMediaSourceFactory(new DefaultMediaSourceFactory(new DefaultDataSource.Factory(this, http)))
+        // IPTV TS streams often start without an IDR frame and have odd access units → allow / detect them
+        DefaultExtractorsFactory extractors = new DefaultExtractorsFactory()
+                .setTsExtractorFlags(DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES
+                        | DefaultTsPayloadReaderFactory.FLAG_DETECT_ACCESS_UNITS)
+                .setConstantBitrateSeekingEnabled(true);
+        DefaultRenderersFactory renderers = new DefaultRenderersFactory(this)
+                .setEnableDecoderFallback(true);     // use another decoder if the hardware one refuses the stream
+        player = new ExoPlayer.Builder(this, renderers)
+                .setMediaSourceFactory(new DefaultMediaSourceFactory(new DefaultDataSource.Factory(this, http), extractors))
                 .build();
         view.setPlayer(player);
         if (live) {
@@ -126,16 +139,12 @@ public class PlayerActivity extends Activity {
 
             @Override
             public void onPlayerError(@NonNull PlaybackException error) {
-                if (live && retries < 2) {      // live streams sometimes drop – try again
-                    retries++;
-                    handler.postDelayed(() -> { if (player != null) { player.prepare(); player.play(); } }, 2000);
-                    return;
-                }
-                showMessage("⚠ This stream could not be played\n(" + error.getErrorCodeName() + ")", 8000);
+                handleError(error);
             }
 
             @Override
             public void onPlaybackStateChanged(int state) {
+                if (state == Player.STATE_READY) retries = 0;
                 if (state == Player.STATE_ENDED && !live) finishWithResult();
             }
         });
@@ -143,6 +152,43 @@ public class PlayerActivity extends Activity {
         player.prepare();
         player.setPlayWhenReady(true);
         showTitle();
+    }
+
+    private static MediaItem buildItem(String url, String title) {
+        MediaItem.Builder b = new MediaItem.Builder()
+                .setUri(url)
+                .setMediaMetadata(new MediaMetadata.Builder().setTitle(title).build());
+        if (url.toLowerCase().contains(".m3u8")) b.setMimeType(MimeTypes.APPLICATION_M3U8);
+        return b.build();
+    }
+
+    /** live: retry twice, then switch .ts ⇄ .m3u8 once; otherwise show the error */
+    private void handleError(PlaybackException error) {
+        if (player == null) return;
+        int i = player.getCurrentMediaItemIndex();
+        if (live && retries < 2) {
+            retries++;
+            handler.postDelayed(() -> { if (player != null) { player.prepare(); player.play(); } }, 1500);
+            return;
+        }
+        if (i >= 0 && i < urls.size() && !switched.contains(i)) {
+            String u = urls.get(i), alt = null;
+            String low = u.toLowerCase();
+            if (low.matches(".*\\.ts(\\?.*)?$")) alt = u.replaceFirst("(?i)\\.ts(\\?|$)", ".m3u8$1");
+            else if (low.matches(".*\\.m3u8(\\?.*)?$")) alt = u.replaceFirst("(?i)\\.m3u8(\\?|$)", ".ts$1");
+            if (alt != null) {
+                switched.add(i);
+                retries = 0;
+                urls.set(i, alt);
+                player.replaceMediaItem(i, buildItem(alt, titles.get(i)));
+                player.seekToDefaultPosition(i);
+                player.prepare();
+                player.play();
+                return;
+            }
+        }
+        showMessage("⚠ This stream could not be played\n(" + error.getErrorCodeName() + ")\n\n"
+                + "Tip: Settings → Player → VLC", 10000);
     }
 
     private void hideSystemUi() {
@@ -188,7 +234,9 @@ public class PlayerActivity extends Activity {
         int n = player.getMediaItemCount();
         if (n <= 1) return;
         int i = (player.getCurrentMediaItemIndex() + d + n) % n;
+        retries = 0;
         player.seekToDefaultPosition(i);
+        player.prepare();
         player.play();
     }
 
@@ -223,6 +271,7 @@ public class PlayerActivity extends Activity {
     protected void onStop() {
         super.onStop();
         if (!finished) finishWithResult();
+        handler.removeCallbacksAndMessages(null);
         if (player != null) { player.release(); player = null; }
     }
 
