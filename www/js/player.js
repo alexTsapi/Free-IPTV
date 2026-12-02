@@ -5,9 +5,10 @@
 var Player = (function () {
   'use strict';
   var ua = navigator.userAgent || '';
-  var platform = window.AndroidApp ? 'android'
+  // window.AndroidApp = native bridge (Android app, or the Python PC app which sets AndroidApp.pc = true)
+  var platform = window.AndroidApp ? (window.AndroidApp.pc ? 'pc' : 'android')
     : (/Tizen/i.test(ua) ? 'tizen' : (/Web0S|webOS|NetCast/i.test(ua) || window.PalmSystem ? 'webos' : 'web'));
-  var mode = platform === 'android' ? 'android' : (platform === 'tizen' ? 'tizen' : 'html5');
+  var mode = window.AndroidApp ? 'native' : (platform === 'tizen' ? 'tizen' : 'html5');
   var handlers = {};
   var video = null, hls = null, mpg = null, avObj = null, layer = null;
   var tzState = 'idle', tzSubTimer = null;

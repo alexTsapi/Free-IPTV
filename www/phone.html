@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Send playlist to TV – Free IPTV Player</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Roboto,"Segoe UI",Arial,sans-serif;background:#0e1016;color:#e8e8e8}
+main{max-width:480px;margin:0 auto;padding:22px 18px 40px}
+h1{font-size:22px;margin:4px 0 4px}p.s{color:#9aa3b5;margin:0 0 10px;font-size:14px}
+label{display:block;color:#9aa3b5;font-size:14px;margin:14px 0 6px}
+input{width:100%;font-size:17px;padding:12px;border-radius:10px;border:2px solid #2a2f3b;background:#171a22;color:#fff;outline:none}
+input:focus{border-color:#2f6fed}#k{letter-spacing:6px;font-weight:700;font-size:22px;text-align:center}
+.seg{display:flex;gap:8px;margin-top:16px}.seg button{flex:1;padding:12px;border-radius:10px;border:2px solid #2a2f3b;background:#1f232d;color:#e8e8e8;font-size:15px}
+.seg button.on{background:#2f6fed;border-color:#2f6fed;color:#fff;font-weight:700}
+#send{width:100%;margin-top:22px;padding:15px;border:0;border-radius:12px;background:#2f6fed;color:#fff;font-size:18px;font-weight:700}
+#send:disabled{opacity:.6}.msg{margin-top:16px;padding:12px;border-radius:10px;display:none;font-size:15px}
+.ok{display:block;background:#123a22;color:#8ee6a8}.err{display:block;background:#3a1717;color:#ff9c9c}
+.hide{display:none}.f{color:#6f7889;font-size:12px;margin-top:22px;text-align:center}
+</style></head><body><main>
+<h1 data-t="h">▶ Send playlist to your TV</h1>
+<p class="s" data-t="s">Free IPTV Player – type here instead of on the remote.</p>
+<div id="g-k" class="hide"><label for="k" data-t="k">Code shown on the TV</label><input id="k" maxlength="4" inputmode="numeric" autocomplete="off"></div>
+<div class="seg"><button type="button" id="b-xt" class="on" data-t="xt">Xtream account</button><button type="button" id="b-m3u" data-t="m3u">M3U link</button></div>
+<label for="name" data-t="name">Playlist name</label><input id="name" placeholder="e.g. Home TV" data-tp="eg" autocomplete="off">
+<div id="g-xt"><label for="server" data-t="srv">Server URL</label><input id="server" placeholder="http://example.com:8080" autocomplete="off" autocapitalize="off" inputmode="url">
+<label for="user" data-t="user">Username</label><input id="user" autocomplete="off" autocapitalize="off">
+<label for="pass" data-t="pass">Password</label><input id="pass" autocomplete="off" autocapitalize="off"></div>
+<div id="g-m3u" class="hide"><label for="url" data-t="m3u">M3U link</label><input id="url" placeholder="http://…/get.php?username=…&amp;password=…" autocomplete="off" autocapitalize="off" inputmode="url"></div>
+<button id="send" data-t="send">📺 Send to TV</button>
+<div id="msg" class="msg"></div>
+<p class="f" data-t="f">Sent directly to your TV over your Wi-Fi. Nothing goes through the internet – no account, no MAC, no payment.</p>
+</main>
+<script>
+var type='xtream',$=function(i){return document.getElementById(i)};
+var L={el:{h:'▶ Στείλε λίστα στην TV σου',s:'Free IPTV Player – γράψε εδώ αντί για το τηλεκοντρόλ.',k:'Κωδικός που δείχνει η TV',xt:'Λογαριασμός Xtream',m3u:'Link M3U',name:'Όνομα λίστας',eg:'π.χ. TV σπιτιού',srv:'Διεύθυνση server',user:'Όνομα χρήστη',pass:'Κωδικός',send:'📺 Αποστολή στην TV',f:'Πάει κατευθείαν στην TV σου μέσα από το Wi-Fi. Δεν περνάει από το internet – χωρίς λογαριασμό, MAC ή πληρωμή.',
+ e1:'Συμπλήρωσε server, όνομα χρήστη και κωδικό.',e2:'Γράψε link που ξεκινά με http:// ή https://',ok:'✔ Στάλθηκε! Η TV φορτώνει τη λίστα τώρα.',e3:'Κάτι πήγε στραβά.',e4:'Δεν βρέθηκε η TV. Είναι το κινητό στο ίδιο Wi-Fi και ανοιχτή η εφαρμογή;',sending:'Αποστολή…'},
+ de:{h:'▶ Playlist an den Fernseher senden',s:'Free IPTV Player – hier tippen statt mit der Fernbedienung.',k:'Code auf dem Fernseher',xt:'Xtream-Konto',m3u:'M3U-Link',name:'Name der Playlist',eg:'z. B. Wohnzimmer-TV',srv:'Server-Adresse',user:'Benutzername',pass:'Passwort',send:'📺 An den Fernseher senden',f:'Wird direkt über dein WLAN an den Fernseher gesendet – nicht über das Internet. Kein Konto, keine MAC, keine Zahlung.',
+ e1:'Server, Benutzername und Passwort ausfüllen.',e2:'Gib einen Link ein, der mit http:// oder https:// beginnt',ok:'✔ Gesendet! Der Fernseher lädt die Playlist jetzt.',e3:'Etwas ist schiefgelaufen.',e4:'Fernseher nicht erreichbar. Ist das Handy im gleichen WLAN und die App geöffnet?',sending:'Wird gesendet…'}};
+var EN={e1:'Fill in server, username and password.',e2:'Enter a link starting with http:// or https://',ok:'✔ Sent! Your TV is loading the playlist now.',e3:'Something went wrong.',e4:'Cannot reach the TV. Is the phone on the same Wi-Fi and the app open?',sending:'Sending…'};
+var lm=/[?&]l=(el|de)/.exec(location.search),D=lm?L[lm[1]]:null;
+function tt(k){return (D&&D[k])||EN[k]||k}
+if(D){document.documentElement.lang=lm[1];[].forEach.call(document.querySelectorAll('[data-t]'),function(e){var k=e.getAttribute('data-t');if(D[k])e.textContent=D[k]});
+[].forEach.call(document.querySelectorAll('[data-tp]'),function(e){var k=e.getAttribute('data-tp');if(D[k])e.placeholder=D[k]})}
+var SEND_LABEL=document.getElementById('send').textContent;
+var m=/[?&]k=(\d{4})/.exec(location.search);if(m)$('k').value=m[1];else $('g-k').className='';
+function setType(t){type=t;$('b-xt').className=t=='xtream'?'on':'';$('b-m3u').className=t=='m3u'?'on':'';
+$('g-xt').className=t=='xtream'?'':'hide';$('g-m3u').className=t=='m3u'?'':'hide'}
+$('b-xt').onclick=function(){setType('xtream')};$('b-m3u').onclick=function(){setType('m3u')};
+function show(t,ok){var e=$('msg');e.textContent=t;e.className='msg '+(ok?'ok':'err')}
+$('send').onclick=function(){
+ var src;
+ if(type=='xtream'){var sv=$('server').value.trim().replace(/\/+$/,'');if(sv&&!/^https?:\/\//i.test(sv))sv='http://'+sv;
+   if(!sv||!$('user').value.trim()||!$('pass').value){show(tt('e1'));return}
+   src={type:'xtream',server:sv,user:$('user').value.trim(),pass:$('pass').value}}
+ else{var u=$('url').value.trim();if(!/^https?:\/\//i.test(u)){show(tt('e2'));return}
+   var x=/^(https?:\/\/[^\/?#]+)\/(?:get|player_api)\.php\?(.*)$/i.exec(u),q={};
+   if(x){x[2].split('&').forEach(function(kv){var p=kv.split('=');try{q[decodeURIComponent(p[0])]=decodeURIComponent((p[1]||'').replace(/\+/g,' '))}catch(e){}})}
+   src=(q.username&&q.password)?{type:'xtream',server:x[1],user:q.username,pass:q.password}:{type:'m3u',location:u}}
+ var b=this;b.disabled=true;b.textContent=tt('sending');
+ var r=new XMLHttpRequest();r.open('POST','/api/push',true);r.setRequestHeader('Content-Type','application/json');
+ r.onload=function(){var d={};try{d=JSON.parse(r.responseText)}catch(e){}
+   if(r.status==200&&d.ok){show(tt('ok'),true);$('pass').value='';$('url').value=''}
+   else show(d.error||tt('e3'));b.disabled=false;b.textContent=SEND_LABEL};
+ r.onerror=function(){show(tt('e4'));b.disabled=false;b.textContent=SEND_LABEL};
+ r.send(JSON.stringify({k:$('k').value,name:$('name').value,source:src}))};
+</script></body></html>

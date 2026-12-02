@@ -1,0 +1,653 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+Free IPTV Player – PC version (Python)
+
+Runs the SAME app as the TVs (folder www/) in a desktop window, so every new
+feature (manage categories, languages, favorites …) is automatically here too.
+  • Window:   PySide6 (Qt WebEngine)
+  • Playback: VLC (plays TS / HLS / MKV / MP4 – everything)
+  • Phone:    scan the QR code on the Playlists screen and send a playlist from your phone (same Wi-Fi)
+
+Requirements: VLC 64-bit installed  +  pip install PySide6 python-vlc
+Start:        python run_pc.py        (or double-click start_pc.bat)
+"""
+import json
+import os
+import random
+import socket
+import sys
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+from PySide6.QtCore import QEvent, QFile, QIODevice, QObject, QPoint, Qt, QTimer, QUrl, Signal, Slot
+from PySide6.QtGui import QAction, QCursor, QIcon, QKeySequence
+from PySide6.QtWebChannel import QWebChannel
+from PySide6.QtWebEngineCore import (QWebEnginePage, QWebEngineProfile, QWebEngineScript,
+                                     QWebEngineSettings)
+from PySide6.QtWebEngineWidgets import QWebEngineView
+from PySide6.QtWidgets import (QApplication, QFileDialog, QFrame, QHBoxLayout, QLabel, QMainWindow, QMenu,
+                               QMessageBox, QPushButton, QSlider, QVBoxLayout, QWidget)
+
+try:
+    import vlc
+    VLC_ERROR = None
+except Exception as exc:          # VLC not installed (or 32-bit VLC with 64-bit Python)
+    vlc = None
+    VLC_ERROR = str(exc)
+
+APP_NAME = "Free IPTV Player"
+BASE = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
+WWW = BASE / "www"
+DATA = Path.home() / ".freeiptv_pc"
+USER_AGENT = "VLC/3.0.20 LibVLC/3.0.20"
+
+
+# ════════════════════════════════════════════════════════════════════
+#  Phone → PC over the local Wi-Fi (same page as on Android)
+# ════════════════════════════════════════════════════════════════════
+def local_ip():
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.connect(("192.168.0.1", 9))          # no packet is sent, only picks the LAN interface
+        ip = s.getsockname()[0]
+        s.close()
+        return ip if not ip.startswith("127.") else None
+    except OSError:
+        return None
+
+
+class PhoneServer(QObject):
+    received = Signal(str)
+
+    def __init__(self):
+        super().__init__()
+        self.key = "%04d" % random.SystemRandom().randint(0, 9999)
+        self.port = None
+        self.httpd = None
+
+    def start(self):
+        server_self = self
+
+        class Handler(BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def _send(self, code, ctype, body):
+                self.send_response(code)
+                self.send_header("Content-Type", ctype)
+                self.send_header("Content-Length", str(len(body)))
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(body)
+
+            def do_GET(self):
+                if self.path == "/" or self.path.startswith("/?"):
+                    self._send(200, "text/html; charset=utf-8", (WWW / "phone.html").read_bytes())
+                else:
+                    self._send(404, "text/plain", b"Not found")
+
+            def do_POST(self):
+                if not self.path.startswith("/api/push"):
+                    return self._send(404, "text/plain", b"Not found")
+                n = min(int(self.headers.get("Content-Length") or 0), 65536)
+                try:
+                    data = json.loads(self.rfile.read(n).decode("utf-8"))
+                except Exception:
+                    return self._send(400, "application/json", b'{"error":"Invalid request"}')
+                if str(data.get("k")) != server_self.key:
+                    return self._send(403, "application/json",
+                                      json.dumps({"error": "Wrong code – check the 4 digits on the TV."}).encode())
+                data.pop("k", None)
+                server_self.received.emit(json.dumps(data))
+                self._send(200, "application/json", b'{"ok":true}')
+
+        for port in range(8099, 8110):
+            try:
+                self.httpd = ThreadingHTTPServer(("0.0.0.0", port), Handler)
+                self.port = port
+                break
+            except OSError:
+                continue
+        if self.httpd:
+            threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
+
+    def info(self):
+        ip = local_ip()
+        if not (ip and self.port):
+            return ""
+        return json.dumps({"url": "http://%s:%d" % (ip, self.port), "key": self.key})
+
+    def stop(self):
+        if self.httpd:
+            self.httpd.shutdown()
+
+
+# ════════════════════════════════════════════════════════════════════
+#  VLC player window with control bar (live: zapping, VOD: seek / resume)
+# ════════════════════════════════════════════════════════════════════
+LABELS = {
+    "en": {"audio": "🎧 Audio", "subs": "💬 Subtitles", "off": "Off", "load": "📂 Load subtitle file…", "none": "No tracks",
+           "err": "⚠ This stream could not be played\n(offline, or account limit reached)", "subfiles": "Subtitles",
+           "prev": "Previous channel", "next": "Next channel", "pause": "Play / pause", "back": "Back 10 s",
+           "fwd": "Forward 30 s", "full": "Fullscreen", "close": "Close (Esc)", "vol": "Volume"},
+    "el": {"audio": "🎧 Ήχος", "subs": "💬 Υπότιτλοι", "off": "Κλειστό", "load": "📂 Φόρτωση αρχείου υποτίτλων…", "none": "Δεν υπάρχουν",
+           "err": "⚠ Αυτή η ροή δεν παίζει\n(εκτός λειτουργίας ή όριο συνδέσεων)", "subfiles": "Υπότιτλοι",
+           "prev": "Προηγούμενο κανάλι", "next": "Επόμενο κανάλι", "pause": "Αναπαραγωγή / παύση", "back": "Πίσω 10″",
+           "fwd": "Μπροστά 30″", "full": "Πλήρης οθόνη", "close": "Κλείσιμο (Esc)", "vol": "Ένταση"},
+    "de": {"audio": "🎧 Ton", "subs": "💬 Untertitel", "off": "Aus", "load": "📂 Untertiteldatei laden…", "none": "Keine Spuren",
+           "err": "⚠ Dieser Stream kann nicht abgespielt werden\n(offline oder Verbindungslimit erreicht)", "subfiles": "Untertitel",
+           "prev": "Vorheriger Sender", "next": "Nächster Sender", "pause": "Abspielen / Pause", "back": "10 s zurück",
+           "fwd": "30 s vor", "full": "Vollbild", "close": "Schließen (Esc)", "vol": "Lautstärke"},
+}
+
+BAR_STYLE = """
+QWidget#bar { background: #14171f; }
+QLabel { color: #e8e8e8; font-size: 15px; background: transparent; }
+QLabel#title { font-size: 17px; font-weight: bold; }
+QPushButton { background: #232835; color: #e8e8e8; border: 1px solid #333a49; border-radius: 7px;
+              padding: 7px 12px; font-size: 15px; }
+QPushButton:hover { background: #2f6fed; border-color: #2f6fed; }
+QSlider::groove:horizontal { height: 6px; background: #3a3f4b; border-radius: 3px; }
+QSlider::sub-page:horizontal { background: #2f6fed; border-radius: 3px; }
+QSlider::handle:horizontal { width: 14px; margin: -5px 0; background: #ffffff; border-radius: 7px; }
+QMenu { background: #1f232d; color: #e8e8e8; border: 1px solid #333a49; font-size: 15px; }
+QMenu::item { padding: 7px 22px; }
+QMenu::item:selected { background: #2f6fed; }
+"""
+
+
+def fmt_ms(ms):
+    s = max(0, int(ms or 0) // 1000)
+    return "%d:%02d:%02d" % (s // 3600, s % 3600 // 60, s % 60) if s >= 3600 else "%d:%02d" % (s // 60, s % 60)
+
+
+class PlayerWindow(QWidget):
+    finished = Signal(str)
+    _vlc_event = Signal(str)
+
+    def __init__(self, instance, payload):
+        super().__init__()
+        self.setWindowTitle(APP_NAME)
+        self.setObjectName("player")
+        self.setStyleSheet("QWidget#player { background:#000; }")
+        self.setFocusPolicy(Qt.StrongFocus)
+        self.L = LABELS.get(payload.get("lang"), LABELS["en"])
+        self.inst = instance
+        self.items = payload.get("items") or []
+        self.index = max(0, min(int(payload.get("index") or 0), len(self.items) - 1))
+        self.live = bool(payload.get("live"))
+        self.start_ms = int(payload.get("startMs") or 0)
+        self.done = False
+        self.bound = False
+        self.seeking = False
+        self.last_activity = time.time()
+        self.last_cursor = None
+
+        self.video = QFrame(self)
+        self.video.setStyleSheet("background:#000;")
+        self.video.setAttribute(Qt.WA_NativeWindow)
+        self.video.setMouseTracking(True)
+        self.video.installEventFilter(self)
+
+        self.bar = self._build_bar()
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(0)
+        lay.addWidget(self.video, 1)
+        lay.addWidget(self.bar)
+
+        self.mp = self.inst.media_player_new()
+        self.mp.video_set_mouse_input(False)
+        self.mp.video_set_key_input(False)
+        self.mp.audio_set_volume(self.vol.value())
+        ev = self.mp.event_manager()
+        ev.event_attach(vlc.EventType.MediaPlayerEncounteredError, lambda e: self._vlc_event.emit("error"))
+        ev.event_attach(vlc.EventType.MediaPlayerEndReached, lambda e: self._vlc_event.emit("end"))
+        self._vlc_event.connect(self._on_vlc_event)
+
+        self.timer = QTimer(self)
+        self.timer.timeout.connect(self._tick)
+        self.timer.start(400)
+
+    # ---------- control bar ----------
+    def _btn(self, text, tip, fn):
+        b = QPushButton(text)
+        b.setToolTip(tip)
+        b.setFocusPolicy(Qt.NoFocus)          # keyboard always stays on the player
+        b.setCursor(Qt.PointingHandCursor)
+        b.clicked.connect(fn)
+        return b
+
+    def _build_bar(self):
+        bar = QWidget(self)
+        bar.setObjectName("bar")
+        bar.setStyleSheet(BAR_STYLE)
+        v = QVBoxLayout(bar)
+        v.setContentsMargins(18, 10, 18, 12)
+        v.setSpacing(8)
+
+        top = QHBoxLayout()
+        self.lbl_title = QLabel()
+        self.lbl_title.setObjectName("title")
+        self.lbl_info = QLabel()
+        top.addWidget(self.lbl_title, 1)
+        top.addWidget(self.lbl_info)
+        v.addLayout(top)
+
+        self.seek_row = QWidget()
+        sr = QHBoxLayout(self.seek_row)
+        sr.setContentsMargins(0, 0, 0, 0)
+        self.seek = QSlider(Qt.Horizontal)
+        self.seek.setRange(0, 1000)
+        self.seek.setFocusPolicy(Qt.NoFocus)
+        self.seek.sliderPressed.connect(lambda: setattr(self, "seeking", True))
+        self.seek.sliderReleased.connect(self._seek_release)
+        self.lbl_time = QLabel("0:00 / 0:00")
+        sr.addWidget(self.seek, 1)
+        sr.addWidget(self.lbl_time)
+        v.addWidget(self.seek_row)
+
+        row = QHBoxLayout()
+        row.setSpacing(6)
+        self.b_prev = self._btn("⏮", self.L["prev"], lambda: self.play_index(self.index - 1))
+        self.b_pause = self._btn("⏯", self.L["pause"], self.toggle_pause)
+        self.b_next = self._btn("⏭", self.L["next"], lambda: self.play_index(self.index + 1))
+        self.b_back = self._btn("⏪ 10", self.L["back"], lambda: self.seek_by(-10))
+        self.b_fwd = self._btn("30 ⏩", self.L["fwd"], lambda: self.seek_by(30))
+        self.b_audio = self._btn(self.L["audio"], self.L["audio"], lambda: self.track_menu("audio", self.b_audio))
+        self.b_subs = self._btn(self.L["subs"], self.L["subs"], lambda: self.track_menu("spu", self.b_subs))
+        for b in (self.b_prev, self.b_pause, self.b_next, self.b_back, self.b_fwd, self.b_audio, self.b_subs):
+            row.addWidget(b)
+        row.addStretch(1)
+        row.addWidget(QLabel("🔊"))
+        self.vol = QSlider(Qt.Horizontal)
+        self.vol.setRange(0, 150)
+        self.vol.setValue(80)
+        self.vol.setFixedWidth(140)
+        self.vol.setFocusPolicy(Qt.NoFocus)
+        self.vol.setToolTip(self.L["vol"])
+        self.vol.valueChanged.connect(lambda val: self.mp.audio_set_volume(val))
+        row.addWidget(self.vol)
+        row.addWidget(self._btn("⛶", self.L["full"], self.toggle_full))
+        row.addWidget(self._btn("✕", self.L["close"], self.close))
+        v.addLayout(row)
+
+        live = self.live
+        for w in (self.b_prev, self.b_next):
+            w.setVisible(live and len(self.items) > 1)
+        for w in (self.b_back, self.b_fwd, self.seek_row):
+            w.setVisible(not live)
+        return bar
+
+    def show_bar(self):
+        self.last_activity = time.time()
+        if not self.bar.isVisible():
+            self.bar.show()
+            self.unsetCursor()
+            self.video.unsetCursor()
+
+    def _tick(self):
+        cur = QCursor.pos()
+        if self.last_cursor is not None and cur != self.last_cursor and self.isActiveWindow():
+            self.show_bar()
+        self.last_cursor = cur
+        if not self.live and self.mp:
+            t, d = self.mp.get_time(), self.mp.get_length()
+            if d and d > 0 and not self.seeking:
+                self.seek.setValue(int(1000 * max(0, t) / d))
+            self.lbl_time.setText("%s / %s" % (fmt_ms(t), fmt_ms(d)))
+        self.lbl_info.setText(time.strftime("%H:%M"))
+        menu_open = QApplication.activePopupWidget() is not None
+        if (self.isFullScreen() and self.bar.isVisible() and not menu_open and not self.seeking
+                and time.time() - self.last_activity > 4):
+            self.bar.hide()
+            self.setCursor(Qt.BlankCursor)
+            self.video.setCursor(Qt.BlankCursor)
+
+    def _seek_release(self):
+        self.seeking = False
+        d = self.mp.get_length()
+        if d and d > 0:
+            self.mp.set_time(int(d * self.seek.value() / 1000))
+        self.show_bar()
+
+    def seek_by(self, sec):
+        if not self.live:
+            self.mp.set_time(max(0, self.mp.get_time() + sec * 1000))
+            self.show_bar()
+
+    def toggle_pause(self):
+        self.mp.pause()
+        self.show_bar()
+
+    def toggle_full(self):
+        self.showNormal() if self.isFullScreen() else self.showFullScreen()
+        self.show_bar()
+
+    def _tracks(self, kind):
+        if kind == "audio":
+            tracks, cur = self.mp.audio_get_track_description(), self.mp.audio_get_track()
+        else:
+            tracks, cur = self.mp.video_get_spu_description(), self.mp.video_get_spu()
+        out = []
+        for tid, name in (tracks or []):
+            name = name.decode("utf-8", "replace") if isinstance(name, bytes) else str(name)
+            if kind == "audio" and tid < 0:
+                continue                      # "Disable" would just mute the sound
+            if tid < 0 or name.lower() in ("disable", "deaktivieren"):
+                name = self.L["off"]
+            out.append((tid, name))
+        return out, cur
+
+    def track_menu(self, kind, button):
+        self.show_bar()
+        menu = QMenu(self)
+        menu.setStyleSheet(BAR_STYLE)
+        tracks, cur = self._tracks(kind)
+        if kind == "spu" and not any(t[0] < 0 for t in tracks):
+            tracks = [(-1, self.L["off"])] + tracks
+        for tid, name in tracks:
+            a = menu.addAction(name)
+            a.setCheckable(True)
+            a.setChecked(tid == cur)
+            if kind == "audio":
+                a.triggered.connect(lambda _=False, t=tid: (self.mp.audio_set_track(t), self.osd("🎧 " + dict(tracks).get(t, ""), 1500)))
+            else:
+                a.triggered.connect(lambda _=False, t=tid: (self.mp.video_set_spu(t), self.osd("💬 " + dict(tracks).get(t, ""), 1500)))
+        if kind == "audio" and not tracks:
+            menu.addAction(self.L["none"]).setEnabled(False)
+        if kind == "spu":
+            menu.addSeparator()
+            menu.addAction(self.L["load"]).triggered.connect(self.load_subtitle_file)
+        menu.exec(button.mapToGlobal(button.rect().topLeft()) - QPoint(0, menu.sizeHint().height()))
+        self.setFocus()
+
+    def load_subtitle_file(self):
+        path, _ = QFileDialog.getOpenFileName(self, self.L["subfiles"], str(Path.home()),
+                                              "Subtitles (*.srt *.ass *.ssa *.sub *.vtt);;*.*")
+        if path:
+            try:
+                self.mp.add_slave(vlc.MediaSlaveType.subtitle, Path(path).as_uri(), True)
+                self.osd("💬 " + Path(path).name, 2500)
+            except Exception:
+                pass
+        self.setFocus()
+
+    # ---------- playback ----------
+    def _bind(self):
+        wid = int(self.video.winId())
+        if sys.platform.startswith("win"):
+            self.mp.set_hwnd(wid)
+        elif sys.platform == "darwin":
+            self.mp.set_nsobject(wid)
+        else:
+            self.mp.set_xwindow(wid)
+        self.bound = True
+
+    def osd(self, text, ms=3500):
+        try:
+            self.mp.video_set_marquee_int(vlc.VideoMarqueeOption.Enable, 1)
+            self.mp.video_set_marquee_int(vlc.VideoMarqueeOption.Size, 34)
+            self.mp.video_set_marquee_int(vlc.VideoMarqueeOption.Position, 5)      # top-left
+            self.mp.video_set_marquee_int(vlc.VideoMarqueeOption.Timeout, ms)
+            self.mp.video_set_marquee_int(vlc.VideoMarqueeOption.marquee_X, 40)
+            self.mp.video_set_marquee_int(vlc.VideoMarqueeOption.marquee_Y, 30)
+            self.mp.video_set_marquee_string(vlc.VideoMarqueeOption.Text, text)
+        except Exception:
+            pass
+
+    def title(self):
+        it = self.items[self.index]
+        return ("%d.  %s" % (self.index + 1, it.get("title", ""))) if self.live else it.get("title", "")
+
+    def play_index(self, i, start_ms=0):
+        self.index = i % len(self.items)
+        media = self.inst.media_new(self.items[self.index]["url"])
+        media.add_option(":http-user-agent=" + USER_AGENT)
+        media.add_option(":http-reconnect")
+        if start_ms:
+            media.add_option(":start-time=%.1f" % (start_ms / 1000.0))
+        self.mp.set_media(media)
+        self.mp.play()
+        self.lbl_title.setText(self.title())
+        self.setWindowTitle("%s — %s" % (self.title(), APP_NAME))
+        self.show_bar()
+        QTimer.singleShot(700, lambda: self.osd(self.title()))
+
+    def showEvent(self, e):
+        super().showEvent(e)
+        if not self.bound:
+            self._bind()
+            self.play_index(self.index, self.start_ms)
+        self.setFocus()
+
+    def _on_vlc_event(self, what):
+        if what == "error":
+            self.osd(self.L["err"], 8000)
+            self.show_bar()
+        elif what == "end" and not self.live:
+            QTimer.singleShot(0, self.close)
+
+    def cycle_track(self, kind):
+        tracks, cur = self._tracks(kind)
+        if not tracks:
+            return self.osd(("🎧 " if kind == "audio" else "💬 ") + self.L["none"], 1500)
+        ids = [t[0] for t in tracks]
+        nxt = tracks[(ids.index(cur) + 1) % len(tracks)] if cur in ids else tracks[0]
+        (self.mp.audio_set_track if kind == "audio" else self.mp.video_set_spu)(nxt[0])
+        self.osd(("🎧 " if kind == "audio" else "💬 ") + nxt[1], 1500)
+
+    # ---------- mouse / keys (same as the TV remote) ----------
+    def eventFilter(self, obj, e):
+        if obj is self.video:
+            if e.type() == QEvent.MouseMove:
+                self.show_bar()
+            elif e.type() == QEvent.MouseButtonDblClick:
+                self.toggle_full()
+                return True
+            elif e.type() == QEvent.MouseButtonPress:
+                if self.bar.isVisible() and self.isFullScreen():
+                    self.bar.hide()
+                else:
+                    self.show_bar()
+        return super().eventFilter(obj, e)
+
+    def keyPressEvent(self, e):
+        k = e.key()
+        self.show_bar()
+        if k in (Qt.Key_Escape, Qt.Key_Backspace, Qt.Key_Back):
+            self.close()
+        elif self.live and k in (Qt.Key_Up, Qt.Key_PageUp):
+            self.play_index(self.index - 1)
+        elif self.live and k in (Qt.Key_Down, Qt.Key_PageDown):
+            self.play_index(self.index + 1)
+        elif not self.live and k == Qt.Key_Left:
+            self.seek_by(-10)
+        elif not self.live and k == Qt.Key_Right:
+            self.seek_by(30)
+        elif not self.live and k in (Qt.Key_Up, Qt.Key_Down):
+            self.vol.setValue(self.vol.value() + (10 if k == Qt.Key_Up else -10))
+            self.osd("🔊 %d" % self.vol.value(), 1500)
+        elif k in (Qt.Key_Space, Qt.Key_Return, Qt.Key_Enter, Qt.Key_MediaPlay, Qt.Key_MediaPause, Qt.Key_MediaTogglePlayPause):
+            if self.live and k in (Qt.Key_Return, Qt.Key_Enter):
+                self.osd(self.title())
+            else:
+                self.toggle_pause()
+        elif k == Qt.Key_G:
+            self.cycle_track("audio")
+        elif k in (Qt.Key_Y, Qt.Key_S):
+            self.cycle_track("spu")
+        elif k in (Qt.Key_F, Qt.Key_F11):
+            self.toggle_full()
+        elif Qt.Key_0 <= k <= Qt.Key_9 and self.live:
+            self._num = getattr(self, "_num", "") + chr(k)
+            self.osd(self._num, 1500)
+            QTimer.singleShot(1500, self._jump)
+        else:
+            super().keyPressEvent(e)
+
+    def _jump(self):
+        n = getattr(self, "_num", "")
+        self._num = ""
+        if n.isdigit() and 1 <= int(n) <= len(self.items):
+            self.play_index(int(n) - 1)
+
+    def wheelEvent(self, e):
+        self.vol.setValue(self.vol.value() + (5 if e.angleDelta().y() > 0 else -5))
+        self.osd("🔊 %d" % self.vol.value(), 1200)
+        self.show_bar()
+
+    def closeEvent(self, e):
+        if not self.done:
+            self.done = True
+            self.timer.stop()
+            dur = self.mp.get_length()
+            res = {"live": self.live, "index": self.index,
+                   "key": self.items[self.index].get("key", "") if self.items else "",
+                   "pos": max(0, self.mp.get_time()), "dur": dur if dur and dur > 0 else -1}
+            self.mp.stop()
+            self.mp.release()
+            self.finished.emit(json.dumps(res))
+        super().closeEvent(e)
+
+
+# ════════════════════════════════════════════════════════════════════
+#  Main window: hosts www/index.html and offers the same bridge as the Android app
+# ════════════════════════════════════════════════════════════════════
+class Bridge(QObject):
+    def __init__(self, win):
+        super().__init__()
+        self.win = win
+
+    @Slot(str)
+    def play(self, payload):
+        self.win.play(payload)
+
+    @Slot()
+    def exit(self):
+        self.win.close()
+
+
+class MainWindow(QMainWindow):
+    def __init__(self):
+        super().__init__()
+        self.setWindowTitle(APP_NAME)
+        icon = WWW / "icon.png"
+        if icon.exists():
+            self.setWindowIcon(QIcon(str(icon)))
+        self.resize(1600, 900)
+        self.vlc_inst = None
+        self.player_win = None
+
+        self.phone = PhoneServer()
+        self.phone.start()
+        self.phone.received.connect(lambda j: self.js("window.app && app.onPhonePlaylist(%s)" % json.dumps(j)))
+
+        DATA.mkdir(parents=True, exist_ok=True)
+        # persistent profile (playlists & settings are kept); parent = app so it outlives the page
+        self.profile = QWebEngineProfile("FreeIPTV", QApplication.instance())
+        self.profile.setPersistentStoragePath(str(DATA / "storage"))
+        self.profile.setCachePath(str(DATA / "cache"))
+        self.page = QWebEnginePage(self.profile, self)
+        st = self.page.settings()
+        st.setAttribute(QWebEngineSettings.LocalContentCanAccessRemoteUrls, True)
+        st.setAttribute(QWebEngineSettings.LocalContentCanAccessFileUrls, True)
+        st.setAttribute(QWebEngineSettings.PlaybackRequiresUserGesture, False)
+
+        self.channel = QWebChannel(self.page)
+        self.bridge = Bridge(self)
+        self.channel.registerObject("pc", self.bridge)
+        self.page.setWebChannel(self.channel)
+        self.page.scripts().insert(self._bridge_script())
+
+        self.view = QWebEngineView(self)
+        self.view.setPage(self.page)
+        self.setCentralWidget(self.view)
+        self.view.load(QUrl.fromLocalFile(str(WWW / "index.html")))
+
+        full = QAction(self)
+        full.setShortcut(QKeySequence("F11"))
+        full.triggered.connect(lambda: self.showNormal() if self.isFullScreen() else self.showFullScreen())
+        self.addAction(full)
+
+    def _bridge_script(self):
+        f = QFile(":/qtwebchannel/qwebchannel.js")
+        f.open(QIODevice.ReadOnly)
+        qwc = bytes(f.readAll()).decode("utf-8")
+        f.close()
+        lan = json.dumps(self.phone.info())
+        src = qwc + """
+;(function () {
+  window.AndroidApp = {
+    pc: true,
+    localServer: function () { return %s; },
+    play: function (j) { if (window.__pc) window.__pc.play(j); },
+    exit: function () { if (window.__pc) window.__pc.exit(); else window.close(); }
+  };
+  function connect() {
+    if (window.qt && qt.webChannelTransport) new QWebChannel(qt.webChannelTransport, function (ch) { window.__pc = ch.objects.pc; });
+    else setTimeout(connect, 50);
+  }
+  connect();
+})();
+""" % lan
+        s = QWebEngineScript()
+        s.setName("freeiptv-pc-bridge")
+        s.setSourceCode(src)
+        s.setInjectionPoint(QWebEngineScript.DocumentCreation)
+        s.setWorldId(QWebEngineScript.MainWorld)
+        s.setRunsOnSubFrames(False)
+        return s
+
+    def js(self, code):
+        self.page.runJavaScript(code)
+
+    def play(self, payload):
+        if vlc is None:
+            QMessageBox.critical(self, APP_NAME, "VLC was not found.\n\nInstall VLC (64-bit) from videolan.org "
+                                                 "and start the program again.\n\nDetails: %s" % VLC_ERROR)
+            return
+        try:
+            data = json.loads(payload)
+        except ValueError:
+            return
+        if not data.get("items"):
+            return
+        if self.vlc_inst is None:
+            self.vlc_inst = vlc.Instance("--network-caching=2500", "--no-video-title-show", "--quiet")
+        if self.player_win is not None:
+            self.player_win.close()
+        self.player_win = PlayerWindow(self.vlc_inst, data)
+        self.player_win.finished.connect(self._player_done)
+        self.player_win.showFullScreen()
+
+    def _player_done(self, result):
+        self.player_win = None
+        self.js("window.app && app.onNativeResult(%s)" % json.dumps(result))
+        self.activateWindow()
+        self.view.setFocus()
+
+    def closeEvent(self, e):
+        if self.player_win is not None:
+            self.player_win.close()
+        self.phone.stop()
+        super().closeEvent(e)
+
+
+def main():
+    os.environ.setdefault("QTWEBENGINE_CHROMIUM_FLAGS", "--autoplay-policy=no-user-gesture-required")
+    app = QApplication(sys.argv)
+    app.setApplicationName(APP_NAME)
+    if not (WWW / "index.html").exists():
+        QMessageBox.critical(None, APP_NAME, "The folder 'www' was not found next to run_pc.py.")
+        return
+    w = MainWindow()
+    w.show()
+    sys.exit(app.exec())
+
+
+if __name__ == "__main__":
+    main()

@@ -21,6 +21,7 @@ import org.json.JSONObject;
 public class MainActivity extends Activity {
     private static final int REQ_PLAY = 1;
     private WebView web;
+    private LocalServer localServer;
 
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
     @Override
@@ -50,6 +51,17 @@ public class MainActivity extends Activity {
         setContentView(web);
         web.requestFocus(View.FOCUS_DOWN);
         web.loadUrl("file:///android_asset/www/index.html");
+
+        // phone → TV over the local Wi-Fi (QR code on the Playlists screen)
+        localServer = new LocalServer(this, json -> runOnUiThread(() ->
+                web.evaluateJavascript("window.app && app.onPhonePlaylist(" + JSONObject.quote(json) + ")", null)));
+        localServer.start();
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (localServer != null) localServer.stop();
+        super.onDestroy();
     }
 
     @Override
@@ -88,6 +100,9 @@ public class MainActivity extends Activity {
                 startActivityForResult(i, REQ_PLAY);
             });
         }
+
+        @JavascriptInterface
+        public String localServer() { return localServer != null ? localServer.info() : ""; }
 
         @JavascriptInterface
         public void exit() { runOnUiThread(MainActivity.this::finish); }
