@@ -19,6 +19,10 @@ import org.json.JSONObject;
  * Video is played natively: built-in VLC (VlcPlayerActivity, default) or ExoPlayer (PlayerActivity).
  */
 public class MainActivity extends Activity {
+    /** Data for the player screen (channel list). Passed in memory, not through the Intent. */
+    static volatile String PAYLOAD = null;
+    static String payload() { return PAYLOAD; }
+
     private static final int REQ_PLAY = 1;
     private WebView web;
     private LocalServer localServer;
@@ -100,7 +104,7 @@ public class MainActivity extends Activity {
                 // built-in VLC (default) or built-in ExoPlayer – everything is inside the app
                 Class<?> target = mode.equals("exo") ? PlayerActivity.class : VlcPlayerActivity.class;
                 Intent i = new Intent(MainActivity.this, target);
-                i.putExtra("payload", payload);
+                PAYLOAD = payload;            // in memory – an Intent extra fails above ~1 MB (big channel lists)
                 startActivityForResult(i, REQ_PLAY);
             });
         }

@@ -10,7 +10,8 @@
   var CHUNK = /Android|Tizen|Web0S|webOS/i.test(navigator.userAgent) ? 60 : 120, RECENT_LIMIT = 60, SEARCH_LIMIT = 1000;
   var BACK_KEYS = [8, 27, 10009, 461], CH_UP = [33, 427], CH_DOWN = [34, 428];
   // ⚠ raise this with every new APK (same as versionName in android/app/build.gradle) – shown top right
-  var APP_VERSION = '1.2';
+  var APP_VERSION = '1.4';
+  var ZAP_WINDOW = 200;
   var DEFAULT_SETTINGS = { pin: '0000', liveFormat: 'auto', lang: 'auto', player: 'vlc' };
   var android = Player.mode() === 'native';   // Android app or Python PC app: native player
 
@@ -283,7 +284,42 @@
     if (focusEl !== false) Nav.reset(focusEl || Nav.last[name + ':' + (name === 'home' ? 'tiles' : '')]);
   }
 
+  // ⏳ days left on the IPTV subscription + expiry date (top right)
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+  function fmtDate(sec) { var d = new Date(sec * 1000); return pad2(d.getDate()) + '/' + pad2(d.getMonth() + 1) + '/' + d.getFullYear(); }
+  function subInfo() {
+    var it = activeItem(), a = it && it.acc;
+    if (!a) return null;
+    if (!a.exp) return { text: '⏳ ' + T('No expiry'), cls: 'ok' };
+    var date = fmtDate(a.exp), ms = a.exp * 1000 - Date.now();
+    if (ms <= 0) return { text: '⛔ ' + T('Expired {0}', date), cls: 'bad' };
+    var days = Math.ceil(ms / 86400000);
+    var txt = days <= 1 && new Date(a.exp * 1000).toDateString() === new Date().toDateString() ? T('Expires today') :
+      (days === 1 ? T('1 day left · expires {0}', date) : T('{0} days left · expires {1}', days, date));
+    return { text: '⏳ ' + txt, cls: days <= 7 ? 'bad' : days <= 30 ? 'warn' : 'ok' };
+  }
+  function renderSub() {
+    var si = subInfo();
+    ['home-sub', 'b-sub'].forEach(function (id) {
+      var el = $(id);
+      if (!el) return;
+      if (!si) { el.className = 'sub-badge hidden'; return; }
+      el.textContent = si.text;
+      el.className = 'sub-badge ' + si.cls;
+    });
+  }
+  var accBusy = false;
+  function refreshAccount(force) {
+    var it = activeItem();
+    if (!it || !it.source || accBusy) return;
+    if (!force && it.acc && Date.now() / 1000 - (it.acc.checked || 0) < 6 * 3600) return;
+    accBusy = true;
+    Core.xtAccount(it.source).then(function (a) { accBusy = false; it.acc = a; saveMeta(); renderSub(); },
+      function () { accBusy = false; });
+  }
+
   function renderHome() {
+    renderSub();
     var item = activeItem(), counts = { live: 0, movie: 0, series: 0 };
     var lazyCats = { live: 0, movie: 0, series: 0 };
     if (S.data) S.data.groups.forEach(function (g) {
@@ -461,6 +497,7 @@
       } else S.data.groups = res.groups;
       S.data.groups = applyRemoved(S.data.groups);
       if (res.account) it.info = res.msg;
+      if (res.acc) it.acc = res.acc;
       it.updated = now();
       rebuild(); saveAll(true); saveMeta();
       closeModal();
@@ -613,6 +650,7 @@
     $('d-info').classList.toggle('hidden', sec === 'live');
     $('pv-title').textContent = ''; $('pv-epg').textContent = '';
     clearInfo();
+    renderSub();
     showScreen('browse', false);
     setMPane('cats');
     renderCats();
@@ -1037,8 +1075,12 @@
     $('pv-epg').textContent = ''; $('o-epg').textContent = '';
     loadEpg(c);
     if (android) {
-      Player.nativePlay({ lang: I18N.lang(), player: settings().player, live: true, index: S.zap.indexOf(c), startMs: 0,
-        items: S.zap.map(function (x) { return { url: streamUrl(x), title: x.name, key: x.key }; }) });
+      // Only a window of channels around the chosen one goes to the player (▲▼ zapping inside it).
+      // Sending a whole 10k-channel list froze TV sticks (Android limit for data handed to a screen).
+      var at = S.zap.indexOf(c), from = Math.max(0, at - ZAP_WINDOW), to = Math.min(S.zap.length, at + ZAP_WINDOW + 1);
+      S.zapOff = from;
+      Player.nativePlay({ lang: I18N.lang(), player: settings().player, live: true, index: at - from, startMs: 0,
+        items: S.zap.slice(from, to).map(function (x) { return { url: streamUrl(x), title: x.name, key: x.key }; }) });
       return;
     }
     if (!S.full) openPlayer(isMobile() || S.screen !== 'browse' ? 'full' : 'mini');
@@ -1590,8 +1632,8 @@
     onNativeResult: function (json) {
       var r; try { r = JSON.parse(json); } catch (e) { return; }
       if (r.live) {
-        var c = S.zap[r.index];
-        if (c) { S.playing = c; addRecent(c); markPlaying(); $('pv-title').textContent = (r.index + 1) + '. ' + c.name; loadEpg(c); }
+        var e = r.key && S.by[r.key], c = e ? e.c : S.zap[r.index + (S.zapOff || 0)];
+        if (c) { S.playing = c; addRecent(c); markPlaying(); $('pv-title').textContent = (S.zap.indexOf(c) + 1) + '. ' + c.name; loadEpg(c); }
         S.kind = null;
         var el = itemEl(c); if (el) Nav.focus(el);
       } else {
@@ -1620,7 +1662,7 @@
     }).then(function () {
       bindEvents();
       setInterval(tick, 500); tick();
-      if (S.meta.items.length) { showScreen('home'); }
+      if (S.meta.items.length) { showScreen('home'); setTimeout(function () { refreshAccount(false); }, 3000); }
       else { showScreen('playlists'); toast(T('Welcome! Add your first playlist.')); }
     })['catch'](function (e) { document.body.innerHTML = '<pre style="color:#fff;padding:2em">Start error: ' + esc(e && e.stack || e) + '</pre>'; });
   }

@@ -14,6 +14,11 @@ var I18N = (function () {
   add('Exit', 'Έξοδος', 'Beenden');
   add('Saved', 'Αποθηκεύτηκε', 'Gespeichert');
   add('Loading…', 'Φόρτωση…', 'Wird geladen…');
+  add('{0} days left · expires {1}', 'Απομένουν {0} μέρες · λήγει {1}', 'Noch {0} Tage · läuft ab {1}');
+  add('1 day left · expires {0}', 'Απομένει 1 μέρα · λήγει {0}', 'Noch 1 Tag · läuft ab {0}');
+  add('Expires today', 'Λήγει σήμερα', 'Läuft heute ab');
+  add('Expired {0}', 'Έληξε {0}', 'Abgelaufen {0}');
+  add('No expiry', 'Χωρίς λήξη', 'Unbegrenzt');
   add('{0} categories', '{0} κατηγορίες', '{0} Kategorien');
   add('Could not load: {0}', 'Δεν φόρτωσε: {0}', 'Konnte nicht laden: {0}');
   add('← Back', '← Πίσω', '← Zurück');

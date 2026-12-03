@@ -199,3 +199,10 @@ body.playing-full #app { visibility: hidden; }
 
 /* app version, top right of the home screen */
 .app-ver { font-size: 0.95rem; color: #8a93a8; margin-left: 1rem; padding: 0.15rem 0.6rem; border: 1px solid #2c3447; border-radius: 999px; white-space: nowrap; }
+
+/* subscription: days left + expiry date (top right) */
+.sub-badge { font-size: 1.05rem; padding: 0.3rem 0.8rem; border-radius: 999px; white-space: nowrap; margin-right: 0.8rem; border: 1px solid transparent; }
+.sub-badge.ok { color: #7ee2a0; background: rgba(46, 160, 90, 0.16); border-color: rgba(46, 160, 90, 0.45); }
+.sub-badge.warn { color: #ffc46b; background: rgba(230, 150, 30, 0.16); border-color: rgba(230, 150, 30, 0.5); }
+.sub-badge.bad { color: #ff8a80; background: rgba(220, 60, 50, 0.18); border-color: rgba(220, 60, 50, 0.55); }
+@media (max-width: 800px) { .sub-badge { font-size: 0.78rem; padding: 0.2rem 0.5rem; margin-right: 0.3rem; } }

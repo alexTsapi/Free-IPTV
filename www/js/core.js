@@ -164,7 +164,7 @@ var Core = (function () {
   function xtM3U(src) { var b = xtBase(src); return b.base + '/get.php?username=' + b.u + '&password=' + b.p + '&type=m3u_plus&output=ts'; }
 
   function xtreamLoad(src, progress) {
-    var b = xtBase(src), api = xtApi(src), msg = '';
+    var b = xtBase(src), api = xtApi(src), msg = '', acc = null;
     progress(tr('Logging in…'));
     return httpJson(api).then(function (info) {
       var ui = info && info.user_info;
@@ -172,6 +172,7 @@ var Core = (function () {
       var exp = ui.exp_date, expTxt = (exp && /^\d+$/.test(String(exp))) ? new Date(parseInt(exp, 10) * 1000).toISOString().slice(0, 10) : tr('never');
       if (String(ui.status || '').toLowerCase() !== 'active') { var e2 = new Error(tr('Account status: {0} (expires: {1}).', ui.status, expTxt)); e2.auth = true; throw e2; }
       msg = tr('Account {0} · expires {1} · max connections {2}', ui.status, expTxt, ui.max_connections || '?');
+      acc = accountOf(ui);
       var plan = [['live', 'get_live_categories', 'get_live_streams', 'Live TV'],
         ['movie', 'get_vod_categories', 'get_vod_streams', 'Movies'],
         ['series', 'get_series_categories', 'get_series', 'Series']];
@@ -229,7 +230,7 @@ var Core = (function () {
             if (section === 'live') throw err; // movies / series are optional
           });
         });
-      }, Promise.resolve()).then(function () { return { groups: groups, msg: msg, account: true }; });
+      }, Promise.resolve()).then(function () { return { groups: groups, msg: msg, account: true, acc: acc }; });
     });
   }
 
@@ -249,6 +250,23 @@ var Core = (function () {
         else out.push(newChannel(name, '', key, s.cover || '', { series_id: s.series_id }));
       });
       return out;
+    });
+  }
+
+  // subscription info (Xtream user_info): exp = expiry in unix seconds, or null = no expiry
+  function accountOf(ui) {
+    var exp = ui.exp_date;
+    return { status: String(ui.status || ''), exp: (exp && /^\d+$/.test(String(exp))) ? parseInt(exp, 10) : null,
+      max: ui.max_connections != null ? String(ui.max_connections) : '', checked: Math.floor(Date.now() / 1000) };
+  }
+  // small request: only the account info (works also for get.php M3U links of Xtream panels)
+  function xtAccount(src) {
+    var x = src && src.type === 'xtream' ? src : (src && src.location ? parseXtreamUrl(src.location) : null);
+    if (!x) return Promise.reject(new Error('not xtream'));
+    return httpJson(xtApi(x)).then(function (info) {
+      var ui = info && info.user_info;
+      if (!ui || String(ui.auth) === '0') throw new Error('no user_info');
+      return accountOf(ui);
     });
   }
 
@@ -399,6 +417,6 @@ var Core = (function () {
   };
 
   return { httpGet: httpGet, httpJson: httpJson, parseM3U: parseM3U, exportM3U: exportM3U, parseXtreamUrl: parseXtreamUrl,
-    xtBase: xtBase, xtCategory: xtCategory, xtVodInfo: xtVodInfo, xtSeriesInfo: xtSeriesInfo, xtShortEpg: xtShortEpg, loadSource: loadSource,
+    xtBase: xtBase, xtCategory: xtCategory, xtAccount: xtAccount, xtVodInfo: xtVodInfo, xtSeriesInfo: xtSeriesInfo, xtShortEpg: xtShortEpg, loadSource: loadSource,
     mergeLibrary: mergeLibrary, newGroup: newGroup, describeSource: describeSource, fmtMs: fmtMs, store: store };
 })();

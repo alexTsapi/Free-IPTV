@@ -91,7 +91,7 @@ public class PlayerActivity extends Activity {
         int index = 0;
         long start = 0;
         try {
-            JSONObject p = new JSONObject(getIntent().getStringExtra("payload"));
+            JSONObject p = new JSONObject(getIntent().getStringExtra("payload") != null ? getIntent().getStringExtra("payload") : MainActivity.payload());
             live = p.optBoolean("live");
             index = p.optInt("index", 0);
             start = p.optLong("startMs", 0);

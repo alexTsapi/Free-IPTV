@@ -79,7 +79,7 @@ public class VlcPlayerActivity extends Activity {
         super.onCreate(savedInstanceState);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON | WindowManager.LayoutParams.FLAG_FULLSCREEN);
         try {
-            JSONObject p = new JSONObject(getIntent().getStringExtra("payload"));
+            JSONObject p = new JSONObject(getIntent().getStringExtra("payload") != null ? getIntent().getStringExtra("payload") : MainActivity.payload());
             live = p.optBoolean("live");
             index = p.optInt("index", 0);
             startMs = p.optLong("startMs", 0);
