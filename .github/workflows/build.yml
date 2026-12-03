@@ -5,6 +5,10 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
+# needed to publish the APK as a GitHub Release (the app checks the releases for updates)
+permissions:
+  contents: write
+
 jobs:
   android:
     name: Android APK (phones, tablets, Android TV, boxes)
@@ -32,6 +36,19 @@ jobs:
         with:
           name: FreeIPTV-Player-Android
           path: FreeIPTV-Player.apk
+      - name: Read version
+        id: ver
+        run: echo "name=$(grep -oP 'versionName\s+"\K[^"]+' android/app/build.gradle)" >> "$GITHUB_OUTPUT"
+      - name: Publish release (in-app update)
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.ver.outputs.name }}
+          name: Free IPTV Player ${{ steps.ver.outputs.name }}
+          body: Install on the TV from the app (Settings → Check for a new version) or download FreeIPTV-Player.apk below.
+          files: FreeIPTV-Player.apk
+          make_latest: true
+          overwrite_files: true
 
   webos:
     name: LG webOS package (.ipk)
