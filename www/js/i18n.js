@@ -14,6 +14,8 @@ var I18N = (function () {
   add('Exit', 'Έξοδος', 'Beenden');
   add('Saved', 'Αποθηκεύτηκε', 'Gespeichert');
   add('Loading…', 'Φόρτωση…', 'Wird geladen…');
+  add('{0} categories', '{0} κατηγορίες', '{0} Kategorien');
+  add('Could not load: {0}', 'Δεν φόρτωσε: {0}', 'Konnte nicht laden: {0}');
   add('← Back', '← Πίσω', '← Zurück');
   add('Close Free IPTV Player?', 'Κλείσιμο του Free IPTV Player;', 'Free IPTV Player schließen?');
   add('Welcome! Add your first playlist.', 'Καλώς ήρθες! Πρόσθεσε την πρώτη σου λίστα.', 'Willkommen! Füge deine erste Playlist hinzu.');

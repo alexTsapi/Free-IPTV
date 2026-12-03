@@ -40,7 +40,29 @@
   // Two records per playlist: 'pl_<id>' = the (big) channel list, 'st_<id>' = small state.
   // Changing channel / favorites only writes the small one – important for speed on TV boxes.
   var saveT, saveAllT;
-  function stateOf(d) { return { favorites: d.favorites, recent: d.recent, positions: d.positions, removed: d.removed || null }; }
+  function stateOf(d) { pruneVod(d); return { favorites: d.favorites, recent: d.recent, positions: d.positions, removed: d.removed || null, vod: d.vod || null }; }
+  // Movies / series of on-demand categories are not stored – only the ones in favorites / recently watched (small).
+  function pruneVod(d) {
+    if (!d.vod) return;
+    var keep = {};
+    d.favorites.concat(d.recent).forEach(function (k) { keep[k] = 1; });
+    Object.keys(d.vod).forEach(function (k) { if (!keep[k]) delete d.vod[k]; });
+  }
+  function rememberVod(c) {
+    var e = S.by[c.key];
+    if (!e || !e.g.lazy) return;
+    if (!S.data.vod) S.data.vod = {};
+    var o = {}; for (var k in c) if (c.hasOwnProperty(k)) o[k] = c[k];
+    S.data.vod[c.key] = { c: o, g: e.g.orig_name };
+  }
+  function packGroups(groups) {
+    return groups.map(function (g) {
+      if (!g.lazy || !g.channels.length) return g;
+      var o = {}; for (var k in g) if (g.hasOwnProperty(k)) o[k] = g[k];
+      o.channels = [];
+      return o;
+    });
+  }
   function saveData(now) {
     clearTimeout(saveT);
     var id = S.meta.active, data = S.data;
@@ -52,7 +74,7 @@
     clearTimeout(saveAllT);
     var id = S.meta.active, data = S.data;
     if (!id || !data) return;
-    var go = function () { Core.store.set('pl_' + id, { groups: data.groups }); };
+    var go = function () { Core.store.set('pl_' + id, { groups: packGroups(data.groups) }); };
     saveData(now);
     if (now) go(); else saveAllT = setTimeout(go, 800);
   }
@@ -61,8 +83,9 @@
     return Promise.all([Core.store.get('pl_' + id), Core.store.get('st_' + id)]).then(function (r) {
       var d = r[0], st = r[1], data = emptyData();
       if (d) for (var k in d) if (d.hasOwnProperty(k)) data[k] = d[k];          // older versions kept everything here
-      if (st) ['favorites', 'recent', 'positions', 'removed'].forEach(function (k) { if (st[k]) data[k] = st[k]; });
-      data.groups.forEach(function (g) { if (!g.section) g.section = 'live'; if (g.locked == null) g.locked = false; });
+      if (st) ['favorites', 'recent', 'positions', 'removed', 'vod'].forEach(function (k) { if (st[k]) data[k] = st[k]; });
+      data.groups.forEach(function (g) { if (!g.section) g.section = 'live'; if (g.locked == null) g.locked = false; if (g.lazy) g.channels = []; });
+      lazyLoaded = [];
       S.data = data;
       rebuild();
     });
@@ -70,7 +93,35 @@
   function rebuild() {
     S.by = {};
     if (!S.data) return;
-    S.data.groups.forEach(function (g) { g.channels.forEach(function (c) { S.by[c.key] = { c: c, g: g }; }); });
+    var byOrig = {};
+    S.data.groups.forEach(function (g) {
+      if (g.lazy) byOrig[g.orig_name] = g;
+      g.channels.forEach(function (c) { S.by[c.key] = { c: c, g: g }; });
+    });
+    var v = S.data.vod || {};
+    Object.keys(v).forEach(function (k) { var g = byOrig[v[k].g]; if (!S.by[k] && g) S.by[k] = { c: v[k].c, g: g }; });
+  }
+
+  // ───── on-demand categories (Xtream movies / series): download the titles when the category is opened ─────
+  var lazyLoaded = [], LAZY_KEEP = 6;
+  function loadLazy(g) {
+    if (g.loading) return g.loading;
+    var src = source();
+    g.loading = Core.xtCategory(src, g).then(function (list) {
+      g.loading = null;
+      var rc = {};
+      ((S.data.removed && S.data.removed.channels) || []).forEach(function (x) { rc[x] = 1; });
+      var hid = g.hiddenKeys || {};
+      g.channels = list.filter(function (c) { return !rc[c.key]; });
+      g.channels.forEach(function (c) { if (hid[c.key]) c.hidden = true; });
+      g.fetched = true;
+      // keep only the last few categories in memory (TV sticks have little RAM)
+      lazyLoaded = lazyLoaded.filter(function (x) { return x !== g; });
+      lazyLoaded.push(g);
+      while (lazyLoaded.length > LAZY_KEEP) { var old = lazyLoaded.shift(); if (old !== (S.cur && S.cur.g)) { old.channels = []; old.fetched = false; } }
+      rebuild();
+    }, function (e) { g.loading = null; throw e; });
+    return g.loading;
   }
   function gname(g) { return g.name === 'Uncategorized' ? T('Uncategorized') : g.name; }
   function removedSet() {
@@ -108,7 +159,7 @@
     r.channels.forEach(function (x) { rc[x] = 1; });
     return groups.filter(function (g) { return !rg[g.orig_name]; }).filter(function (g) {
       g.channels = g.channels.filter(function (c) { return !rc[c.key]; });
-      return g.channels.length || g.custom;
+      return g.channels.length || g.custom || g.lazy;
     });
   }
   function allowed(e) { return e && !(e.g.locked && !S.unlocked) && !e.g.hidden && !e.c.hidden; }
@@ -232,11 +283,16 @@
 
   function renderHome() {
     var item = activeItem(), counts = { live: 0, movie: 0, series: 0 };
+    var lazyCats = { live: 0, movie: 0, series: 0 };
     if (S.data) S.data.groups.forEach(function (g) {
-      if (!g.hidden) counts[g.section] += g.channels.filter(function (c) { return !c.hidden; }).length;
+      if (g.hidden) return;
+      if (g.lazy) lazyCats[g.section]++;
+      else counts[g.section] += g.channels.filter(function (c) { return !c.hidden; }).length;
     });
     $('home-pl').textContent = item ? T('Playlist: {0}', item.name) : T('No playlist yet – open 📋 Playlists');
-    Object.keys(counts).forEach(function (k) { $('cnt-' + k).textContent = T('{0} items', counts[k].toLocaleString()); });
+    Object.keys(counts).forEach(function (k) {
+      $('cnt-' + k).textContent = lazyCats[k] ? T('{0} categories', lazyCats[k].toLocaleString()) : T('{0} items', counts[k].toLocaleString());
+    });
   }
 
   function tick() {
@@ -568,7 +624,8 @@
 
   function renderCats() {
     var list = [];
-    if (S.edit) list.push({ v: 'new' }); else list.push({ v: 'fav' }, { v: 'recent' }, { v: 'all' });
+    var lazySec = S.data.groups.some(function (g) { return g.lazy && g.section === S.section; });
+    if (S.edit) list.push({ v: 'new' }); else { list.push({ v: 'fav' }, { v: 'recent' }); if (!lazySec) list.push({ v: 'all' }); }
     secGroups().forEach(function (g) { if (!g.hidden || S.edit) list.push({ g: g }); });
     S.catList = list;
     if (S.cur && S.cur.g && list.every(function (c) { return c.g !== S.cur.g; })) S.cur = null;
@@ -583,7 +640,7 @@
       else if (c.v === 'recent') label = T('🕘 Recently watched');
       else if (c.v === 'all') { label = T('📋 All'); cnt = allCount(); }
       else if (c.v === 'new') label = T('＋ New category');
-      else { label = (c.g.locked ? '🔒 ' : '') + esc(gname(c.g)); cnt = visibleCount(c.g); if (c.g.hidden) { cls += ' dim'; label += T(' · hidden'); } }
+      else { label = (c.g.locked ? '🔒 ' : '') + esc(gname(c.g)); cnt = c.g.lazy && !c.g.fetched ? '' : visibleCount(c.g); if (c.g.hidden) { cls += ' dim'; label += T(' · hidden'); } }
       if (sameCat(c)) cls += ' sel';
       return '<div class="' + cls + '" data-f data-zone="cats" data-act="cat" data-i="' + i + '"><span class="tx">' + label + '</span>' +
         (cnt !== '' ? '<span class="ct">' + cnt + '</span>' : '') + '</div>';
@@ -649,6 +706,26 @@
   }
 
   function renderItems() {
+    var lg = S.cur && S.cur.g;
+    if (lg && lg.lazy && !lg.fetched && !(lg.locked && !S.unlocked && !S.edit)) {
+      var bx = $('items');
+      S.list = []; S.rendered = 0;
+      bx.classList.remove('grid');
+      $('items-title').textContent = catTitle();
+      bx.innerHTML = '<div class="more">' + esc(T('Loading…')) + '</div>';
+      loadLazy(lg).then(function () {
+        if (S.cur && S.cur.g === lg && S.screen === 'browse') {
+          var hadFocus = Nav.cur && $('items').contains(Nav.cur);
+          renderItems();
+          var ce = catEl(lg), ct = ce && ce.querySelector('.ct');
+          if (ce && !ct) ce.insertAdjacentHTML('beforeend', '<span class="ct">' + visibleCount(lg) + '</span>');
+          if (hadFocus || S.mpane === 'items') { var f = $('items').querySelector('[data-f]'); if (f) Nav.focus(f); }
+        }
+      }, function (e) {
+        if (S.cur && S.cur.g === lg) bx.innerHTML = '<div class="more">' + esc(T('Could not load: {0}', (e && e.message) || e)) + '</div>';
+      });
+      return;
+    }
     var list = currentChannels(), box = $('items');
     var grid = S.section !== 'live' && !S.edit;
     box.classList.toggle('grid', grid);
@@ -790,7 +867,7 @@
   function toggleFav(c) {
     if (!c) return;
     var f = S.data.favorites, i = f.indexOf(c.key);
-    if (i >= 0) { f.splice(i, 1); toast(T('Removed from favorites')); } else { f.unshift(c.key); toast(T('⭐ Added to favorites')); }
+    if (i >= 0) { f.splice(i, 1); toast(T('Removed from favorites')); } else { f.unshift(c.key); rememberVod(c); toast(T('⭐ Added to favorites')); }
     saveData();
     if (S.screen === 'browse') {
       if (S.cur && S.cur.v === 'fav') renderItems(); else refreshItem(c);
@@ -801,6 +878,7 @@
     var r = S.data.recent, i = r.indexOf(c.key);
     if (i >= 0) r.splice(i, 1);
     r.unshift(c.key);
+    rememberVod(c);
     if (r.length > RECENT_LIMIT) r.length = RECENT_LIMIT;
     saveData();
   }

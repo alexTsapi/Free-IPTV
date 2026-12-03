@@ -182,9 +182,21 @@ var Core = (function () {
           progress(tr('Loading {0} categories…', tr(label)));
           return httpJson(api + '&action=' + step[1]).then(function (c) {
             cats = asList(c);
+            if (section !== 'live' && cats.length) {
+              // Movies / series: only the categories now. The titles of a category are downloaded when it is
+              // opened (like IBO Player) – a full VOD list can be 100k+ titles and does not fit in a TV stick's memory.
+              cats.forEach(function (c) {
+                if (!c || typeof c !== 'object') return;
+                var g = newGroup(String(c.category_name || NO_GROUP).trim(), section);
+                g.lazy = true; g.cat_id = String(c.category_id);
+                groups.push(g);
+              });
+              return null;
+            }
             progress(tr('Loading {0}…', tr(label)));
             return httpJson(api + '&action=' + step[2], function (t) { progress(tr(label) + ': ' + t); });
           }).then(function (streams) {
+            if (streams === null) return;
             streams = asList(streams);
             var byId = {}, secGroups = [], seen = {};
             cats.forEach(function (c) {
@@ -218,6 +230,25 @@ var Core = (function () {
           });
         });
       }, Promise.resolve()).then(function () { return { groups: groups, msg: msg, account: true }; });
+    });
+  }
+
+  // titles of ONE movie / series category (on demand)
+  function xtCategory(src, g) {
+    var b = xtBase(src), act = g.section === 'movie' ? 'get_vod_streams' : 'get_series';
+    return httpJson(xtApi(src) + '&action=' + act + '&category_id=' + encodeURIComponent(g.cat_id)).then(function (list) {
+      var seen = {}, out = [];
+      asList(list).forEach(function (s) {
+        if (!s || typeof s !== 'object') return;
+        if (s.category_id != null && String(s.category_id) !== g.cat_id) return;   // some panels ignore category_id
+        var name = String(s.name || 'No name').trim();
+        var sk = g.orig_name + '\x1f' + name, n = seen[sk] || 0; seen[sk] = n + 1;
+        var key = sk + '\x1f' + n;
+        if (g.section === 'movie') out.push(newChannel(name, b.base + '/movie/' + b.u + '/' + b.p + '/' + s.stream_id + '.' + (s.container_extension || 'mp4'),
+          key, s.stream_icon || '', { stream_id: s.stream_id }));
+        else out.push(newChannel(name, '', key, s.cover || '', { series_id: s.series_id }));
+      });
+      return out;
     });
   }
 
@@ -280,9 +311,18 @@ var Core = (function () {
   }
 
   function mergeLibrary(old, fresh) {
-    var newAll = {}, used = {}, result = [], byOrig = {}, added = 0;
+    var newAll = {}, used = {}, result = [], byOrig = {}, added = 0, lazyNew = {}, lazyUsed = {};
+    fresh.forEach(function (g) { if (g.lazy) lazyNew[g.orig_name] = g; });
     fresh.forEach(function (g) { g.channels.forEach(function (c) { newAll[c.key] = c; }); });
     old.forEach(function (og) {
+      var ln = lazyNew[og.orig_name];
+      if (ln && !lazyUsed[og.orig_name]) {
+        lazyUsed[og.orig_name] = 1;
+        og.lazy = true; og.cat_id = ln.cat_id; og.channels = [];
+        result.push(og); byOrig[og.orig_name] = og;
+        return;
+      }
+      if (og.lazy) return;                   // category no longer offered by the provider
       var kept = [];
       og.channels.forEach(function (oc) {
         var nc = newAll[oc.key];
@@ -296,6 +336,7 @@ var Core = (function () {
       if (kept.length || og.custom) { result.push(og); if (!byOrig[og.orig_name]) byOrig[og.orig_name] = og; }
     });
     fresh.forEach(function (ng) {
+      if (ng.lazy) { if (!lazyUsed[ng.orig_name]) { lazyUsed[ng.orig_name] = 1; result.push(ng); } return; }
       ng.channels.forEach(function (nc) {
         if (used[nc.key]) return;
         used[nc.key] = 1;
@@ -358,6 +399,6 @@ var Core = (function () {
   };
 
   return { httpGet: httpGet, httpJson: httpJson, parseM3U: parseM3U, exportM3U: exportM3U, parseXtreamUrl: parseXtreamUrl,
-    xtBase: xtBase, xtVodInfo: xtVodInfo, xtSeriesInfo: xtSeriesInfo, xtShortEpg: xtShortEpg, loadSource: loadSource,
+    xtBase: xtBase, xtCategory: xtCategory, xtVodInfo: xtVodInfo, xtSeriesInfo: xtSeriesInfo, xtShortEpg: xtShortEpg, loadSource: loadSource,
     mergeLibrary: mergeLibrary, newGroup: newGroup, describeSource: describeSource, fmtMs: fmtMs, store: store };
 })();
