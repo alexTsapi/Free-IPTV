@@ -9,6 +9,8 @@
   var SECTIONS = { live: ['📺', 'Live TV'], movie: ['🎬', 'Movies'], series: ['📼', 'Series'] };  // names translated with T()
   var CHUNK = /Android|Tizen|Web0S|webOS/i.test(navigator.userAgent) ? 60 : 120, RECENT_LIMIT = 60, SEARCH_LIMIT = 1000;
   var BACK_KEYS = [8, 27, 10009, 461], CH_UP = [33, 427], CH_DOWN = [34, 428];
+  // ⚠ raise this with every new APK (same as versionName in android/app/build.gradle) – shown top right
+  var APP_VERSION = '1.2';
   var DEFAULT_SETTINGS = { pin: '0000', liveFormat: 'auto', lang: 'auto', player: 'vlc' };
   var android = Player.mode() === 'native';   // Android app or Python PC app: native player
 
@@ -532,7 +534,7 @@
     $('v-player').textContent = pl === 'exo' ? 'ExoPlayer' : 'VLC';
     LAN = lanInfo();
     $('v-code').textContent = LAN ? T('code {0} · {1}', LAN.key, LAN.url.replace(/^https?:\/\//, '')) : T('Android app only');
-    $('about').textContent = T('Free IPTV Player 1.0 · device: {0} · player: {1}', Player.platform, Player.mode()) +
+    $('about').textContent = T('Free IPTV Player 1.0 · device: {0} · player: {1}', Player.platform, Player.mode()).replace('1.0', 'v' + APP_VERSION) +
       '\n' + T('Free and open – no MAC address, no activation, no account. Your playlists stay on this device.');
     var lg = settings().lang;
     $('v-lang').textContent = lg === 'auto' ? T('Auto (device language)') + ' – ' + I18N.names[I18N.lang()] : I18N.names[lg];
@@ -1607,6 +1609,7 @@
     document.body.classList.add(Player.platform);
     if (Player.platform === 'android' || Player.platform === 'tizen' || Player.platform === 'webos') document.body.classList.add('tv-lite');
     Player.init($('player'), $('video'));
+    $('app-ver').textContent = 'v' + APP_VERSION;
     Core.store.get('meta').then(function (m) {
       S.meta = m || { active: null, items: [], settings: {} };
       if (!S.meta.settings) S.meta.settings = {};

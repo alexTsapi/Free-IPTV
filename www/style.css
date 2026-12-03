@@ -196,3 +196,6 @@ body.playing-full #app { visibility: hidden; }
   .pair { flex-direction: column; text-align: center; }
   #pair-qr { display: none; }
 }
+
+/* app version, top right of the home screen */
+.app-ver { font-size: 0.95rem; color: #8a93a8; margin-left: 1rem; padding: 0.15rem 0.6rem; border: 1px solid #2c3447; border-radius: 999px; white-space: nowrap; }
