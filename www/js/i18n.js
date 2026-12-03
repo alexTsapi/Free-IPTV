@@ -14,6 +14,11 @@ var I18N = (function () {
   add('Exit', 'Έξοδος', 'Beenden');
   add('Saved', 'Αποθηκεύτηκε', 'Gespeichert');
   add('Loading…', 'Φόρτωση…', 'Wird geladen…');
+  add('⏭ Next episode automatically', '⏭ Επόμενο επεισόδιο αυτόματα', '⏭ Nächste Folge automatisch');
+  add('⏭ Next episode', '⏭ Επόμενο επεισόδιο', '⏭ Nächste Folge');
+  add('Next episode starts in {0} s', 'Το επόμενο επεισόδιο ξεκινά σε {0}″', 'Nächste Folge startet in {0} s');
+  add('▶ Play now', '▶ Τώρα', '▶ Jetzt abspielen');
+  add('⬆ New version {0} – install', '⬆ Νέα έκδοση {0} – εγκατάσταση', '⬆ Neue Version {0} – installieren');
   add('⏳ Buffer (against stuttering)', '⏳ Buffer (για να μην κολλάει)', '⏳ Puffer (gegen Ruckeln)');
   add('Normal – live 3 s, films 12 s', 'Κανονικό – live 3″, ταινίες 12″', 'Normal – Live 3 s, Filme 12 s');
   add('Large – live 6 s, films 25 s', 'Μεγάλο – live 6″, ταινίες 25″', 'Groß – Live 6 s, Filme 25 s');

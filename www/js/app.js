@@ -10,7 +10,7 @@
   var CHUNK = /Android|Tizen|Web0S|webOS/i.test(navigator.userAgent) ? 60 : 120, RECENT_LIMIT = 60, SEARCH_LIMIT = 1000;
   var BACK_KEYS = [8, 27, 10009, 461], CH_UP = [33, 427], CH_DOWN = [34, 428];
   // ⚠ raise this with every new APK (same as versionName in android/app/build.gradle) – shown top right
-  var APP_VERSION = '1.7';
+  var APP_VERSION = '1.8';
   var ZAP_WINDOW = 200;
   // in-app update: GitHub releases of this repository (the build publishes the APK there)
   var UPDATE_REPO = 'alexTsapi/Free-IPTV';
@@ -350,6 +350,7 @@
 
   function renderHome() {
     renderSub();
+    renderUpdateBtn();
     var item = activeItem(), counts = { live: 0, movie: 0, series: 0 };
     var lazyCats = { live: 0, movie: 0, series: 0 };
     renderProfileBtn();
@@ -692,24 +693,40 @@
     return false;
   }
   function canUpdate() { return !!(window.AndroidApp && AndroidApp.installUpdate && !AndroidApp.pc); }
+  var UPD = null, updAsked = {};
+  function renderUpdateBtn() {
+    var b = $('home-upd');
+    if (!b) return;
+    b.classList.toggle('hidden', !UPD);
+    if (UPD) b.textContent = T('⬆ New version {0} – install', UPD.tag.replace(/^v/i, ''));
+  }
   function checkUpdate(manual) {
     if (!canUpdate() && !(manual && window.AndroidApp && AndroidApp.pc)) { if (manual) toast(T('Updates are installed from the app on Android devices.')); return; }
     if (manual) toast(T('Checking…'));
     Core.httpJson('https://api.github.com/repos/' + UPDATE_REPO + '/releases/latest').then(function (r) {
       var tag = r && r.tag_name, apk = ((r && r.assets) || []).filter(function (a) { return /\.apk$/i.test(a.name); })[0];
-      if (!tag || !newer(tag, APP_VERSION)) { if (manual) toast(T('✔ You have the newest version (v{0})', APP_VERSION)); return; }
-      if (!manual && settings().skipVer === tag) return;
+      if (!tag || !newer(tag, APP_VERSION)) { UPD = null; renderUpdateBtn(); if (manual) toast(T('✔ You have the newest version (v{0})', APP_VERSION)); return; }
       if (AndroidApp.pc) { modal({ title: T('⬆ New version {0}', tag), text: T('Download the new files from GitHub and replace the program folder.') }); return; }
       if (!apk) return;
-      modal({ title: T('⬆ New version {0}', tag.replace(/^v/i, '')), text: T('You have v{0}. Install the new version now? Your playlists and settings stay.', APP_VERSION),
-        buttons: [{ label: T('⬇ Install'), value: 'go', primary: true }, { label: T('Later'), value: 'later' }, { label: T('Skip this version'), value: 'skip' }] })
-        .then(function (v) {
-          if (v === 'skip') { settings().skipVer = tag; saveMeta(); }
-          if (v !== 'go') return;
-          toast(T('⬇ Downloading the update…'));
-          AndroidApp.installUpdate(apk.browser_download_url);
-        });
+      UPD = { tag: tag, url: apk.browser_download_url };
+      renderUpdateBtn();                                    // stays on the home screen until installed
+      if (manual || !updAsked[tag]) askUpdate();            // pops up by itself once per version and start
     }, function (e) { if (manual) toast(T('Could not check: {0}', e && e.message || e)); });
+  }
+  function askUpdate() {
+    if (!UPD) return;
+    // only on the home screen, and only when nobody is pressing keys (an OK meant for something else must not install)
+    if (modalOpen() || S.full || S.move || S.screen !== 'home' || Date.now() - (S.lastKeyAt || 0) < 5000) { setTimeout(askUpdate, 10000); return; }
+    updAsked[UPD.tag] = 1;
+    modal({ title: T('⬆ New version {0}', UPD.tag.replace(/^v/i, '')), text: T('You have v{0}. Install the new version now? Your playlists and settings stay.', APP_VERSION),
+      buttons: [{ label: T('⬇ Install'), value: 'go', primary: true }, { label: T('Later'), value: 'later' }] })
+      .then(function (v) { if (v === 'go') startUpdate(); });
+    Nav.focus($('m-btns').querySelector('[data-i="1"]'));    // focus on «Later»: a stray OK does nothing
+  }
+  function startUpdate() {
+    if (!UPD) { checkUpdate(true); return; }
+    toast(T('⬇ Downloading the update…'));
+    AndroidApp.installUpdate(UPD.url);
   }
 
   function guardKids(fn) { if (!kidsMode()) { fn(); return; } askPin().then(function (ok) { if (ok) fn(); }); }
@@ -733,6 +750,7 @@
     $('v-alang').textContent = al ? langName(al) : T('Automatic');
     $('v-slang').textContent = sl === 'off' ? T('Off') : sl ? langName(sl) : T('Automatic');
     $('v-epg').textContent = settings().listEpg === 'off' ? T('Off') : T('On');
+    $('v-next').textContent = settings().autoNext === 'off' ? T('Off') : T('On');
     $('v-buffer').textContent = { normal: T('Normal'), large: T('Large'), max: T('Maximum') }[settings().buffer || 'normal'];
     $('v-sleep').textContent = S.sleepAt ? sleepLeft() : T('Off');
   }
@@ -788,6 +806,8 @@
       modal({ title: T('⏳ Buffer (against stuttering)'), text: T('More buffer = fewer stops, but the start takes a few seconds longer.'),
         list: bl.map(function (x) { return { label: (x[0] === cb ? '✓ ' : '') + x[1], value: x[0] }; }) })
         .then(function (v) { if (v) { settings().buffer = v; saveMeta(); renderSettings(); } });
+    } else if (a === 'set-next') {
+      settings().autoNext = settings().autoNext === 'off' ? 'on' : 'off'; saveMeta(); renderSettings();
     } else if (a === 'set-epg') {
       settings().listEpg = settings().listEpg === 'off' ? 'on' : 'off'; saveMeta(); renderSettings();
     } else if (a === 'set-sleep') {
@@ -1183,7 +1203,7 @@
       else playLive(c);
     } else if (c.series_id && !c.url) {
       S.wantDetail = true; S.epIdx = 0;
-      if (S.selected !== c || !S.seasons.length) showInfo(c);
+      if (S.selected !== c) showInfo(c);                 // already loading / loaded: do not ask again
       setMPane('detail');
       var dt = detailTarget(); if (dt) Nav.focus(dt);
     } else if (S.selected === c && !isMobile()) {
@@ -1364,7 +1384,9 @@
         return '<div class="btn' + (i === 0 ? ' on' : '') + '" data-f data-zone="seasons" data-act="season" data-i="' + i + '">' + esc(T('Season {0}', s.season)) + '</div>';
       }).join('');
       if (!res.seasons.length) $('i-plot').textContent = ($('i-plot').textContent + '\n\n' + T('No episodes found.')).trim();
+      var hadEp = Nav.cur && $('i-eps').contains(Nav.cur) ? +Nav.cur.getAttribute('data-i') : -1;
       renderEpisodes(0);
+      if (hadEp >= 0) { var he = $('i-eps').querySelectorAll('[data-f]')[hadEp]; if (he) Nav.focus(he); }
       // the user already went to the details (OK / →) while the episodes were loading: jump to episode 1
       if (S.wantDetail && (!Nav.cur || $('p-detail').contains(Nav.cur) || $('items').contains(Nav.cur))) {
         S.epIdx = 0;
@@ -1496,6 +1518,7 @@
     var pk = ep ? c.key + '|' + ep.id : c.key, start = S.data.positions[pk] || 0;
     var go = function (st) {
       saveVodPos();
+      S.epCtx = ep ? { c: c, seasons: S.seasons, si: S.season, i: S.seasons[S.season].episodes.indexOf(ep) } : null;
       S.playing = c; S.kind = 'vod'; S.posKey = pk;
       S.vodTitle = ep ? c.name + ' · S' + S.seasons[S.season].season + ' ' + ep.label : c.name;
       addRecent(c);
@@ -1526,6 +1549,39 @@
     saveData();
   }
   function nearEnd(pos, dur) { return dur > 0 && pos >= dur - Math.max(120000, dur * 0.05); }
+
+  // ⏭ series: when an episode ends, the next one starts by itself (10 s countdown, can be cancelled)
+  function nextEpisode() {
+    var x = S.epCtx;
+    if (!x || !x.seasons || !x.seasons[x.si]) return null;
+    var eps = x.seasons[x.si].episodes;
+    if (x.i + 1 < eps.length) return { si: x.si, i: x.i + 1 };
+    for (var s = x.si + 1; s < x.seasons.length; s++) if (x.seasons[s].episodes.length) return { si: s, i: 0 };
+    return null;
+  }
+  var nextT = null;
+  function offerNext() {
+    if (settings().autoNext === 'off') return;
+    var n = nextEpisode(), x = S.epCtx;
+    if (!n) return;
+    var ep = x.seasons[n.si].episodes[n.i], name = 'S' + x.seasons[n.si].season + ' ' + ep.label, left = 10;
+    var txt = function () { return T('Next episode starts in {0} s', left) + '\n' + name; };
+    clearInterval(nextT);
+    modal({ title: T('⏭ Next episode'), text: txt(), buttons: [{ label: T('▶ Play now'), value: 'go', primary: true }, { label: T('Cancel'), value: null }] })
+      .then(function (v) {
+        clearInterval(nextT); nextT = null;
+        if (v !== 'go') return;
+        S.selected = x.c; S.seasons = x.seasons; S.season = n.si; S.epIdx = n.i;
+        if (S.screen === 'browse' && $('i-title').textContent === x.c.name) renderEpisodes(n.si);
+        playVod(x.c, ep, 'start');
+      });
+    nextT = setInterval(function () {
+      left--;
+      if (!modalOpen()) { clearInterval(nextT); return; }
+      if (left <= 0) { clearInterval(nextT); closeModal('go'); return; }
+      $('m-text').textContent = txt();
+    }, 1000);
+  }
 
   function saveVodPos() {
     if (S.kind !== 'vod' || android || !S.posKey) return;
@@ -1629,7 +1685,7 @@
     if (S.full) showOsd();
   });
   Player.on('ended', function () {
-    if (S.kind === 'vod') { markWatched(S.posKey); delete S.data.positions[S.posKey]; saveData(); S.kind = null; closePlayer(); }
+    if (S.kind === 'vod') { markWatched(S.posKey); delete S.data.positions[S.posKey]; saveData(); S.kind = null; closePlayer(); if (S.epCtx) offerNext(); }
     else $('o-msg').textContent = T('Stream ended');
   });
 
@@ -1958,7 +2014,8 @@
       case 'season': renderEpisodes(i); break;
       case 'ep': S.epIdx = i; playVod(S.selected, S.seasons[S.season].episodes[i], 'ask'); break;
       case 'set-pin': case 'set-format': case 'set-reset': case 'set-code': case 'set-backup':
-      case 'set-alang': case 'set-slang': case 'set-epg': case 'set-sleep': case 'set-buffer': settingAction(a); break;
+      case 'set-alang': case 'set-slang': case 'set-epg': case 'set-sleep': case 'set-buffer': case 'set-next': settingAction(a); break;
+      case 'update': startUpdate(); break;
       case 'set-update': checkUpdate(true); break;
       case 'move-up': moveStep(-1); break;
       case 'move-down': moveStep(1); break;
@@ -1970,6 +2027,7 @@
 
   // ───────────────────────── keys ─────────────────────────
   function handleKey(k) {
+    S.lastKeyAt = Date.now();
     if (inArr(k, BACK_KEYS)) { back(); return true; }
     if (modalOpen()) {
       if (k >= 37 && k <= 40) Nav.move(['left', 'up', 'right', 'down'][k - 37]);
@@ -2095,6 +2153,7 @@
         if (S.seasons && S.seasons.length && S.screen === 'browse') renderEpisodes(S.season || 0);
         saveData();
         S.kind = 'vod-done'; closePlayer();
+        if (S.epCtx && r.key && nearEnd(r.pos, r.dur)) offerNext();
       }
     },
     _key: handleKey, _state: S
@@ -2119,6 +2178,7 @@
       if (S.meta.items.length) { showScreen('home'); setTimeout(function () { refreshAccount(false); }, 3000); }
       else { showScreen('playlists'); toast(T('Welcome! Add your first playlist.')); }
       setTimeout(function () { if (canUpdate()) checkUpdate(false); }, 8000);
+      setInterval(function () { if (canUpdate()) checkUpdate(false); }, 6 * 3600 * 1000);   // TV boxes stay on for days
     })['catch'](function (e) { document.body.innerHTML = '<pre style="color:#fff;padding:2em">Start error: ' + esc(e && e.stack || e) + '</pre>'; });
   }
   start();

@@ -225,3 +225,5 @@ body.kids #b-edit, body.kids #b-manage { display: none; }
 #s-manage.kidsmode [data-act="mg-delete"] { display: none; }
 .li.seen .tx { color: #9aa3b5; }
 .ct.ok { color: #7ee2a0; font-weight: 700; }
+
+.btn.upd { margin-left: 0.8rem; padding: 0.35rem 0.9rem; font-size: 1rem; }
