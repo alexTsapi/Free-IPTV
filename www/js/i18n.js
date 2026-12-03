@@ -251,31 +251,6 @@ var I18N = (function () {
   add('Playlist loaded', 'Η λίστα φορτώθηκε', 'Playlist geladen');
   add('Loaded via M3U link', 'Φορτώθηκε μέσω link M3U', 'Über M3U-Link geladen');
   add('Uncategorized', 'Χωρίς κατηγορία', 'Ohne Kategorie');
-  add('Account details are only available for Xtream playlists.', 'Τα στοιχεία λογαριασμού υπάρχουν μόνο για λίστες Xtream.', 'Kontodaten gibt es nur für Xtream-Playlists.');
-  add('Connections: {0} in use of {1}', 'Συνδέσεις: {0} σε χρήση από {1}', 'Verbindungen: {0} von {1} belegt');
-  add('Expires: {0}', 'Λήξη: {0}', 'Läuft ab: {0}');
-  add('Hidden – show it again with ✏️ Edit', 'Κρύφτηκε – το εμφανίζεις ξανά από ✏️ Επεξεργασία', 'Ausgeblendet – über ✏️ Bearbeiten wieder einblenden');
-  add('Home screen', 'Αρχική οθόνη', 'Startbildschirm');
-  add('Last live channel', 'Τελευταίο κανάλι', 'Letzter Sender');
-  add('Move down', 'Κάτω', 'Nach unten');
-  add('Move up', 'Πάνω', 'Nach oben');
-  add('Sorted A–Z', 'Ταξινομήθηκε Α–Ω', 'A–Z sortiert');
-  add('Status: {0}', 'Κατάσταση: {0}', 'Status: {0}');
-  add('Subscription expired', 'Η συνδρομή έληξε', 'Abo abgelaufen');
-  add('Trial account', 'Δοκιμαστικός λογαριασμός', 'Testkonto');
-  add('Unlimited', 'Χωρίς λήξη', 'Unbegrenzt');
-  add('year', 'χρόνος', 'Jahr'); add('years', 'χρόνια', 'Jahre');
-  add('month', 'μήνας', 'Monat'); add('months', 'μήνες', 'Monate');
-  add('day', 'μέρα', 'Tag'); add('days', 'μέρες', 'Tage');
-  add('hour', 'ώρα', 'Stunde'); add('hours', 'ώρες', 'Stunden');
-  add('not available', 'μη διαθέσιμο', 'nicht verfügbar');
-  add('{0} left', 'Απομένουν {0}', 'Noch {0}');
-  add('▶ On start', '▶ Κατά την εκκίνηση', '▶ Beim Start');
-  add('👤 Account', '👤 Λογαριασμός', '👤 Konto');
-  add('🔄 Refresh', '🔄 Ανανέωση', '🔄 Aktualisieren');
-  add('🔒 {0} adult categories were locked with the PIN', '🔒 Κλειδώθηκαν με PIN {0} κατηγορίες για ενήλικες', '🔒 {0} Erwachsenen-Kategorien mit PIN gesperrt');
-  add('🔤 Sort all categories A–Z', '🔤 Ταξινόμηση όλων των κατηγοριών Α–Ω', '🔤 Alle Kategorien A–Z sortieren');
-  add('🔤 Sort channels A–Z', '🔤 Ταξινόμηση καναλιών Α–Ω', '🔤 Sender A–Z sortieren');
 
   // ───────────────────────── engine ─────────────────────────
   var NAMES = { en: 'English', el: 'Ελληνικά', de: 'Deutsch' };

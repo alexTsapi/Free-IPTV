@@ -7,14 +7,13 @@
   };
   var fmt = Core.fmtMs;
   var SECTIONS = { live: ['📺', 'Live TV'], movie: ['🎬', 'Movies'], series: ['📼', 'Series'] };  // names translated with T()
-  var ADULT_RE = /(^|[^a-z])(adult|adults|xxx|porn|erotic|for adults|18\s*\+|\+\s*18)([^a-z]|$)/i;
   var CHUNK = /Android|Tizen|Web0S|webOS/i.test(navigator.userAgent) ? 60 : 120, RECENT_LIMIT = 60, SEARCH_LIMIT = 1000;
   var BACK_KEYS = [8, 27, 10009, 461], CH_UP = [33, 427], CH_DOWN = [34, 428];
-  var DEFAULT_SETTINGS = { pin: '0000', liveFormat: 'auto', lang: 'auto', player: 'vlc', startup: 'home' };
+  var DEFAULT_SETTINGS = { pin: '0000', liveFormat: 'auto', lang: 'auto', player: 'vlc' };
   var android = Player.mode() === 'native';   // Android app or Python PC app: native player
 
   var S = {
-    meta: null, data: null, loaded: {}, by: {}, unlocked: false, screen: 'home', section: 'live', cur: null, catList: [],
+    meta: null, data: null, by: {}, unlocked: false, screen: 'home', section: 'live', cur: null, catList: [],
     edit: false, list: [], rendered: 0, selected: null, playing: null, kind: null, posKey: null, vodTitle: '',
     zap: [], full: false, move: null, mpane: 'cats', addType: 'xtream', seasons: [], season: 0, numBuf: '', osdT: 0
   };
@@ -40,54 +39,8 @@
   // ───────────────────────── storage ─────────────────────────
   // Two records per playlist: 'pl_<id>' = the (big) channel list, 'st_<id>' = small state.
   // Changing channel / favorites only writes the small one – important for speed on TV boxes.
-  // Big playlists (100k+ items) must not be kept in memory at once on TVs / tablets:
-  //   'p3_<id>_live' | '_movie' | '_series' = one section each, stored as a compact JSON string,
-  //   'st_<id>' = small state (favorites, recent, counts …).
-  // Only Live TV is loaded at start; Movies / Series are loaded when opened (and the other one is dropped).
-  var SECS = ['live', 'movie', 'series'];
-  var saveT, saveAllT, dirtySecs = {};
-  function stateOf(d) { return { favorites: d.favorites, recent: d.recent, positions: d.positions, removed: d.removed || null, counts: d.counts || null }; }
-  function secKey(id, sec) { return 'p3_' + id + '_' + sec; }
-  var CH_DEF = { logo: '', tvg_id: '', tvg_name: '', hidden: false, stream_id: null, series_id: null };
-  function packSection(sec) {
-    var out = [];
-    S.data.groups.forEach(function (g) {
-      if (g.section !== sec) return;
-      var pg = {}, k;
-      for (k in g) if (g.hasOwnProperty(k) && k !== 'channels') pg[k] = g[k];
-      pg.channels = g.channels.map(function (c) {
-        var o = {}, v;
-        for (var key in c) {
-          if (!c.hasOwnProperty(key)) continue;
-          v = c[key];
-          if (CH_DEF.hasOwnProperty(key) && v === CH_DEF[key]) continue;
-          if ((key === 'orig_name' || key === 'tvg_name') && v === c.name) continue;
-          if (key === 'opts' && (!v || !v.length)) continue;
-          o[key] = v;
-        }
-        return o;
-      });
-      out.push(pg);
-    });
-    return JSON.stringify(out);
-  }
-  function unpackSection(str) {
-    var arr = typeof str === 'string' ? JSON.parse(str) : (str || []);
-    arr.forEach(function (g) {
-      g.channels.forEach(function (c) {
-        for (var k in CH_DEF) if (!c.hasOwnProperty(k)) c[k] = CH_DEF[k];
-        if (c.orig_name == null) c.orig_name = c.name;
-        if (!c.opts) c.opts = [];
-      });
-      if (g.locked == null) g.locked = false;
-    });
-    return arr;
-  }
-  function countSection(sec) {
-    var n = 0;
-    S.data.groups.forEach(function (g) { if (g.section === sec && !g.hidden) g.channels.forEach(function (c) { if (!c.hidden) n++; }); });
-    return n;
-  }
+  var saveT, saveAllT;
+  function stateOf(d) { return { favorites: d.favorites, recent: d.recent, positions: d.positions, removed: d.removed || null }; }
   function saveData(now) {
     clearTimeout(saveT);
     var id = S.meta.active, data = S.data;
@@ -95,77 +48,24 @@
     var go = function () { Core.store.set('st_' + id, stateOf(data)); };
     if (now) go(); else saveT = setTimeout(go, 600);
   }
-  // saveAll(now, secs): writes the given sections (default: the section being edited, else all loaded ones)
-  function saveAll(now, secs) {
+  function saveAll(now) {
+    clearTimeout(saveAllT);
     var id = S.meta.active, data = S.data;
     if (!id || !data) return;
-    if (!secs) secs = (S.section && S.loaded[S.section] && (S.screen === 'browse' || S.screen === 'manage')) ? [S.section]
-      : SECS.filter(function (x) { return S.loaded[x]; });
-    secs.forEach(function (x) { dirtySecs[x] = 1; });
-    clearTimeout(saveAllT);
-    if (now) flushSave(); else saveAllT = setTimeout(flushSave, 900);
-  }
-  function flushSave() {
-    clearTimeout(saveAllT);
-    var id = S.meta.active, data = S.data;
-    if (!id || !data) { dirtySecs = {}; return; }
-    if (!data.counts) data.counts = {};
-    Object.keys(dirtySecs).forEach(function (sec) {
-      if (!S.loaded[sec]) return;
-      Core.store.set(secKey(id, sec), packSection(sec));
-      data.counts[sec] = countSection(sec);
-    });
-    dirtySecs = {};
-    saveData(true);
+    var go = function () { Core.store.set('pl_' + id, { groups: data.groups }); };
+    saveData(now);
+    if (now) go(); else saveAllT = setTimeout(go, 800);
   }
   function saveMeta() { Core.store.set('meta', S.meta); }
-  function delPlaylistData(id) {
-    var ps = [Core.store.del('pl_' + id), Core.store.del('st_' + id)];
-    SECS.forEach(function (x) { ps.push(Core.store.del(secKey(id, x))); });
-    return Promise.all(ps);
-  }
   function loadData(id) {
-    flushSave();
-    S.loaded = {};
-    return Promise.all([Core.store.get('st_' + id), Core.store.get(secKey(id, 'live'))]).then(function (r) {
-      var st = r[0], live = r[1], data = emptyData();
-      if (st) ['favorites', 'recent', 'positions', 'removed', 'counts'].forEach(function (k) { if (st[k]) data[k] = st[k]; });
+    return Promise.all([Core.store.get('pl_' + id), Core.store.get('st_' + id)]).then(function (r) {
+      var d = r[0], st = r[1], data = emptyData();
+      if (d) for (var k in d) if (d.hasOwnProperty(k)) data[k] = d[k];          // older versions kept everything here
+      if (st) ['favorites', 'recent', 'positions', 'removed'].forEach(function (k) { if (st[k]) data[k] = st[k]; });
+      data.groups.forEach(function (g) { if (!g.section) g.section = 'live'; if (g.locked == null) g.locked = false; });
       S.data = data;
-      if (live != null) { data.groups = unpackSection(live); S.loaded.live = true; rebuild(); return; }
-      // older versions: everything in one record 'pl_<id>' → split it once
-      return Core.store.get('pl_' + id).then(function (d) {
-        if (d) {
-          if (d.favorites && !st) ['favorites', 'recent', 'positions', 'removed'].forEach(function (k) { if (d[k]) data[k] = d[k]; });
-          data.groups = d.groups || [];
-          data.groups.forEach(function (g) { if (!g.section) g.section = 'live'; if (g.locked == null) g.locked = false; });
-          SECS.forEach(function (x) { S.loaded[x] = true; });
-          rebuild();
-          saveAll(true, SECS);
-          Core.store.del('pl_' + id);
-          unloadSection('movie'); unloadSection('series');
-        } else SECS.forEach(function (x) { S.loaded[x] = true; });   // nothing stored yet
-        rebuild();
-      });
-    });
-  }
-  function ensureSection(sec) {
-    if (!S.data || S.loaded[sec]) return Promise.resolve();
-    var id = S.meta.active;
-    return Core.store.get(secKey(id, sec)).then(function (str) {
-      if (S.meta.active !== id || S.loaded[sec]) return;
-      var gs = str != null ? unpackSection(str) : [];
-      S.data.groups = S.data.groups.concat(gs);
-      S.loaded[sec] = true;
       rebuild();
     });
-  }
-  function ensureAll() { return Promise.all(SECS.map(ensureSection)); }
-  function unloadSection(sec) {
-    if (!S.data || !S.loaded[sec] || sec === 'live') return;
-    if (dirtySecs[sec]) flushSave();
-    S.data.groups = S.data.groups.filter(function (g) { return g.section !== sec; });
-    S.loaded[sec] = false;
-    rebuild();
   }
   function rebuild() {
     S.by = {};
@@ -215,26 +115,11 @@
 
   // ───────────────────────── navigation (spatial, for remotes) ─────────────────────────
   function visible(el) { return !!el && el.offsetParent !== null && (el.offsetWidth > 0 || el.offsetHeight > 0); }
-  var candStamp = 0;
   function modalOpen() { return !$('modal').classList.contains('hidden'); }
   var Nav = {
     cur: null, last: {},
     root: function () { return modalOpen() ? $('modal') : $('s-' + S.screen); },
-    // Rows of long lists that are far off screen are skipped WITHOUT measuring what is inside them:
-    // measuring inside an off-screen row makes the browser lay it out (seconds on a TV with 1000s of rows).
-    cands: function () {
-      var vh = window.innerHeight, out = [], stamp = ++candStamp;
-      [].forEach.call(this.root().querySelectorAll('[data-f]'), function (el) {
-        var row = el, p = el.parentNode;
-        while (p && p.classList && !p.classList.contains('list')) { row = p; p = p.parentNode; }
-        if (p && p.classList) {
-          if (row.__cs !== stamp) { var r = row.getBoundingClientRect(); row.__cs = stamp; row.__off = r.bottom < -vh || r.top > 2 * vh || (!r.width && !r.height); }
-          if (row.__off) return;
-        }
-        if (visible(el)) out.push(el);
-      });
-      return out;
-    },
+    cands: function () { return [].slice.call(this.root().querySelectorAll('[data-f]')).filter(visible); },
     focus: function (el) {
       if (this.cur && this.cur !== el) this.cur.classList.remove('focus');
       this.cur = el || null;
@@ -252,39 +137,11 @@
     },
     move: function (dir) {
       var c = this.cur;
-      if (c && (dir === 'left' || dir === 'right') && c.parentNode && (c.parentNode.classList.contains('erow') || c.parentNode.classList.contains('ebtns'))) {
-        var er0 = c.classList.contains('ibtn') ? c.parentNode.parentNode : c.parentNode;
-        var seq = [].slice.call(er0.querySelectorAll('[data-f]')), at = seq.indexOf(c), nx = seq[at + (dir === 'right' ? 1 : -1)];
-        if (nx) { this.focus(nx); return; }
-      }
-      if (c && (dir === 'up' || dir === 'down') && c.classList.contains('ibtn')) {
-        var er = c.parentNode.parentNode, act = c.getAttribute('data-act'), tb = null;
-        do { er = dir === 'down' ? er.nextElementSibling : er.previousElementSibling; tb = er && er.querySelector('[data-act="' + act + '"]'); }
-        while (er && !(tb && visible(tb)));
-        if (tb) { this.focus(tb); return; }
-        var lab = c.parentNode.parentNode.querySelector('[data-act="cat"],[data-act="item"]');
-        if (lab) { this.cur = lab; c.classList.remove('focus'); }
-        c = this.cur;
-      }
       if (c && (dir === 'up' || dir === 'down') && !c.classList.contains('card') && visible(c)) {
         var z0 = c.getAttribute('data-zone'), sib = c;
-        do {
-          sib = dir === 'down' ? sib.nextElementSibling : sib.previousElementSibling;
-        }
-        while (sib && !((sib.hasAttribute('data-f') || sib.classList.contains('erow')) && visible(sib)));
-        if (sib && sib.classList.contains('erow')) sib = sib.querySelector('[data-f][data-zone="' + z0 + '"]');
+        do { sib = dir === 'down' ? sib.nextElementSibling : sib.previousElementSibling; }
+        while (sib && !(sib.hasAttribute('data-f') && visible(sib)));
         if (sib && z0 && sib.getAttribute('data-zone') === z0) { this.focus(sib); return; }
-        var row = c.parentNode;
-        if (!sib && row && (row.classList.contains('erow') || row.classList.contains('mrow'))) {
-          var r2 = row, t2 = null;
-          do { r2 = dir === 'down' ? r2.nextElementSibling : r2.previousElementSibling; t2 = r2 && r2.querySelector('[data-f][data-zone="' + z0 + '"]'); }
-          while (r2 && !(t2 && visible(t2)));
-          if (t2) { this.focus(t2); return; }
-          if (r2 === null) {
-            var out = dir === 'down' ? row.nextElementSibling : row.previousElementSibling;
-            if (out && out.hasAttribute('data-f') && visible(out)) { this.focus(out); return; }
-          }
-        }
       }
       var cands = this.cands();
       if (!c || cands.indexOf(c) < 0) { this.focus(cands[0] || null); return; }
@@ -302,7 +159,7 @@
       });
       if (!best) return;
       var zb = best.getAttribute('data-zone'), zc = c.getAttribute('data-zone');
-      if (zb && zb !== zc && !best.hasAttribute('data-nomem') && !c.hasAttribute('data-nomem')) {
+      if (zb && zb !== zc) {
         var l = this.last[S.screen + ':' + zb];
         if (l && l !== c && cands.indexOf(l) >= 0) best = l;
       }
@@ -342,7 +199,7 @@
     }
     if (a === 'mg-toggle' && MG && +el.getAttribute('data-vi') >= MG.rendered - 10) mgAppend();
     if (S.screen !== 'browse') return;
-    if (a === 'cat' && !S.move) {
+    if (a === 'cat' && !S.edit && !S.move) {
       clearTimeout(catT);
       catT = setTimeout(function () {
         var c = S.catList[+el.getAttribute('data-i')];
@@ -373,51 +230,10 @@
     if (focusEl !== false) Nav.reset(focusEl || Nav.last[name + ':' + (name === 'home' ? 'tiles' : '')]);
   }
 
-  // ⏳ time left on the IPTV subscription (Xtream exp_date)
-  function subInfo() {
-    var it = activeItem(), a = it && it.acc;
-    if (!a) return null;
-    if (!a.exp) return { text: '⏳ ' + T('Unlimited'), cls: 'ok', title: '' };
-    var ms = a.exp * 1000 - Date.now(), date = new Date(a.exp * 1000).toLocaleDateString();
-    if (ms <= 0) return { text: '⛔ ' + T('Subscription expired'), cls: 'bad', title: T('Expires: {0}', date) };
-    var days = Math.floor(ms / 86400000), parts = [];
-    var unit = function (n, one, many) { return n + ' ' + T(n === 1 ? one : many); };
-    if (days >= 365) {
-      var y = Math.floor(days / 365), mo = Math.floor((days % 365) / 30);
-      parts.push(unit(y, 'year', 'years')); if (mo) parts.push(unit(mo, 'month', 'months'));
-    } else if (days >= 31) {
-      var m = Math.floor(days / 30), d = days % 30;
-      parts.push(unit(m, 'month', 'months')); if (d) parts.push(unit(d, 'day', 'days'));
-    } else if (days >= 1) parts.push(unit(days, 'day', 'days'));
-    else parts.push(unit(Math.max(1, Math.ceil(ms / 3600000)), 'hour', 'hours'));
-    return { text: '⏳ ' + T('{0} left', parts.join(' ')), cls: days <= 7 ? 'bad' : days <= 30 ? 'warn' : 'ok', title: T('Expires: {0}', date) };
-  }
-  function renderSub() {
-    var si = subInfo();
-    ['home-sub', 'b-sub'].forEach(function (id) {
-      var el = $(id);
-      if (!el) return;
-      if (!si) { el.className = 'sub-badge hidden'; return; }
-      el.textContent = si.text;
-      el.className = 'sub-badge ' + si.cls;
-      el.title = si.title;
-    });
-  }
-  var accBusy = false;
-  function refreshAccount(force) {
-    var it = activeItem(), src = it && it.source;
-    if (!src || src.type !== 'xtream' || accBusy) return;
-    if (!force && it.acc && Date.now() / 1000 - (it.acc.checked || 0) < 6 * 3600) return;
-    accBusy = true;
-    Core.xtAccount(src).then(function (a) { accBusy = false; it.acc = a; saveMeta(); renderSub(); })
-      ['catch'](function () { accBusy = false; });
-  }
-
   function renderHome() {
-    renderSub();
     var item = activeItem(), counts = { live: 0, movie: 0, series: 0 };
-    if (S.data) SECS.forEach(function (x) {
-      counts[x] = S.loaded[x] ? countSection(x) : ((S.data.counts && S.data.counts[x]) || 0);
+    if (S.data) S.data.groups.forEach(function (g) {
+      if (!g.hidden) counts[g.section] += g.channels.filter(function (c) { return !c.hidden; }).length;
     });
     $('home-pl').textContent = item ? T('Playlist: {0}', item.name) : T('No playlist yet – open 📋 Playlists');
     Object.keys(counts).forEach(function (k) { $('cnt-' + k).textContent = T('{0} items', counts[k].toLocaleString()); });
@@ -425,7 +241,8 @@
 
   function tick() {
     var d = new Date(), t = d.toTimeString().slice(0, 5);
-    if (t !== S.clockT) { S.clockT = t; $('clock').textContent = t + '   ' + d.toDateString().slice(0, 10); $('o-clock').textContent = t; }
+    $('clock').textContent = t + '   ' + d.toDateString().slice(0, 10);
+    $('o-clock').textContent = t;
     if (S.full && Date.now() - S.osdT > 5000) $('osd').classList.add('off');
     if (S.full && S.kind === 'vod') {
       var tm = Player.time(), du = Player.duration();
@@ -510,7 +327,7 @@
       else if (v === 'delete') confirmBox(T('Delete playlist'), T('Delete “{0}”?', it.name), T('Delete')).then(function (ok) {
         if (!ok) return;
         S.meta.items = S.meta.items.filter(function (i) { return i.id !== id; });
-        delPlaylistData(id);
+        Core.store.del('pl_' + id); Core.store.del('st_' + id);
         var p = Promise.resolve();
         if (S.meta.active === id) {
           S.meta.active = S.meta.items.length ? S.meta.items[0].id : null;
@@ -528,7 +345,7 @@
     S.meta.active = id; saveMeta();
     loadData(id).then(function () {
       var it = activeItem();
-      if (reload || (!S.data.groups.length && !(S.data.counts && (S.data.counts.movie || S.data.counts.series)))) loadPlaylist(it.source, { merge: true });
+      if (reload || !S.data.groups.length) loadPlaylist(it.source, { merge: true });
       else { toast(T('Playlist: {0}', it.name)); showScreen('home'); }
     });
   }
@@ -569,20 +386,14 @@
 
   function loadPlaylist(src, opts) {
     modal({ title: T('Loading playlist'), text: T('Connecting to {0} …', Core.describeSource(src)), buttons: [], noClose: true });
-    var res;
-    return Core.loadSource(src, function (t) { $('m-text').textContent = t; }).then(function (r0) {
-      res = r0;
-      return opts.newName ? null : ensureAll();
-    }).then(function () {
+    return Core.loadSource(src, function (t) { $('m-text').textContent = t; }).then(function (res) {
       if (!res.groups.length) throw new Error(T('The playlist contains no channels.'));
       if (opts.newName) {
         saveData(true);
         var item = { id: uid(), name: opts.newName, source: src, info: '', updated: '' };
         S.meta.items.push(item);
         S.meta.active = item.id;
-        flushSave();
         S.data = emptyData();
-        S.loaded = { live: true, movie: true, series: true };
       }
       var it = activeItem(), msg = res.msg;
       if (opts.merge && S.data.groups.length) {
@@ -591,21 +402,12 @@
         msg += ' · ' + T('new items: {0}', r.added);
       } else S.data.groups = res.groups;
       S.data.groups = applyRemoved(S.data.groups);
-      var autoLocked = 0;
-      S.data.groups.forEach(function (g) {
-        if (g.lockChecked) return;
-        g.lockChecked = true;
-        if (!g.locked && ADULT_RE.test(g.name)) { g.locked = true; autoLocked++; }
-      });
-      if (res.acc) it.acc = res.acc;
       if (res.account) it.info = res.msg;
       it.updated = now();
-      rebuild(); saveAll(true, SECS); saveMeta();
-      unloadSection('movie'); unloadSection('series');     // keep memory low on TVs
+      rebuild(); saveAll(true); saveMeta();
       closeModal();
       toast(msg);
       showScreen('home');
-      if (autoLocked) setTimeout(function () { toast(T('🔒 {0} adult categories were locked with the PIN', autoLocked)); }, 2800);
       var liveCats = S.data.groups.filter(function (g) { return g.section === 'live'; }).length;
       if (opts.newName && liveCats > 12) {
         return modal({ title: T('Choose categories'), text: T('Your playlist has {0} live TV categories.\nDo you want to choose now which ones to keep?', liveCats),
@@ -669,9 +471,6 @@
   function renderSettings() {
     var f = settings().liveFormat;
     $('v-format').textContent = f === 'auto' ? T('Auto ({0})', autoFormat()) : f.toUpperCase();
-    var si = subInfo();
-    $('v-account').textContent = si ? si.text.replace(/^\S+\s/, '') : T('not available');
-    $('v-start').textContent = settings().startup === 'last' ? T('Last live channel') : T('Home screen');
     var pl = settings().player;
     $('row-player').classList.toggle('hidden', Player.platform !== 'android');
     $('v-player').textContent = pl === 'exo' ? 'ExoPlayer' : 'VLC';
@@ -701,22 +500,6 @@
     } else if (a === 'set-code') {
       if (!LAN) modal({ title: T('Send from phone'), text: T('Sending a playlist from the phone works in the Android app (Android TV, boxes, phones): the phone must be on the same Wi-Fi.\n\nSamsung and LG TVs do not allow apps to receive data this way – type the playlist with the remote there.') });
       else showScreen('playlists');
-    } else if (a === 'set-account') {
-      var it = activeItem(), ac = it && it.acc;
-      if (!ac) { modal({ title: T('👤 Account'), text: T('Account details are only available for Xtream playlists.') }); return; }
-      var lines = [T('Status: {0}', ac.status || '?'),
-        T('Expires: {0}', ac.exp ? new Date(ac.exp * 1000).toLocaleDateString() : T('Unlimited')),
-        (subInfo() || {}).text || '',
-        T('Connections: {0} in use of {1}', ac.active || '?', ac.max || '?')];
-      if (ac.trial) lines.push(T('Trial account'));
-      modal({ title: T('👤 Account') + ' – ' + it.name, text: lines.join('\n'),
-        buttons: [{ label: T('🔄 Refresh'), value: 'r' }, { label: T('OK'), value: null, primary: true }] })
-        .then(function (v) { if (v === 'r') { refreshAccount(true); toast(T('Loading…')); setTimeout(renderSettings, 2500); } });
-    } else if (a === 'set-start') {
-      var cs = settings().startup;
-      modal({ title: T('▶ On start'), list: [{ label: (cs !== 'last' ? '✓ ' : '') + T('Home screen'), value: 'home' },
-        { label: (cs === 'last' ? '✓ ' : '') + T('Last live channel'), value: 'last' }] })
-        .then(function (v) { if (v) { settings().startup = v; saveMeta(); renderSettings(); } });
     } else if (a === 'set-player') {
       var cp = settings().player;
       modal({ title: T('▶ Player'), text: T('Change it if channels do not play on this TV.'), list: [
@@ -739,7 +522,7 @@
       confirmBox(T('Delete everything'), T('Delete all playlists, favorites and settings on this device?'), T('Delete')).then(function (ok) {
         if (!ok) return;
         var ps = [];
-        S.meta.items.forEach(function (i) { ps.push(delPlaylistData(i.id)); });
+        S.meta.items.forEach(function (i) { ps.push(Core.store.del('pl_' + i.id), Core.store.del('st_' + i.id)); });
         ps.push(Core.store.del('meta'));
         Promise.all(ps).then(function () { location.reload(); });
       });
@@ -760,17 +543,7 @@
   }
 
   function openSection(sec) {
-    if (!S.data) { toast(T('Add or load a playlist first')); showScreen('playlists'); return; }
-    if (!S.loaded[sec]) {
-      toast(T('Loading…'));
-      ensureSection(sec).then(function () {
-        SECS.forEach(function (x) { if (x !== sec && x !== 'live') unloadSection(x); });
-        openSection(sec);
-      });
-      return;
-    }
-    SECS.forEach(function (x) { if (x !== sec && x !== 'live') unloadSection(x); });
-    if (!secGroups().length && !S.data.groups.length) { toast(T('Add or load a playlist first')); showScreen('playlists'); return; }
+    if (!S.data || !S.data.groups.length) { toast(T('Add or load a playlist first')); showScreen('playlists'); return; }
     S.section = sec; S.edit = false; S.cur = null; S.selected = null; S.move = null;
     $('b-title').textContent = SECTIONS[sec][0] + '  ' + T(SECTIONS[sec][1]);
     $('s-browse').classList.toggle('vod', sec !== 'live');
@@ -782,8 +555,6 @@
     $('d-info').classList.toggle('hidden', sec === 'live');
     $('pv-title').textContent = ''; $('pv-epg').textContent = '';
     clearInfo();
-    renderSub();
-    refreshAccount(false);
     showScreen('browse', false);
     setMPane('cats');
     renderCats();
@@ -806,10 +577,7 @@
       for (var i = 0; i < list.length; i++) if (list[i].g) { first = i; break; }
       if (!list[first]) { S.cur = null; } else S.cur = list[first].g ? { g: list[first].g } : { v: list[first].v };
     }
-    $('cats').innerHTML = list.map(catRowHtml).join('');
-    renderItems();
-  }
-  function catRowHtml(c, i) {
+    $('cats').innerHTML = list.map(function (c, i) {
       var label, cls = 'li', cnt = '';
       if (c.v === 'fav') label = T('⭐ Favorites');
       else if (c.v === 'recent') label = T('🕘 Recently watched');
@@ -817,31 +585,16 @@
       else if (c.v === 'new') label = T('＋ New category');
       else { label = (c.g.locked ? '🔒 ' : '') + esc(gname(c.g)); cnt = visibleCount(c.g); if (c.g.hidden) { cls += ' dim'; label += T(' · hidden'); } }
       if (sameCat(c)) cls += ' sel';
-      var row = '<div class="' + cls + '" data-f data-zone="cats" data-act="cat" data-i="' + i + '"><span class="tx">' + label + '</span>' +
+      return '<div class="' + cls + '" data-f data-zone="cats" data-act="cat" data-i="' + i + '"><span class="tx">' + label + '</span>' +
         (cnt !== '' ? '<span class="ct">' + cnt + '</span>' : '') + '</div>';
-      if (S.edit && c.g) row = '<div class="erow">' + row + sideButtons('cat', i, c.g.hidden) + '</div>';
-      return row;
-  }
-  // redraw only rows i and j (instead of the whole list) and keep focus on the same button
-  function redrawRows(box, html, idxs, act, focusIdx) {
-    idxs.forEach(function (i) {
-      var lab = box.querySelector('[data-act="' + (box.id === 'cats' ? 'cat' : 'item') + '"][data-i="' + i + '"]');
-      if (!lab) return;
-      var old = lab.parentNode.classList.contains('erow') ? lab.parentNode : lab;
-      var tmp = document.createElement('div');
-      tmp.innerHTML = html(i);
-      var nel = tmp.firstChild;
-      old.parentNode.replaceChild(nel, old);
-      lazyImages(nel);
-    });
-    Nav.cur = null;
-    Nav.focus(box.querySelector('[data-act="' + act + '"][data-i="' + focusIdx + '"]'));
+    }).join('');
+    renderItems();
   }
 
   function catEl(obj) {
     for (var i = 0; i < S.catList.length; i++) {
       var c = S.catList[i];
-      if (obj ? c.g === obj : sameCat(c)) return $('cats').querySelector('[data-act="cat"][data-i="' + i + '"]');
+      if (obj ? c.g === obj : sameCat(c)) return $('cats').querySelector('[data-i="' + i + '"]');
     }
     return null;
   }
@@ -851,7 +604,7 @@
     var c = S.catList[i];
     if (!c) return;
     S.cur = c.g ? { g: c.g } : { v: c.v };
-    [].forEach.call($('cats').querySelectorAll('[data-act="cat"]'), function (el) { el.classList.toggle('sel', +el.getAttribute('data-i') === i); });
+    [].forEach.call($('cats').children, function (el, j) { el.classList.toggle('sel', j === i); });
     if ($('b-search').value) $('b-search').value = '';
     renderItems();
   }
@@ -924,19 +677,9 @@
         (c.logo ? '<img data-src="' + esc(c.logo) + '" alt="">' : '🎬') + '</div><div class="cn">' + (fav ? '⭐ ' : '') + esc(c.name) + '</div></div>';
     }
     var num = S.section === 'live' ? '<span class="num">' + (c.hidden ? '–' : (i + 1)) + '</span>' : '';
-    var li = '<div class="li' + cls + '" data-f data-zone="items" data-act="item" data-i="' + i + '">' + num +
+    return '<div class="li' + cls + '" data-f data-zone="items" data-act="item" data-i="' + i + '">' + num +
       (c.logo ? '<img class="logo" data-src="' + esc(c.logo) + '" alt="">' : '') +
       '<span class="tx">' + esc(c.name) + (c.hidden ? T(' · hidden') : '') + '</span>' + (fav ? '<span class="ct">⭐</span>' : '') + '</div>';
-    return S.edit && S.cur && S.cur.g ? '<div class="erow">' + li + sideButtons('item', i, c.hidden) + '</div>' : li;
-  }
-
-  // ▲ ▼ 👁 next to every category / channel in edit mode – one press, no menus
-  function sideButtons(kind, i, hidden) {
-    var b = function (act, txt, tip) {
-      return '<div class="ibtn" data-f data-nomem data-zone="' + kind + 'b" data-act="' + kind + '-' + act + '" data-i="' + i + '" title="' + esc(tip) + '">' + txt + '</div>';
-    };
-    return '<div class="ebtns">' + b('up', '▲', T('Move up')) + b('down', '▼', T('Move down')) +
-      b('hide', hidden ? '🙈' : '👁', hidden ? T('👁 Show') : T('🙈 Hide')) + '</div>';
   }
 
   function appendItems() {
@@ -965,11 +708,9 @@
     var tmp = document.createElement('div');
     tmp.innerHTML = itemHtml(c, +el.getAttribute('data-i'));
     var nel = tmp.firstChild;
-    var old = el.parentNode.classList.contains('erow') ? el.parentNode : el;
-    old.parentNode.replaceChild(nel, old);
+    el.parentNode.replaceChild(nel, el);
     lazyImages(nel);
-    var target = nel.getAttribute('data-act') === 'item' ? nel : nel.querySelector('[data-act="item"]');
-    if (wasFocus) { Nav.cur = null; Nav.focus(target); }
+    if (wasFocus) { Nav.cur = null; Nav.focus(nel); }
   }
 
   function markPlaying() {
@@ -1025,66 +766,12 @@
     }
   }
 
-  function sideAction(kind, act, i) {
-    if (kind === 'cat') {
-      var g = S.catList[i] && S.catList[i].g;
-      if (!g) return;
-      var other = i;
-      if (act === 'hide') g.hidden = !g.hidden;
-      else {
-        var arr = S.data.groups, idx = [];
-        arr.forEach(function (x, j) { if (x.section === S.section) idx.push(j); });
-        var pos = idx.indexOf(arr.indexOf(g)), np = pos + (act === 'up' ? -1 : 1);
-        if (np < 0 || np >= idx.length) return;
-        var t = arr[idx[pos]]; arr[idx[pos]] = arr[idx[np]]; arr[idx[np]] = t;
-        other = i + (act === 'up' ? -1 : 1);
-        var tc = S.catList[i]; S.catList[i] = S.catList[other]; S.catList[other] = tc;
-      }
-      saveAll();
-      redrawRows($('cats'), function (k) { return catRowHtml(S.catList[k], k); }, other === i ? [i] : [i, other], 'cat-' + act, other);
-    } else {
-      var grp = S.cur && S.cur.g, ch = grp && grp.channels, c = S.list[i];
-      if (!c || !ch) return;
-      var oth = i;
-      if (act === 'hide') c.hidden = !c.hidden;
-      else {
-        var a = ch.indexOf(c), z = a + (act === 'up' ? -1 : 1);
-        if (z < 0 || z >= ch.length) return;
-        var t2 = ch[a]; ch[a] = ch[z]; ch[z] = t2;
-        oth = i + (act === 'up' ? -1 : 1);
-        var tl = S.list[i]; S.list[i] = S.list[oth]; S.list[oth] = tl;
-        if (oth >= S.rendered) appendItems();
-      }
-      saveAll();
-      redrawRows($('items'), function (k) { return itemHtml(S.list[k], k); }, oth === i ? [i] : [i, oth], 'item-' + act, oth);
-      var cnt = catEl(grp);
-      if (cnt && cnt.querySelector('.ct')) cnt.querySelector('.ct').textContent = visibleCount(grp);
-    }
-  }
-
-  function catOptions(g) {
-    modal({ title: gname(g), list: [{ label: T('🙈 Hide'), value: 'hide' }, { label: g.locked ? T('🔓 Unlock') : T('🔒 Lock with PIN'), value: 'lock' },
-      { label: T('☑ Manage') + ' – ' + T('Channels ›'), value: 'manage' }] }).then(function (v) {
-      if (v === 'hide') { g.hidden = true; rebuild(); saveAll(); S.cur = null; renderCats(); focusCurCat(); toast(T('Hidden – show it again with ✏️ Edit')); }
-      else if (v === 'lock') askPin().then(function (ok) { if (ok) { g.locked = !g.locked; rebuild(); saveAll(); renderCats(); focusCurCat(); } });
-      else if (v === 'manage') openManage('chans', g, null, 'browse');
-    });
-  }
-
   function itemOptions(c) {
     var fav = S.data.favorites.indexOf(c.key) >= 0;
-    modal({ title: c.name, list: [{ label: T('▶ Play'), value: 'play' }, { label: fav ? T('☆ Remove from favorites') : T('⭐ Add to favorites'), value: 'fav' },
-      { label: T('🙈 Hide'), value: 'hide' }] })
+    modal({ title: c.name, list: [{ label: T('▶ Play'), value: 'play' }, { label: fav ? T('☆ Remove from favorites') : T('⭐ Add to favorites'), value: 'fav' }] })
       .then(function (v) {
         if (v === 'play') itemActivate(S.list.indexOf(c));
         else if (v === 'fav') toggleFav(c);
-        else if (v === 'hide') {
-          var i0 = S.list.indexOf(c);
-          c.hidden = true; rebuild(); saveAll(); renderItems();
-          var nx = $('items').querySelector('[data-act="item"][data-i="' + Math.min(i0, S.list.length - 1) + '"]');
-          if (nx) Nav.focus(nx); else focusCurCat();
-          toast(T('Hidden – show it again with ✏️ Edit'));
-        }
       });
   }
 
@@ -1555,22 +1242,12 @@
   function catMenu(g) {
     modal({ title: gname(g), list: [{ label: T('↕ Move (▲▼)'), value: 'move' }, { label: T('✎ Rename'), value: 'rename' },
       { label: g.hidden ? T('👁 Show') : T('🙈 Hide'), value: 'hide' }, { label: g.locked ? T('🔓 Unlock') : T('🔒 Lock with PIN'), value: 'lock' },
-      { label: T('☑ Manage') + ' – ' + T('Channels ›'), value: 'manage' },
-      { label: T('🔤 Sort channels A–Z'), value: 'sortch' }, { label: T('🔤 Sort all categories A–Z'), value: 'sortcat' },
-      { label: T('🗑 Delete'), value: 'delete' }] }).then(function (v) {
+      { label: T('☑ Manage') + ' – ' + T('Channels ›'), value: 'manage' }, { label: T('🗑 Delete'), value: 'delete' }] }).then(function (v) {
       if (v === 'move') startMove('cat', g);
       else if (v === 'rename') askText(T('Rename category'), g.name).then(function (n) { if (n) { g.name = n; afterEdit(g); } });
       else if (v === 'hide') { g.hidden = !g.hidden; afterEdit(g); }
       else if (v === 'lock') askPin().then(function (ok) { if (ok) { g.locked = !g.locked; afterEdit(g); } });
       else if (v === 'manage') openManage('chans', g);
-      else if (v === 'sortch') { g.channels.sort(function (a, b) { return a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }); }); afterEdit(g); toast(T('Sorted A–Z')); }
-      else if (v === 'sortcat') {
-        var arr = S.data.groups, idx = [], mine = [];
-        arr.forEach(function (x, j) { if (x.section === S.section) { idx.push(j); mine.push(x); } });
-        mine.sort(function (a, b) { return gname(a).localeCompare(gname(b), undefined, { numeric: true, sensitivity: 'base' }); });
-        idx.forEach(function (j, k) { arr[j] = mine[k]; });
-        afterEdit(g); toast(T('Sorted A–Z'));
-      }
       else if (v === 'delete') confirmBox(T('Delete category'), T('Delete “{0}” with {1} items?', gname(g), g.channels.length), T('Delete'))
         .then(function (ok) { if (ok) { removeGroups([g]); S.cur = null; afterEdit(null); } });
     });
@@ -1720,9 +1397,6 @@
       case 'set-lang': case 'set-player': settingAction(a); break;
       case 'cat': catActivate(i); break;
       case 'item': itemActivate(i); break;
-      case 'cat-up': case 'cat-down': case 'cat-hide': sideAction('cat', a.slice(4), i); break;
-      case 'item-up': case 'item-down': case 'item-hide': sideAction('item', a.slice(5), i); break;
-      case 'set-account': case 'set-start': settingAction(a); break;
       case 'unlock': unlock(); break;
       case 'more': onFocus(el); break;
       case 'i-play': playVod(S.selected, null, 'start'); break;
@@ -1760,12 +1434,7 @@
       if (inArr(k, CH_UP)) { zap(1); return true; }
       if (inArr(k, CH_DOWN)) { zap(-1); return true; }
       if (k === 403 || k === 82) { toggleFav(cur || S.selected || S.playing); return true; }
-      if (k === 457 || k === 79) {
-        var ca = Nav.cur && Nav.cur.getAttribute('data-act') === 'cat' ? S.catList[+Nav.cur.getAttribute('data-i')] : null;
-        if (cur && !S.edit) itemOptions(cur);
-        else if (ca && ca.g && !S.edit) catOptions(ca.g);
-        return true;
-      }
+      if (k === 457 || k === 79) { if (cur && !S.edit) itemOptions(cur); return true; }
       if (k === 70 || k === 10252 || k === 415) { goFull(); return true; }
       if (k >= 48 && k <= 57 && S.section === 'live') { numEntry(k - 48); return true; }
     }
@@ -1801,12 +1470,6 @@
       activate(el);
     });
     document.addEventListener('contextmenu', function (e) {
-      var ce = e.target.closest('[data-act="cat"]');
-      if (ce && !S.edit) {
-        var cc = S.catList[+ce.getAttribute('data-i')];
-        if (cc && cc.g) { e.preventDefault(); Nav.focus(ce); catOptions(cc.g); }
-        return;
-      }
       var el = e.target.closest('[data-act="item"]');
       if (!el) return;
       e.preventDefault();
@@ -1875,22 +1538,8 @@
       return S.meta.active ? loadData(S.meta.active) : null;
     }).then(function () {
       bindEvents();
-      window.__readyMs = Math.round(performance.now());
-      window.addEventListener('pagehide', function () { flushSave(); });
       setInterval(tick, 500); tick();
-      if (S.meta.items.length) {
-        showScreen('home');
-        refreshAccount(false);
-        var last = settings().startup === 'last' && S.data && S.by[S.data.recent[0]];
-        if (last && last.g.section === 'live' && allowed(last)) {
-          openSection('live');
-          S.cur = { g: last.g };
-          renderCats();
-          var le = itemEl(last.c);
-          if (le) Nav.focus(le);
-          playLive(last.c);
-        }
-      }
+      if (S.meta.items.length) { showScreen('home'); }
       else { showScreen('playlists'); toast(T('Welcome! Add your first playlist.')); }
     })['catch'](function (e) { document.body.innerHTML = '<pre style="color:#fff;padding:2em">Start error: ' + esc(e && e.stack || e) + '</pre>'; });
   }

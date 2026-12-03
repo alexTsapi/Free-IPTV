@@ -196,19 +196,3 @@ body.playing-full #app { visibility: hidden; }
   .pair { flex-direction: column; text-align: center; }
   #pair-qr { display: none; }
 }
-
-/* subscription time left */
-.sub-badge { font-size: 1.05rem; padding: 0.3rem 0.8rem; border-radius: 999px; white-space: nowrap; margin-right: 0.8rem; border: 1px solid transparent; }
-.sub-badge.ok { color: #7ee2a0; background: rgba(46, 160, 90, 0.16); border-color: rgba(46, 160, 90, 0.45); }
-.sub-badge.warn { color: #ffc46b; background: rgba(230, 150, 30, 0.16); border-color: rgba(230, 150, 30, 0.5); }
-.sub-badge.bad { color: #ff8a80; background: rgba(220, 60, 50, 0.18); border-color: rgba(220, 60, 50, 0.55); }
-/* edit mode: ▲ ▼ 👁 next to each row */
-.erow { display: flex; align-items: stretch; gap: 0.3rem; }
-.erow > .li { flex: 1; min-width: 0; }
-.ebtns { display: flex; gap: 0.25rem; flex-shrink: 0; }
-.ibtn { min-width: 2.6rem; display: flex; align-items: center; justify-content: center; border-radius: 0.5rem; background: #1c2333; color: #cfd5e2; font-size: 1.05rem; cursor: pointer; margin: 0.15rem 0; }
-.ibtn:hover { background: #2a3550; }
-.ibtn.focus { background: #3d7eff; color: #fff; outline: 3px solid #fff; }
-@media (max-width: 800px) { .sub-badge { font-size: 0.8rem; padding: 0.2rem 0.5rem; margin-right: 0.3rem; } .ibtn { min-width: 2.1rem; } }
-/* long lists: the browser skips layout/paint of rows that are off screen (big speed-up on TVs/tablets) */
-#cats > .li, #cats > .erow, #items > .li, #items > .erow, #mg-list > * { content-visibility: auto; contain-intrinsic-size: auto 3rem; }
