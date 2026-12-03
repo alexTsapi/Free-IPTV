@@ -14,7 +14,7 @@
   var android = Player.mode() === 'native';   // Android app or Python PC app: native player
 
   var S = {
-    meta: null, data: null, by: {}, unlocked: false, screen: 'home', section: 'live', cur: null, catList: [],
+    meta: null, data: null, loaded: {}, by: {}, unlocked: false, screen: 'home', section: 'live', cur: null, catList: [],
     edit: false, list: [], rendered: 0, selected: null, playing: null, kind: null, posKey: null, vodTitle: '',
     zap: [], full: false, move: null, mpane: 'cats', addType: 'xtream', seasons: [], season: 0, numBuf: '', osdT: 0
   };
@@ -40,8 +40,54 @@
   // ───────────────────────── storage ─────────────────────────
   // Two records per playlist: 'pl_<id>' = the (big) channel list, 'st_<id>' = small state.
   // Changing channel / favorites only writes the small one – important for speed on TV boxes.
-  var saveT, saveAllT;
-  function stateOf(d) { return { favorites: d.favorites, recent: d.recent, positions: d.positions, removed: d.removed || null }; }
+  // Big playlists (100k+ items) must not be kept in memory at once on TVs / tablets:
+  //   'p3_<id>_live' | '_movie' | '_series' = one section each, stored as a compact JSON string,
+  //   'st_<id>' = small state (favorites, recent, counts …).
+  // Only Live TV is loaded at start; Movies / Series are loaded when opened (and the other one is dropped).
+  var SECS = ['live', 'movie', 'series'];
+  var saveT, saveAllT, dirtySecs = {};
+  function stateOf(d) { return { favorites: d.favorites, recent: d.recent, positions: d.positions, removed: d.removed || null, counts: d.counts || null }; }
+  function secKey(id, sec) { return 'p3_' + id + '_' + sec; }
+  var CH_DEF = { logo: '', tvg_id: '', tvg_name: '', hidden: false, stream_id: null, series_id: null };
+  function packSection(sec) {
+    var out = [];
+    S.data.groups.forEach(function (g) {
+      if (g.section !== sec) return;
+      var pg = {}, k;
+      for (k in g) if (g.hasOwnProperty(k) && k !== 'channels') pg[k] = g[k];
+      pg.channels = g.channels.map(function (c) {
+        var o = {}, v;
+        for (var key in c) {
+          if (!c.hasOwnProperty(key)) continue;
+          v = c[key];
+          if (CH_DEF.hasOwnProperty(key) && v === CH_DEF[key]) continue;
+          if ((key === 'orig_name' || key === 'tvg_name') && v === c.name) continue;
+          if (key === 'opts' && (!v || !v.length)) continue;
+          o[key] = v;
+        }
+        return o;
+      });
+      out.push(pg);
+    });
+    return JSON.stringify(out);
+  }
+  function unpackSection(str) {
+    var arr = typeof str === 'string' ? JSON.parse(str) : (str || []);
+    arr.forEach(function (g) {
+      g.channels.forEach(function (c) {
+        for (var k in CH_DEF) if (!c.hasOwnProperty(k)) c[k] = CH_DEF[k];
+        if (c.orig_name == null) c.orig_name = c.name;
+        if (!c.opts) c.opts = [];
+      });
+      if (g.locked == null) g.locked = false;
+    });
+    return arr;
+  }
+  function countSection(sec) {
+    var n = 0;
+    S.data.groups.forEach(function (g) { if (g.section === sec && !g.hidden) g.channels.forEach(function (c) { if (!c.hidden) n++; }); });
+    return n;
+  }
   function saveData(now) {
     clearTimeout(saveT);
     var id = S.meta.active, data = S.data;
@@ -49,24 +95,77 @@
     var go = function () { Core.store.set('st_' + id, stateOf(data)); };
     if (now) go(); else saveT = setTimeout(go, 600);
   }
-  function saveAll(now) {
-    clearTimeout(saveAllT);
+  // saveAll(now, secs): writes the given sections (default: the section being edited, else all loaded ones)
+  function saveAll(now, secs) {
     var id = S.meta.active, data = S.data;
     if (!id || !data) return;
-    var go = function () { Core.store.set('pl_' + id, { groups: data.groups }); };
-    saveData(now);
-    if (now) go(); else saveAllT = setTimeout(go, 800);
+    if (!secs) secs = (S.section && S.loaded[S.section] && (S.screen === 'browse' || S.screen === 'manage')) ? [S.section]
+      : SECS.filter(function (x) { return S.loaded[x]; });
+    secs.forEach(function (x) { dirtySecs[x] = 1; });
+    clearTimeout(saveAllT);
+    if (now) flushSave(); else saveAllT = setTimeout(flushSave, 900);
+  }
+  function flushSave() {
+    clearTimeout(saveAllT);
+    var id = S.meta.active, data = S.data;
+    if (!id || !data) { dirtySecs = {}; return; }
+    if (!data.counts) data.counts = {};
+    Object.keys(dirtySecs).forEach(function (sec) {
+      if (!S.loaded[sec]) return;
+      Core.store.set(secKey(id, sec), packSection(sec));
+      data.counts[sec] = countSection(sec);
+    });
+    dirtySecs = {};
+    saveData(true);
   }
   function saveMeta() { Core.store.set('meta', S.meta); }
+  function delPlaylistData(id) {
+    var ps = [Core.store.del('pl_' + id), Core.store.del('st_' + id)];
+    SECS.forEach(function (x) { ps.push(Core.store.del(secKey(id, x))); });
+    return Promise.all(ps);
+  }
   function loadData(id) {
-    return Promise.all([Core.store.get('pl_' + id), Core.store.get('st_' + id)]).then(function (r) {
-      var d = r[0], st = r[1], data = emptyData();
-      if (d) for (var k in d) if (d.hasOwnProperty(k)) data[k] = d[k];          // older versions kept everything here
-      if (st) ['favorites', 'recent', 'positions', 'removed'].forEach(function (k) { if (st[k]) data[k] = st[k]; });
-      data.groups.forEach(function (g) { if (!g.section) g.section = 'live'; if (g.locked == null) g.locked = false; });
+    flushSave();
+    S.loaded = {};
+    return Promise.all([Core.store.get('st_' + id), Core.store.get(secKey(id, 'live'))]).then(function (r) {
+      var st = r[0], live = r[1], data = emptyData();
+      if (st) ['favorites', 'recent', 'positions', 'removed', 'counts'].forEach(function (k) { if (st[k]) data[k] = st[k]; });
       S.data = data;
+      if (live != null) { data.groups = unpackSection(live); S.loaded.live = true; rebuild(); return; }
+      // older versions: everything in one record 'pl_<id>' → split it once
+      return Core.store.get('pl_' + id).then(function (d) {
+        if (d) {
+          if (d.favorites && !st) ['favorites', 'recent', 'positions', 'removed'].forEach(function (k) { if (d[k]) data[k] = d[k]; });
+          data.groups = d.groups || [];
+          data.groups.forEach(function (g) { if (!g.section) g.section = 'live'; if (g.locked == null) g.locked = false; });
+          SECS.forEach(function (x) { S.loaded[x] = true; });
+          rebuild();
+          saveAll(true, SECS);
+          Core.store.del('pl_' + id);
+          unloadSection('movie'); unloadSection('series');
+        } else SECS.forEach(function (x) { S.loaded[x] = true; });   // nothing stored yet
+        rebuild();
+      });
+    });
+  }
+  function ensureSection(sec) {
+    if (!S.data || S.loaded[sec]) return Promise.resolve();
+    var id = S.meta.active;
+    return Core.store.get(secKey(id, sec)).then(function (str) {
+      if (S.meta.active !== id || S.loaded[sec]) return;
+      var gs = str != null ? unpackSection(str) : [];
+      S.data.groups = S.data.groups.concat(gs);
+      S.loaded[sec] = true;
       rebuild();
     });
+  }
+  function ensureAll() { return Promise.all(SECS.map(ensureSection)); }
+  function unloadSection(sec) {
+    if (!S.data || !S.loaded[sec] || sec === 'live') return;
+    if (dirtySecs[sec]) flushSave();
+    S.data.groups = S.data.groups.filter(function (g) { return g.section !== sec; });
+    S.loaded[sec] = false;
+    rebuild();
   }
   function rebuild() {
     S.by = {};
@@ -116,11 +215,26 @@
 
   // ───────────────────────── navigation (spatial, for remotes) ─────────────────────────
   function visible(el) { return !!el && el.offsetParent !== null && (el.offsetWidth > 0 || el.offsetHeight > 0); }
+  var candStamp = 0;
   function modalOpen() { return !$('modal').classList.contains('hidden'); }
   var Nav = {
     cur: null, last: {},
     root: function () { return modalOpen() ? $('modal') : $('s-' + S.screen); },
-    cands: function () { return [].slice.call(this.root().querySelectorAll('[data-f]')).filter(visible); },
+    // Rows of long lists that are far off screen are skipped WITHOUT measuring what is inside them:
+    // measuring inside an off-screen row makes the browser lay it out (seconds on a TV with 1000s of rows).
+    cands: function () {
+      var vh = window.innerHeight, out = [], stamp = ++candStamp;
+      [].forEach.call(this.root().querySelectorAll('[data-f]'), function (el) {
+        var row = el, p = el.parentNode;
+        while (p && p.classList && !p.classList.contains('list')) { row = p; p = p.parentNode; }
+        if (p && p.classList) {
+          if (row.__cs !== stamp) { var r = row.getBoundingClientRect(); row.__cs = stamp; row.__off = r.bottom < -vh || r.top > 2 * vh || (!r.width && !r.height); }
+          if (row.__off) return;
+        }
+        if (visible(el)) out.push(el);
+      });
+      return out;
+    },
     focus: function (el) {
       if (this.cur && this.cur !== el) this.cur.classList.remove('focus');
       this.cur = el || null;
@@ -138,6 +252,11 @@
     },
     move: function (dir) {
       var c = this.cur;
+      if (c && (dir === 'left' || dir === 'right') && c.parentNode && (c.parentNode.classList.contains('erow') || c.parentNode.classList.contains('ebtns'))) {
+        var er0 = c.classList.contains('ibtn') ? c.parentNode.parentNode : c.parentNode;
+        var seq = [].slice.call(er0.querySelectorAll('[data-f]')), at = seq.indexOf(c), nx = seq[at + (dir === 'right' ? 1 : -1)];
+        if (nx) { this.focus(nx); return; }
+      }
       if (c && (dir === 'up' || dir === 'down') && c.classList.contains('ibtn')) {
         var er = c.parentNode.parentNode, act = c.getAttribute('data-act'), tb = null;
         do { er = dir === 'down' ? er.nextElementSibling : er.previousElementSibling; tb = er && er.querySelector('[data-act="' + act + '"]'); }
@@ -297,8 +416,8 @@
   function renderHome() {
     renderSub();
     var item = activeItem(), counts = { live: 0, movie: 0, series: 0 };
-    if (S.data) S.data.groups.forEach(function (g) {
-      if (!g.hidden) counts[g.section] += g.channels.filter(function (c) { return !c.hidden; }).length;
+    if (S.data) SECS.forEach(function (x) {
+      counts[x] = S.loaded[x] ? countSection(x) : ((S.data.counts && S.data.counts[x]) || 0);
     });
     $('home-pl').textContent = item ? T('Playlist: {0}', item.name) : T('No playlist yet – open 📋 Playlists');
     Object.keys(counts).forEach(function (k) { $('cnt-' + k).textContent = T('{0} items', counts[k].toLocaleString()); });
@@ -306,8 +425,7 @@
 
   function tick() {
     var d = new Date(), t = d.toTimeString().slice(0, 5);
-    $('clock').textContent = t + '   ' + d.toDateString().slice(0, 10);
-    $('o-clock').textContent = t;
+    if (t !== S.clockT) { S.clockT = t; $('clock').textContent = t + '   ' + d.toDateString().slice(0, 10); $('o-clock').textContent = t; }
     if (S.full && Date.now() - S.osdT > 5000) $('osd').classList.add('off');
     if (S.full && S.kind === 'vod') {
       var tm = Player.time(), du = Player.duration();
@@ -392,7 +510,7 @@
       else if (v === 'delete') confirmBox(T('Delete playlist'), T('Delete “{0}”?', it.name), T('Delete')).then(function (ok) {
         if (!ok) return;
         S.meta.items = S.meta.items.filter(function (i) { return i.id !== id; });
-        Core.store.del('pl_' + id); Core.store.del('st_' + id);
+        delPlaylistData(id);
         var p = Promise.resolve();
         if (S.meta.active === id) {
           S.meta.active = S.meta.items.length ? S.meta.items[0].id : null;
@@ -410,7 +528,7 @@
     S.meta.active = id; saveMeta();
     loadData(id).then(function () {
       var it = activeItem();
-      if (reload || !S.data.groups.length) loadPlaylist(it.source, { merge: true });
+      if (reload || (!S.data.groups.length && !(S.data.counts && (S.data.counts.movie || S.data.counts.series)))) loadPlaylist(it.source, { merge: true });
       else { toast(T('Playlist: {0}', it.name)); showScreen('home'); }
     });
   }
@@ -451,14 +569,20 @@
 
   function loadPlaylist(src, opts) {
     modal({ title: T('Loading playlist'), text: T('Connecting to {0} …', Core.describeSource(src)), buttons: [], noClose: true });
-    return Core.loadSource(src, function (t) { $('m-text').textContent = t; }).then(function (res) {
+    var res;
+    return Core.loadSource(src, function (t) { $('m-text').textContent = t; }).then(function (r0) {
+      res = r0;
+      return opts.newName ? null : ensureAll();
+    }).then(function () {
       if (!res.groups.length) throw new Error(T('The playlist contains no channels.'));
       if (opts.newName) {
         saveData(true);
         var item = { id: uid(), name: opts.newName, source: src, info: '', updated: '' };
         S.meta.items.push(item);
         S.meta.active = item.id;
+        flushSave();
         S.data = emptyData();
+        S.loaded = { live: true, movie: true, series: true };
       }
       var it = activeItem(), msg = res.msg;
       if (opts.merge && S.data.groups.length) {
@@ -476,7 +600,8 @@
       if (res.acc) it.acc = res.acc;
       if (res.account) it.info = res.msg;
       it.updated = now();
-      rebuild(); saveAll(true); saveMeta();
+      rebuild(); saveAll(true, SECS); saveMeta();
+      unloadSection('movie'); unloadSection('series');     // keep memory low on TVs
       closeModal();
       toast(msg);
       showScreen('home');
@@ -614,7 +739,7 @@
       confirmBox(T('Delete everything'), T('Delete all playlists, favorites and settings on this device?'), T('Delete')).then(function (ok) {
         if (!ok) return;
         var ps = [];
-        S.meta.items.forEach(function (i) { ps.push(Core.store.del('pl_' + i.id), Core.store.del('st_' + i.id)); });
+        S.meta.items.forEach(function (i) { ps.push(delPlaylistData(i.id)); });
         ps.push(Core.store.del('meta'));
         Promise.all(ps).then(function () { location.reload(); });
       });
@@ -635,7 +760,17 @@
   }
 
   function openSection(sec) {
-    if (!S.data || !S.data.groups.length) { toast(T('Add or load a playlist first')); showScreen('playlists'); return; }
+    if (!S.data) { toast(T('Add or load a playlist first')); showScreen('playlists'); return; }
+    if (!S.loaded[sec]) {
+      toast(T('Loading…'));
+      ensureSection(sec).then(function () {
+        SECS.forEach(function (x) { if (x !== sec && x !== 'live') unloadSection(x); });
+        openSection(sec);
+      });
+      return;
+    }
+    SECS.forEach(function (x) { if (x !== sec && x !== 'live') unloadSection(x); });
+    if (!secGroups().length && !S.data.groups.length) { toast(T('Add or load a playlist first')); showScreen('playlists'); return; }
     S.section = sec; S.edit = false; S.cur = null; S.selected = null; S.move = null;
     $('b-title').textContent = SECTIONS[sec][0] + '  ' + T(SECTIONS[sec][1]);
     $('s-browse').classList.toggle('vod', sec !== 'live');
@@ -671,7 +806,10 @@
       for (var i = 0; i < list.length; i++) if (list[i].g) { first = i; break; }
       if (!list[first]) { S.cur = null; } else S.cur = list[first].g ? { g: list[first].g } : { v: list[first].v };
     }
-    $('cats').innerHTML = list.map(function (c, i) {
+    $('cats').innerHTML = list.map(catRowHtml).join('');
+    renderItems();
+  }
+  function catRowHtml(c, i) {
       var label, cls = 'li', cnt = '';
       if (c.v === 'fav') label = T('⭐ Favorites');
       else if (c.v === 'recent') label = T('🕘 Recently watched');
@@ -683,8 +821,21 @@
         (cnt !== '' ? '<span class="ct">' + cnt + '</span>' : '') + '</div>';
       if (S.edit && c.g) row = '<div class="erow">' + row + sideButtons('cat', i, c.g.hidden) + '</div>';
       return row;
-    }).join('');
-    renderItems();
+  }
+  // redraw only rows i and j (instead of the whole list) and keep focus on the same button
+  function redrawRows(box, html, idxs, act, focusIdx) {
+    idxs.forEach(function (i) {
+      var lab = box.querySelector('[data-act="' + (box.id === 'cats' ? 'cat' : 'item') + '"][data-i="' + i + '"]');
+      if (!lab) return;
+      var old = lab.parentNode.classList.contains('erow') ? lab.parentNode : lab;
+      var tmp = document.createElement('div');
+      tmp.innerHTML = html(i);
+      var nel = tmp.firstChild;
+      old.parentNode.replaceChild(nel, old);
+      lazyImages(nel);
+    });
+    Nav.cur = null;
+    Nav.focus(box.querySelector('[data-act="' + act + '"][data-i="' + focusIdx + '"]'));
   }
 
   function catEl(obj) {
@@ -878,6 +1029,7 @@
     if (kind === 'cat') {
       var g = S.catList[i] && S.catList[i].g;
       if (!g) return;
+      var other = i;
       if (act === 'hide') g.hidden = !g.hidden;
       else {
         var arr = S.data.groups, idx = [];
@@ -885,29 +1037,26 @@
         var pos = idx.indexOf(arr.indexOf(g)), np = pos + (act === 'up' ? -1 : 1);
         if (np < 0 || np >= idx.length) return;
         var t = arr[idx[pos]]; arr[idx[pos]] = arr[idx[np]]; arr[idx[np]] = t;
+        other = i + (act === 'up' ? -1 : 1);
+        var tc = S.catList[i]; S.catList[i] = S.catList[other]; S.catList[other] = tc;
       }
-      S.cur = { g: g };
-      rebuild(); saveAll();
-      renderCats();
-      var ni = -1;
-      S.catList.forEach(function (c, j) { if (c.g === g) ni = j; });
-      Nav.focus($('cats').querySelector('[data-act="cat-' + act + '"][data-i="' + ni + '"]') || catEl(g));
+      saveAll();
+      redrawRows($('cats'), function (k) { return catRowHtml(S.catList[k], k); }, other === i ? [i] : [i, other], 'cat-' + act, other);
     } else {
       var grp = S.cur && S.cur.g, ch = grp && grp.channels, c = S.list[i];
       if (!c || !ch) return;
+      var oth = i;
       if (act === 'hide') c.hidden = !c.hidden;
       else {
         var a = ch.indexOf(c), z = a + (act === 'up' ? -1 : 1);
         if (z < 0 || z >= ch.length) return;
         var t2 = ch[a]; ch[a] = ch[z]; ch[z] = t2;
+        oth = i + (act === 'up' ? -1 : 1);
+        var tl = S.list[i]; S.list[i] = S.list[oth]; S.list[oth] = tl;
+        if (oth >= S.rendered) appendItems();
       }
-      rebuild(); saveAll();
-      var keepTop = $('items').scrollTop;
-      renderItems();
-      var k = S.list.indexOf(c);
-      if (k >= 0) itemEl(c);
-      $('items').scrollTop = keepTop;
-      Nav.focus($('items').querySelector('[data-act="item-' + act + '"][data-i="' + k + '"]') || itemEl(c));
+      saveAll();
+      redrawRows($('items'), function (k) { return itemHtml(S.list[k], k); }, oth === i ? [i] : [i, oth], 'item-' + act, oth);
       var cnt = catEl(grp);
       if (cnt && cnt.querySelector('.ct')) cnt.querySelector('.ct').textContent = visibleCount(grp);
     }
@@ -1726,6 +1875,8 @@
       return S.meta.active ? loadData(S.meta.active) : null;
     }).then(function () {
       bindEvents();
+      window.__readyMs = Math.round(performance.now());
+      window.addEventListener('pagehide', function () { flushSave(); });
       setInterval(tick, 500); tick();
       if (S.meta.items.length) {
         showScreen('home');

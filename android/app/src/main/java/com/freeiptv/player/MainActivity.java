@@ -46,7 +46,6 @@ public class MainActivity extends Activity {
         web.setWebChromeClient(new WebChromeClient());
         web.addJavascriptInterface(new Bridge(), "AndroidApp");
         web.setBackgroundColor(0xFF0E1016);
-        web.setLayerType(View.LAYER_TYPE_HARDWARE, null);
         web.setFocusable(true);
         web.setFocusableInTouchMode(true);
         setContentView(web);

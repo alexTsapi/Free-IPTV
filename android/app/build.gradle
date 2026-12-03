@@ -10,19 +10,31 @@ android {
         applicationId "com.freeiptv.player"
         minSdk 21
         targetSdk 34
-        versionCode 2
-        versionName "1.1"
+        versionCode 3
+        versionName "1.2"
         ndk {
             // TVs, boxes and phones are ARM; x86_64 for emulators / a few boxes. Keeps the APK smaller.
             abiFilters 'armeabi-v7a', 'arm64-v8a', 'x86_64'
         }
     }
 
+    // One fixed key in the repo: every new APK installs OVER the old one (playlists and settings are kept).
+    signingConfigs {
+        fixed {
+            storeFile file('freeiptv.keystore')
+            storePassword 'freeiptv'
+            keyAlias 'freeiptv'
+            keyPassword 'freeiptv'
+        }
+    }
+
     buildTypes {
         release {
             minifyEnabled false
-            // signed with the standard debug key so the APK installs directly (sideload)
-            signingConfig signingConfigs.debug
+            signingConfig signingConfigs.fixed
+        }
+        debug {
+            signingConfig signingConfigs.fixed
         }
     }
 
