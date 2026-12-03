@@ -217,7 +217,8 @@ var Core = (function () {
               var key = sk + '\x1f' + n;
               if (section === 'live') {
                 g.channels.push(newChannel(name, b.base + '/live/' + b.u + '/' + b.p + '/' + s.stream_id + '.ts', key,
-                  s.stream_icon || '', { tvg_id: s.epg_channel_id || '', tvg_name: name, stream_id: s.stream_id }));
+                  s.stream_icon || '', { tvg_id: s.epg_channel_id || '', tvg_name: name, stream_id: s.stream_id,
+                    archive: String(s.tv_archive) === '1' ? (parseInt(s.tv_archive_duration, 10) || 1) : 0 }));
               } else if (section === 'movie') {
                 g.channels.push(newChannel(name, b.base + '/movie/' + b.u + '/' + b.p + '/' + s.stream_id + '.' + (s.container_extension || 'mp4'),
                   key, s.stream_icon || '', { stream_id: s.stream_id }));
@@ -302,6 +303,36 @@ var Core = (function () {
     try { return decodeURIComponent(escape(atob(s))); } catch (e) { return s; }
   }
 
+  // now / next for the channel list: [{s:'21:00', e:'22:00', t:'title', end: unixSec}]
+  function xtNowNext(src, id) {
+    return httpJson(xtApi(src) + '&action=get_short_epg&stream_id=' + id + '&limit=2').then(function (d) {
+      return asList(d && d.epg_listings).slice(0, 2).map(function (e) {
+        var end = parseInt(e.stop_timestamp || e.end_timestamp, 10);
+        return { s: String(e.start || '').slice(11, 16), e: String(e.end || e.stop || '').slice(11, 16), t: b64utf8(e.title || ''),
+          end: isNaN(end) ? 0 : end };
+      });
+    });
+  }
+
+  // catch-up: programmes of the last days of a channel (only those the server keeps)
+  function xtArchive(src, id) {
+    return httpJson(xtApi(src) + '&action=get_simple_data_table&stream_id=' + id).then(function (d) {
+      var now = Date.now() / 1000;
+      return asList(d && d.epg_listings).map(function (e) {
+        var st = parseInt(e.start_timestamp, 10), en = parseInt(e.stop_timestamp || e.end_timestamp, 10);
+        return { start: String(e.start || ''), st: st, en: en, title: b64utf8(e.title || ''),
+          has: String(e.has_archive) === '1' || e.has_archive === true };
+      }).filter(function (p) { return p.has && p.en && p.en < now && p.start.length >= 16; })
+        .sort(function (a, b) { return b.st - a.st; });
+    });
+  }
+  // timeshift link: /timeshift/USER/PASS/MINUTES/YYYY-MM-DD:HH-MM/STREAM.ts (server time)
+  function xtCatchupUrl(src, id, p) {
+    var b = xtBase(src), mins = Math.max(1, Math.ceil((p.en - p.st) / 60));
+    var t = p.start.slice(0, 10) + ':' + p.start.slice(11, 13) + '-' + p.start.slice(14, 16);
+    return b.base + '/timeshift/' + b.u + '/' + b.p + '/' + mins + '/' + t + '/' + id + '.ts';
+  }
+
   function xtShortEpg(src, id) {
     return httpJson(xtApi(src) + '&action=get_short_epg&stream_id=' + id + '&limit=3').then(function (d) {
       return asList(d && d.epg_listings).map(function (e) {
@@ -346,7 +377,7 @@ var Core = (function () {
         var nc = newAll[oc.key];
         if (nc && !used[oc.key]) {
           used[oc.key] = 1;
-          ['url', 'logo', 'tvg_id', 'tvg_name', 'opts', 'stream_id', 'series_id'].forEach(function (k) { oc[k] = nc[k]; });
+          ['url', 'logo', 'tvg_id', 'tvg_name', 'opts', 'stream_id', 'series_id', 'archive'].forEach(function (k) { oc[k] = nc[k]; });
           kept.push(oc);
         }
       });
@@ -417,6 +448,6 @@ var Core = (function () {
   };
 
   return { httpGet: httpGet, httpJson: httpJson, parseM3U: parseM3U, exportM3U: exportM3U, parseXtreamUrl: parseXtreamUrl,
-    xtBase: xtBase, xtCategory: xtCategory, xtAccount: xtAccount, xtVodInfo: xtVodInfo, xtSeriesInfo: xtSeriesInfo, xtShortEpg: xtShortEpg, loadSource: loadSource,
+    xtBase: xtBase, xtCategory: xtCategory, xtAccount: xtAccount, xtVodInfo: xtVodInfo, xtSeriesInfo: xtSeriesInfo, xtShortEpg: xtShortEpg, xtNowNext: xtNowNext, xtArchive: xtArchive, xtCatchupUrl: xtCatchupUrl, loadSource: loadSource,
     mergeLibrary: mergeLibrary, newGroup: newGroup, describeSource: describeSource, fmtMs: fmtMs, store: store };
 })();

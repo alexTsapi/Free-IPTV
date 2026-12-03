@@ -194,7 +194,7 @@ body.playing-full #app { visibility: hidden; }
   .mg-btns .btn { flex: 1 1 45%; }
   #b-manage { padding: 0.55rem 0.6rem; }
   .pair { flex-direction: column; text-align: center; }
-  #pair-qr { display: none; }
+  #pair-qr { width: 12rem; height: 12rem; margin: 0 auto; }
 }
 
 /* app version, top right of the home screen */
@@ -206,3 +206,22 @@ body.playing-full #app { visibility: hidden; }
 .sub-badge.warn { color: #ffc46b; background: rgba(230, 150, 30, 0.16); border-color: rgba(230, 150, 30, 0.5); }
 .sub-badge.bad { color: #ff8a80; background: rgba(220, 60, 50, 0.18); border-color: rgba(220, 60, 50, 0.55); }
 @media (max-width: 800px) { .sub-badge { font-size: 0.78rem; padding: 0.2rem 0.5rem; margin-right: 0.3rem; } }
+
+/* backup dialog */
+.bk { display: flex; gap: 1.4rem; align-items: center; text-align: left; line-height: 1.8; }
+.bk-qr { flex: none; width: 12rem; height: 12rem; background: #fff; border-radius: 0.6rem; padding: 0.4rem; }
+.bk-qr svg { width: 100%; height: 100%; display: block; }
+@media (max-width: 820px) { .bk { flex-direction: column; text-align: center; } }
+
+/* now / next under live channels */
+.li .tx2 { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+.li .tx2 .tx { flex: none; }
+.li .epg { font-size: 0.78em; color: #8a93a8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-height: 1.1em; }
+.li.focus .epg, .li.playing .epg { color: #c9d3ea; }
+
+/* profiles + watched */
+.btn.prof { margin-left: 1rem; padding: 0.35rem 0.9rem; font-size: 1rem; }
+body.kids #b-edit, body.kids #b-manage { display: none; }
+#s-manage.kidsmode [data-act="mg-delete"] { display: none; }
+.li.seen .tx { color: #9aa3b5; }
+.ct.ok { color: #7ee2a0; font-weight: 700; }

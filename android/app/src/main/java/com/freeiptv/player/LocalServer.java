@@ -18,10 +18,17 @@ import java.util.Locale;
 /**
  * Tiny web server inside the app (local Wi-Fi only).
  * The phone scans the QR code → opens http://TV-IP:8099/?k=KEY → sends the playlist straight to the TV.
- * No internet service, no account. Only phones that know the 4-digit key shown on the TV can send.
+ *   /backup?k=KEY      → backup page: download a backup file to the phone, or send one back (restore)
+ * No internet service, no account. Only phones that know the 4-digit key shown on the TV can use it.
  */
 public class LocalServer {
-    public interface Listener { void onPlaylist(String json); }
+    /** type = "playlist" or "restore" */
+    public interface Listener { void onMessage(String type, String json); }
+
+    private static final int MAX_BODY = 40 * 1024 * 1024;   // a backup with big custom lists can be a few MB
+    private volatile String backupJson = null;
+    /** The app puts the current backup here when the Backup screen is open. */
+    public void setBackup(String json) { backupJson = json; }
 
     private final Context ctx;
     private final Listener listener;
@@ -110,7 +117,7 @@ public class LocalServer {
                     try { len = Integer.parseInt(l.substring(15).trim()); } catch (Exception ignored) { }
                 }
             }
-            byte[] body = new byte[Math.max(0, Math.min(len, 65536))];
+            byte[] body = new byte[Math.max(0, Math.min(len, MAX_BODY))];
             int off = 0;
             while (off < body.length) {
                 int r = in.read(body, off, body.length - off);
@@ -119,16 +126,27 @@ public class LocalServer {
             }
 
             OutputStream out = s.getOutputStream();
+            byte[] wrongKey = "{\"error\":\"Wrong code – check the 4 digits on the TV.\"}".getBytes(StandardCharsets.UTF_8);
             if (method.equals("GET") && (path.equals("/") || path.startsWith("/?"))) {
                 send(out, 200, "text/html; charset=utf-8", readAsset("www/phone.html"));
-            } else if (method.equals("POST") && path.startsWith("/api/push")) {
+            } else if (method.equals("GET") && (path.equals("/backup") || path.startsWith("/backup?"))) {
+                send(out, 200, "text/html; charset=utf-8", readAsset("www/backup.html"));
+            } else if (method.equals("GET") && path.startsWith("/api/backup")) {
+                String bk = backupJson;
+                if (!key.equals(query(path, "k"))) send(out, 403, "application/json", wrongKey);
+                else if (bk == null) send(out, 404, "application/json", "{\"error\":\"Open Settings → Backup on the TV first.\"}".getBytes(StandardCharsets.UTF_8));
+                else {
+                    String name = "FreeIPTV-backup-" + new java.text.SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new java.util.Date()) + ".json";
+                    sendFile(out, bk.getBytes(StandardCharsets.UTF_8), name);
+                }
+            } else if (method.equals("POST") && (path.startsWith("/api/push") || path.startsWith("/api/restore"))) {
                 String json = new String(body, 0, off, StandardCharsets.UTF_8);
                 org.json.JSONObject o = new org.json.JSONObject(json);
                 if (!key.equals(o.optString("k"))) {
-                    send(out, 403, "application/json", "{\"error\":\"Wrong code – check the 4 digits on the TV.\"}".getBytes(StandardCharsets.UTF_8));
+                    send(out, 403, "application/json", wrongKey);
                 } else {
                     o.remove("k");
-                    listener.onPlaylist(o.toString());
+                    listener.onMessage(path.startsWith("/api/push") ? "playlist" : "restore", o.toString());
                     send(out, 200, "application/json", "{\"ok\":true}".getBytes(StandardCharsets.UTF_8));
                 }
             } else {
@@ -148,6 +166,24 @@ public class LocalServer {
             while ((r = is.read(buf)) > 0) bo.write(buf, 0, r);
             return bo.toByteArray();
         }
+    }
+
+    private static String query(String path, String name) {
+        int q = path.indexOf('?');
+        if (q < 0) return "";
+        for (String kv : path.substring(q + 1).split("&")) {
+            int e = kv.indexOf('=');
+            if (e > 0 && kv.substring(0, e).equals(name)) return kv.substring(e + 1);
+        }
+        return "";
+    }
+
+    private static void sendFile(OutputStream out, byte[] data, String fileName) throws Exception {
+        String h = "HTTP/1.1 200 OK\r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: " + data.length
+                + "\r\nContent-Disposition: attachment; filename=\"" + fileName + "\"\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n";
+        out.write(h.getBytes(StandardCharsets.UTF_8));
+        out.write(data);
+        out.flush();
     }
 
     private static void send(OutputStream out, int code, String type, byte[] data) throws Exception {

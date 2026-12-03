@@ -23,7 +23,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from PySide6.QtCore import QEvent, QFile, QIODevice, QObject, QPoint, Qt, QTimer, QUrl, Signal, Slot
-from PySide6.QtGui import QAction, QCursor, QIcon, QKeySequence
+from PySide6.QtGui import QAction, QCursor, QDesktopServices, QIcon, QKeySequence
 from PySide6.QtWebChannel import QWebChannel
 from PySide6.QtWebEngineCore import (QWebEnginePage, QWebEngineProfile, QWebEngineScript,
                                      QWebEngineSettings)
@@ -60,13 +60,14 @@ def local_ip():
 
 
 class PhoneServer(QObject):
-    received = Signal(str)
+    received = Signal(str, str)          # type ("playlist" / "restore"), json
 
     def __init__(self):
         super().__init__()
         self.key = "%04d" % random.SystemRandom().randint(0, 9999)
         self.port = None
         self.httpd = None
+        self.backup_json = None          # set by the app while Settings → Backup is open
 
     def start(self):
         server_self = self
@@ -83,16 +84,38 @@ class PhoneServer(QObject):
                 self.end_headers()
                 self.wfile.write(body)
 
+            def _query(self, name):
+                from urllib.parse import urlparse, parse_qs
+                return (parse_qs(urlparse(self.path).query).get(name) or [""])[0]
+
             def do_GET(self):
                 if self.path == "/" or self.path.startswith("/?"):
                     self._send(200, "text/html; charset=utf-8", (WWW / "phone.html").read_bytes())
+                elif self.path == "/backup" or self.path.startswith("/backup?"):
+                    self._send(200, "text/html; charset=utf-8", (WWW / "backup.html").read_bytes())
+                elif self.path.startswith("/api/backup"):
+                    if self._query("k") != server_self.key:
+                        return self._send(403, "application/json",
+                                          json.dumps({"error": "Wrong code – check the 4 digits on the TV."}).encode())
+                    if not server_self.backup_json:
+                        return self._send(404, "application/json",
+                                          json.dumps({"error": "Open Settings → Backup on the TV first."}).encode())
+                    body = server_self.backup_json.encode("utf-8")
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/json; charset=utf-8")
+                    self.send_header("Content-Length", str(len(body)))
+                    self.send_header("Content-Disposition", 'attachment; filename="FreeIPTV-backup.json"')
+                    self.send_header("Cache-Control", "no-store")
+                    self.end_headers()
+                    self.wfile.write(body)
                 else:
                     self._send(404, "text/plain", b"Not found")
 
             def do_POST(self):
-                if not self.path.startswith("/api/push"):
+                kind = "playlist" if self.path.startswith("/api/push") else "restore" if self.path.startswith("/api/restore") else None
+                if not kind:
                     return self._send(404, "text/plain", b"Not found")
-                n = min(int(self.headers.get("Content-Length") or 0), 65536)
+                n = min(int(self.headers.get("Content-Length") or 0), 40 * 1024 * 1024)
                 try:
                     data = json.loads(self.rfile.read(n).decode("utf-8"))
                 except Exception:
@@ -101,7 +124,7 @@ class PhoneServer(QObject):
                     return self._send(403, "application/json",
                                       json.dumps({"error": "Wrong code – check the 4 digits on the TV."}).encode())
                 data.pop("k", None)
-                server_self.received.emit(json.dumps(data))
+                server_self.received.emit(kind, json.dumps(data))
                 self._send(200, "application/json", b'{"ok":true}')
 
         for port in range(8099, 8110):
@@ -132,15 +155,18 @@ LABELS = {
     "en": {"audio": "🎧 Audio", "subs": "💬 Subtitles", "off": "Off", "load": "📂 Load subtitle file…", "none": "No tracks",
            "err": "⚠ This stream could not be played\n(offline, or account limit reached)", "subfiles": "Subtitles",
            "prev": "Previous channel", "next": "Next channel", "pause": "Play / pause", "back": "Back 10 s",
-           "fwd": "Forward 30 s", "full": "Fullscreen", "close": "Close (Esc)", "vol": "Volume"},
+           "fwd": "Forward 30 s", "full": "Fullscreen", "close": "Close (Esc)", "vol": "Volume",
+           "last": "Previous channel (←)", "noprev": "No previous channel"},
     "el": {"audio": "🎧 Ήχος", "subs": "💬 Υπότιτλοι", "off": "Κλειστό", "load": "📂 Φόρτωση αρχείου υποτίτλων…", "none": "Δεν υπάρχουν",
            "err": "⚠ Αυτή η ροή δεν παίζει\n(εκτός λειτουργίας ή όριο συνδέσεων)", "subfiles": "Υπότιτλοι",
            "prev": "Προηγούμενο κανάλι", "next": "Επόμενο κανάλι", "pause": "Αναπαραγωγή / παύση", "back": "Πίσω 10″",
-           "fwd": "Μπροστά 30″", "full": "Πλήρης οθόνη", "close": "Κλείσιμο (Esc)", "vol": "Ένταση"},
+           "fwd": "Μπροστά 30″", "full": "Πλήρης οθόνη", "close": "Κλείσιμο (Esc)", "vol": "Ένταση",
+           "last": "Προηγούμενο κανάλι (←)", "noprev": "Δεν υπάρχει προηγούμενο κανάλι"},
     "de": {"audio": "🎧 Ton", "subs": "💬 Untertitel", "off": "Aus", "load": "📂 Untertiteldatei laden…", "none": "Keine Spuren",
            "err": "⚠ Dieser Stream kann nicht abgespielt werden\n(offline oder Verbindungslimit erreicht)", "subfiles": "Untertitel",
            "prev": "Vorheriger Sender", "next": "Nächster Sender", "pause": "Abspielen / Pause", "back": "10 s zurück",
-           "fwd": "30 s vor", "full": "Vollbild", "close": "Schließen (Esc)", "vol": "Lautstärke"},
+           "fwd": "30 s vor", "full": "Vollbild", "close": "Schließen (Esc)", "vol": "Lautstärke",
+           "last": "Vorheriger Sender (←)", "noprev": "Kein vorheriger Sender"},
 }
 
 BAR_STYLE = """
@@ -157,6 +183,10 @@ QMenu { background: #1f232d; color: #e8e8e8; border: 1px solid #333a49; font-siz
 QMenu::item { padding: 7px 22px; }
 QMenu::item:selected { background: #2f6fed; }
 """
+
+
+LANG_CODES = {"el": "el,gre,ell,greek", "en": "en,eng,english", "de": "de,ger,deu,german", "fr": "fr,fre,fra,french",
+              "it": "it,ita,italian", "es": "es,spa,spanish", "tr": "tr,tur,turkish"}
 
 
 def fmt_ms(ms):
@@ -180,6 +210,9 @@ class PlayerWindow(QWidget):
         self.index = max(0, min(int(payload.get("index") or 0), len(self.items) - 1))
         self.live = bool(payload.get("live"))
         self.start_ms = int(payload.get("startMs") or 0)
+        self.prev_index = int(payload.get("prev", -1) if payload.get("prev") is not None else -1)
+        self.audio_lang = payload.get("audioLang") or ""
+        self.sub_lang = payload.get("subLang") or ""
         self.done = False
         self.bound = False
         self.seeking = False
@@ -255,11 +288,12 @@ class PlayerWindow(QWidget):
         self.b_prev = self._btn("⏮", self.L["prev"], lambda: self.play_index(self.index - 1))
         self.b_pause = self._btn("⏯", self.L["pause"], self.toggle_pause)
         self.b_next = self._btn("⏭", self.L["next"], lambda: self.play_index(self.index + 1))
+        self.b_last = self._btn("⇄", self.L["last"], self.last_channel)
         self.b_back = self._btn("⏪ 10", self.L["back"], lambda: self.seek_by(-10))
         self.b_fwd = self._btn("30 ⏩", self.L["fwd"], lambda: self.seek_by(30))
         self.b_audio = self._btn(self.L["audio"], self.L["audio"], lambda: self.track_menu("audio", self.b_audio))
         self.b_subs = self._btn(self.L["subs"], self.L["subs"], lambda: self.track_menu("spu", self.b_subs))
-        for b in (self.b_prev, self.b_pause, self.b_next, self.b_back, self.b_fwd, self.b_audio, self.b_subs):
+        for b in (self.b_prev, self.b_pause, self.b_next, self.b_last, self.b_back, self.b_fwd, self.b_audio, self.b_subs):
             row.addWidget(b)
         row.addStretch(1)
         row.addWidget(QLabel("🔊"))
@@ -276,7 +310,7 @@ class PlayerWindow(QWidget):
         v.addLayout(row)
 
         live = self.live
-        for w in (self.b_prev, self.b_next):
+        for w in (self.b_prev, self.b_next, self.b_last):
             w.setVisible(live and len(self.items) > 1)
         for w in (self.b_back, self.b_fwd, self.seek_row):
             w.setVisible(not live)
@@ -404,10 +438,20 @@ class PlayerWindow(QWidget):
         return ("%d.  %s" % (self.index + 1, it.get("title", ""))) if self.live else it.get("title", "")
 
     def play_index(self, i, start_ms=0):
+        old = getattr(self, "index", None)
         self.index = i % len(self.items)
+        if self.live and getattr(self, "_started", False) and old is not None and old != self.index:
+            self.prev_index = old
+        self._started = True
         media = self.inst.media_new(self.items[self.index]["url"])
         media.add_option(":http-user-agent=" + USER_AGENT)
         media.add_option(":http-reconnect")
+        if self.audio_lang:
+            media.add_option(":audio-language=" + LANG_CODES.get(self.audio_lang, self.audio_lang))
+        if self.sub_lang == "off":
+            media.add_option(":no-spu")
+        elif self.sub_lang:
+            media.add_option(":sub-language=" + LANG_CODES.get(self.sub_lang, self.sub_lang))
         if start_ms:
             media.add_option(":start-time=%.1f" % (start_ms / 1000.0))
         self.mp.set_media(media)
@@ -416,6 +460,12 @@ class PlayerWindow(QWidget):
         self.setWindowTitle("%s — %s" % (self.title(), APP_NAME))
         self.show_bar()
         QTimer.singleShot(700, lambda: self.osd(self.title()))
+
+    def last_channel(self):
+        if not self.live or self.prev_index is None or not (0 <= self.prev_index < len(self.items)) or self.prev_index == self.index:
+            self.osd(self.L["noprev"], 2000)
+            return
+        self.play_index(self.prev_index)
 
     def showEvent(self, e):
         super().showEvent(e)
@@ -464,6 +514,8 @@ class PlayerWindow(QWidget):
             self.play_index(self.index - 1)
         elif self.live and k in (Qt.Key_Down, Qt.Key_PageDown):
             self.play_index(self.index + 1)
+        elif self.live and k == Qt.Key_Left:
+            self.last_channel()
         elif not self.live and k == Qt.Key_Left:
             self.seek_by(-10)
         elif not self.live and k == Qt.Key_Right:
@@ -530,6 +582,18 @@ class Bridge(QObject):
     def exit(self):
         self.win.close()
 
+    @Slot(str)
+    def setBackup(self, data):
+        self.win.phone.backup_json = data
+
+    @Slot(int)
+    def sleepTimer(self, minutes):
+        self.win.set_sleep(minutes)
+
+    @Slot(str)
+    def installUpdate(self, url):
+        QDesktopServices.openUrl(QUrl(url))
+
 
 class MainWindow(QMainWindow):
     def __init__(self):
@@ -544,7 +608,11 @@ class MainWindow(QMainWindow):
 
         self.phone = PhoneServer()
         self.phone.start()
-        self.phone.received.connect(lambda j: self.js("window.app && app.onPhonePlaylist(%s)" % json.dumps(j)))
+        self.phone.received.connect(lambda kind, j: self.js(
+            ("window.app && app.onPhoneRestore(%s)" if kind == "restore" else "window.app && app.onPhonePlaylist(%s)") % json.dumps(j)))
+        self.sleep_timer = QTimer(self)
+        self.sleep_timer.setSingleShot(True)
+        self.sleep_timer.timeout.connect(self._sleep_now)
 
         DATA.mkdir(parents=True, exist_ok=True)
         # persistent profile (playlists & settings are kept); parent = app so it outlives the page
@@ -585,7 +653,11 @@ class MainWindow(QMainWindow):
     pc: true,
     localServer: function () { return %s; },
     play: function (j) { if (window.__pc) window.__pc.play(j); },
-    exit: function () { if (window.__pc) window.__pc.exit(); else window.close(); }
+    exit: function () { if (window.__pc) window.__pc.exit(); else window.close(); },
+    setBackup: function (j) { if (window.__pc) window.__pc.setBackup(j); },
+    sleepTimer: function (m) { if (window.__pc) window.__pc.sleepTimer(m | 0); },
+    installUpdate: function (u) { if (window.__pc) window.__pc.installUpdate(u); },
+    versionCode: function () { return 0; }
   };
   function connect() {
     if (window.qt && qt.webChannelTransport) new QWebChannel(qt.webChannelTransport, function (ch) { window.__pc = ch.objects.pc; });
@@ -604,6 +676,16 @@ class MainWindow(QMainWindow):
 
     def js(self, code):
         self.page.runJavaScript(code)
+
+    def set_sleep(self, minutes):
+        self.sleep_timer.stop()
+        if minutes > 0:
+            self.sleep_timer.start(minutes * 60000)
+
+    def _sleep_now(self):
+        if self.player_win is not None:
+            self.player_win.close()
+        self.js("window.app && app.onSleep && app.onSleep()")
 
     def play(self, payload):
         if vlc is None:

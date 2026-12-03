@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Backup – Free IPTV Player</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Roboto,"Segoe UI",Arial,sans-serif;background:#0e1016;color:#e8e8e8}
+main{max-width:480px;margin:0 auto;padding:22px 18px 40px}
+h1{font-size:22px;margin:4px 0 4px}p.s{color:#9aa3b5;margin:0 0 14px;font-size:14px;line-height:1.5}
+h2{font-size:17px;margin:26px 0 8px}
+label{display:block;color:#9aa3b5;font-size:14px;margin:14px 0 6px}
+input#k{width:100%;font-size:22px;padding:12px;border-radius:10px;border:2px solid #2a2f3b;background:#171a22;color:#fff;outline:none;letter-spacing:6px;font-weight:700;text-align:center}
+.big{display:block;width:100%;margin-top:10px;padding:15px;border:0;border-radius:12px;background:#2f6fed;color:#fff;font-size:18px;font-weight:700;text-align:center;text-decoration:none}
+.big.alt{background:#1f232d;border:2px solid #2a2f3b}
+.big:disabled{opacity:.6}
+.msg{margin-top:16px;padding:12px;border-radius:10px;display:none;font-size:15px}
+.ok{display:block;background:#123a22;color:#8ee6a8}.err{display:block;background:#3a1717;color:#ff9c9c}
+.hide{display:none}.f{color:#6f7889;font-size:12px;margin-top:26px;text-align:center;line-height:1.5}
+</style></head><body><main>
+<h1 data-t="h">💾 Backup of your TV app</h1>
+<p class="s" data-t="s">Keep your playlists, favorites, channel order and hidden channels on this phone – and send them back to any TV with the app.</p>
+<div id="g-k" class="hide"><label for="k" data-t="k">Code shown on the TV</label><input id="k" maxlength="4" inputmode="numeric" autocomplete="off"></div>
+
+<h2 data-t="h1">⬇ Save a backup on this phone</h2>
+<a id="dl" class="big" href="#" data-t="dl">⬇ Save backup</a>
+
+<h2 data-t="h2">⬆ Send a saved backup to the TV</h2>
+<button id="pick" class="big alt" type="button" data-t="pick">📂 Choose backup file…</button>
+<input id="file" type="file" accept=".json,application/json" class="hide">
+<div id="msg" class="msg"></div>
+<p class="f" data-t="f">Goes directly between your phone and your TV over your Wi-Fi – nothing is uploaded to the internet. The backup file contains your playlist logins: keep it private.</p>
+</main>
+<script>
+var $=function(i){return document.getElementById(i)};
+var L={el:{h:'💾 Αντίγραφο της εφαρμογής TV',s:'Κράτα στο κινητό τις λίστες, τα αγαπημένα, τη σειρά και τα κρυμμένα κανάλια – και στείλ’ τα πίσω σε οποιαδήποτε TV με την εφαρμογή.',k:'Κωδικός που δείχνει η TV',
+ h1:'⬇ Αποθήκευση αντιγράφου στο κινητό',dl:'⬇ Αποθήκευση αντιγράφου',h2:'⬆ Αποστολή αντιγράφου στην TV',pick:'📂 Επιλογή αρχείου αντιγράφου…',
+ f:'Πάει κατευθείαν ανάμεσα σε κινητό και TV μέσα από το Wi-Fi – τίποτα δεν ανεβαίνει στο internet. Το αρχείο περιέχει τους κωδικούς των λιστών σου: κράτα το για σένα.',
+ sending:'Αποστολή…',ok:'✔ Στάλθηκε! Επιβεβαίωσε την επαναφορά στην TV.',e3:'Κάτι πήγε στραβά.',e4:'Δεν βρέθηκε η TV. Είναι το κινητό στο ίδιο Wi-Fi και ανοιχτή η εφαρμογή;',e5:'Αυτό δεν είναι αρχείο αντιγράφου του Free IPTV Player.',e6:'Στην TV άνοιξε πρώτα Ρυθμίσεις → Αντίγραφο ασφαλείας.'},
+ de:{h:'💾 Sicherung deiner TV-App',s:'Playlists, Favoriten, Senderreihenfolge und ausgeblendete Sender auf dem Handy speichern – und auf jeden Fernseher mit der App zurückschicken.',k:'Code auf dem Fernseher',
+ h1:'⬇ Sicherung auf dem Handy speichern',dl:'⬇ Sicherung speichern',h2:'⬆ Gespeicherte Sicherung an den Fernseher senden',pick:'📂 Sicherungsdatei wählen…',
+ f:'Läuft direkt zwischen Handy und Fernseher über dein WLAN – nichts wird ins Internet hochgeladen. Die Datei enthält die Zugangsdaten deiner Playlists: privat halten.',
+ sending:'Wird gesendet…',ok:'✔ Gesendet! Bestätige die Wiederherstellung am Fernseher.',e3:'Etwas ist schiefgelaufen.',e4:'Fernseher nicht erreichbar. Ist das Handy im gleichen WLAN und die App geöffnet?',e5:'Das ist keine Sicherungsdatei von Free IPTV Player.',e6:'Öffne am Fernseher zuerst Einstellungen → Sicherung.'}};
+var EN={sending:'Sending…',ok:'✔ Sent! Confirm the restore on the TV.',e3:'Something went wrong.',e4:'Cannot reach the TV. Is the phone on the same Wi-Fi and the app open?',e5:'This is not a Free IPTV Player backup file.',e6:'On the TV, open Settings → Backup first.'};
+var lm=/[?&]l=(el|de)/.exec(location.search),D=lm?L[lm[1]]:null;
+function tt(k){return (D&&D[k])||EN[k]||k}
+if(D){document.documentElement.lang=lm[1];[].forEach.call(document.querySelectorAll('[data-t]'),function(e){var k=e.getAttribute('data-t');if(D[k])e.textContent=D[k]})}
+var m=/[?&]k=(\d{4})/.exec(location.search);if(m)$('k').value=m[1];else $('g-k').className='';
+function show(t,ok){var e=$('msg');e.textContent=t;e.className='msg '+(ok?'ok':'err')}
+$('dl').onclick=function(ev){
+  var k=$('k').value;ev.preventDefault();
+  var r=new XMLHttpRequest();r.open('GET','/api/backup?k='+encodeURIComponent(k),true);
+  r.onload=function(){
+    if(r.status!=200){var d={};try{d=JSON.parse(r.responseText)}catch(e){}show(r.status==404?tt('e6'):(d.error||tt('e3')));return}
+    var name='FreeIPTV-backup-'+new Date().toISOString().slice(0,10)+'.json';
+    try{var blob=new Blob([r.responseText],{type:'application/json'}),u=URL.createObjectURL(blob),a=document.createElement('a');
+      a.href=u;a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(u);a.remove()},4000)}
+    catch(e){location.href='/api/backup?k='+encodeURIComponent(k)}};
+  r.onerror=function(){show(tt('e4'))};r.send()};
+$('pick').onclick=function(){$('file').click()};
+$('file').onchange=function(){
+  var f=this.files&&this.files[0];if(!f)return;
+  var rd=new FileReader();rd.onload=function(){
+    var txt=String(rd.result||''),ok=false;try{ok=JSON.parse(txt).app==='FreeIPTV'}catch(e){}
+    if(!ok){show(tt('e5'));return}
+    var b=$('pick'),lbl=b.textContent;b.disabled=true;b.textContent=tt('sending');
+    var r=new XMLHttpRequest();r.open('POST','/api/restore',true);r.setRequestHeader('Content-Type','application/json');
+    r.onload=function(){var d={};try{d=JSON.parse(r.responseText)}catch(e){}
+      if(r.status==200&&d.ok)show(tt('ok'),true);else show(d.error||tt('e3'));b.disabled=false;b.textContent=lbl};
+    r.onerror=function(){show(tt('e4'));b.disabled=false;b.textContent=lbl};
+    r.send(JSON.stringify({k:$('k').value,data:txt}))};
+  rd.readAsText(f);this.value=''};
+</script></body></html>

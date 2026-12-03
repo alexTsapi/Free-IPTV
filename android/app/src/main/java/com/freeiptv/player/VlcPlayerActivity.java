@@ -60,15 +60,21 @@ public class VlcPlayerActivity extends Activity {
     private SeekBar seek;
     private Button bPause, bPrev, bNext;
     private String numBuf = "";
+    private int prevIndex = -1;            // ⇄ previous channel
+    private boolean started = false;
+    private String audioLang = "", subLang = "";
 
     // ───────────── texts ─────────────
     private String t(String key) {
         String[][] el = {{"audio", "🎧 Ήχος"}, {"subs", "💬 Υπότιτλοι"}, {"off", "Κλειστό"}, {"none", "Δεν υπάρχουν"},
-                {"loading", "Φόρτωση…"}, {"error", "⚠ Αυτή η ροή δεν παίζει\n(εκτός λειτουργίας ή όριο συνδέσεων)"}, {"close", "✕ Κλείσιμο"}};
+                {"loading", "Φόρτωση…"}, {"error", "⚠ Αυτή η ροή δεν παίζει\n(εκτός λειτουργίας ή όριο συνδέσεων)"}, {"close", "✕ Κλείσιμο"},
+                {"noprev", "Δεν υπάρχει προηγούμενο κανάλι"}};
         String[][] de = {{"audio", "🎧 Ton"}, {"subs", "💬 Untertitel"}, {"off", "Aus"}, {"none", "Keine Spuren"},
-                {"loading", "Wird geladen…"}, {"error", "⚠ Dieser Stream kann nicht abgespielt werden\n(offline oder Verbindungslimit erreicht)"}, {"close", "✕ Schließen"}};
+                {"loading", "Wird geladen…"}, {"error", "⚠ Dieser Stream kann nicht abgespielt werden\n(offline oder Verbindungslimit erreicht)"}, {"close", "✕ Schließen"},
+                {"noprev", "Kein vorheriger Sender"}};
         String[][] en = {{"audio", "🎧 Audio"}, {"subs", "💬 Subtitles"}, {"off", "Off"}, {"none", "No tracks"},
-                {"loading", "Loading…"}, {"error", "⚠ This stream could not be played\n(offline, or account limit reached)"}, {"close", "✕ Close"}};
+                {"loading", "Loading…"}, {"error", "⚠ This stream could not be played\n(offline, or account limit reached)"}, {"close", "✕ Close"},
+                {"noprev", "No previous channel"}};
         String[][] d = "el".equals(lang) ? el : "de".equals(lang) ? de : en;
         for (String[] p : d) if (p[0].equals(key)) return p[1];
         return key;
@@ -84,6 +90,9 @@ public class VlcPlayerActivity extends Activity {
             index = p.optInt("index", 0);
             startMs = p.optLong("startMs", 0);
             lang = p.optString("lang", "en");
+            prevIndex = p.optInt("prev", -1);
+            audioLang = p.optString("audioLang", "");
+            subLang = p.optString("subLang", "");
             JSONArray arr = p.getJSONArray("items");
             for (int i = 0; i < arr.length(); i++) {
                 JSONObject it = arr.getJSONObject(i);
@@ -207,12 +216,13 @@ public class VlcPlayerActivity extends Activity {
         bPrev = button("⏮", x -> zap(-1));
         bPause = button("⏯", x -> togglePause());
         bNext = button("⏭", x -> zap(1));
+        Button bLast = button("⇄", x -> lastChannel());
         Button bBack = button("⏪ 10", x -> seekBy(-10));
         Button bFwd = button("30 ⏩", x -> seekBy(30));
         Button bAudio = button(t("audio"), x -> trackDialog(true));
         Button bSubs = button(t("subs"), x -> trackDialog(false));
         Button bClose = button(t("close"), x -> finishWithResult());
-        if (live && urls.size() > 1) { row.addView(bPrev); row.addView(bPause); row.addView(bNext); }
+        if (live && urls.size() > 1) { row.addView(bPrev); row.addView(bPause); row.addView(bNext); row.addView(bLast); }
         else row.addView(bPause);
         if (!live) { row.addView(bBack); row.addView(bFwd); }
         row.addView(bAudio);
@@ -269,13 +279,19 @@ public class VlcPlayerActivity extends Activity {
     }
 
     private void play(int i, long fromMs) {
+        int old = index;
         index = (i % urls.size() + urls.size()) % urls.size();
+        if (live && started && old != index) prevIndex = old;
+        started = true;
         Media m = new Media(libVLC, Uri.parse(urls.get(index)));
         m.setHWDecoderEnabled(true, false);
         m.addOption(":network-caching=2500");
         m.addOption(":http-user-agent=VLC/3.0.20 LibVLC/3.0.20");
         m.addOption(":http-reconnect");
         if (fromMs > 0) m.addOption(":start-time=" + (fromMs / 1000.0));
+        if (!audioLang.isEmpty()) m.addOption(":audio-language=" + langCodes(audioLang));
+        if ("off".equals(subLang)) m.addOption(":no-spu");
+        else if (!subLang.isEmpty()) m.addOption(":sub-language=" + langCodes(subLang));
         mp.setMedia(m);
         m.release();
         mp.play();
@@ -315,6 +331,26 @@ public class VlcPlayerActivity extends Activity {
         urls.set(index, alt);
         handler.post(() -> play(index, 0));
         return true;
+    }
+
+    /** VLC knows languages by several codes – give all of them */
+    private static String langCodes(String l) {
+        switch (l) {
+            case "el": return "el,gre,ell,greek";
+            case "en": return "en,eng,english";
+            case "de": return "de,ger,deu,german";
+            case "fr": return "fr,fre,fra,french";
+            case "it": return "it,ita,italian";
+            case "es": return "es,spa,spanish";
+            case "tr": return "tr,tur,turkish";
+            default: return l;
+        }
+    }
+
+    /** ⇄ jump back to the channel watched before */
+    private void lastChannel() {
+        if (!live || prevIndex < 0 || prevIndex >= urls.size() || prevIndex == index) { message(t("noprev"), 2000); return; }
+        play(prevIndex, 0);
     }
 
     private void zap(int d) {
@@ -376,6 +412,7 @@ public class VlcPlayerActivity extends Activity {
             case KeyEvent.KEYCODE_MEDIA_REWIND: seekBy(-10); return true;
             case KeyEvent.KEYCODE_PROG_GREEN: trackDialog(true); return true;
             case KeyEvent.KEYCODE_PROG_YELLOW: trackDialog(false); return true;
+            case KeyEvent.KEYCODE_LAST_CHANNEL: lastChannel(); return true;
             default: break;
         }
         if (k >= KeyEvent.KEYCODE_0 && k <= KeyEvent.KEYCODE_9 && live) {
@@ -389,7 +426,7 @@ public class VlcPlayerActivity extends Activity {
             switch (k) {
                 case KeyEvent.KEYCODE_DPAD_UP: if (live) { zap(-1); return true; } break;
                 case KeyEvent.KEYCODE_DPAD_DOWN: if (live) { zap(1); return true; } break;
-                case KeyEvent.KEYCODE_DPAD_LEFT: if (!live) { seekBy(-10); return true; } break;
+                case KeyEvent.KEYCODE_DPAD_LEFT: if (!live) { seekBy(-10); return true; } lastChannel(); return true;
                 case KeyEvent.KEYCODE_DPAD_RIGHT: if (!live) { seekBy(30); return true; } break;
                 default: break;
             }
