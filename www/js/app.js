@@ -10,7 +10,7 @@
   var CHUNK = /Android|Tizen|Web0S|webOS/i.test(navigator.userAgent) ? 60 : 120, RECENT_LIMIT = 60, SEARCH_LIMIT = 1000;
   var BACK_KEYS = [8, 27, 10009, 461], CH_UP = [33, 427], CH_DOWN = [34, 428];
   // ⚠ raise this with every new APK (same as versionName in android/app/build.gradle) – shown top right
-  var APP_VERSION = '1.5';
+  var APP_VERSION = '1.6';
   var ZAP_WINDOW = 200;
   // in-app update: GitHub releases of this repository (the build publishes the APK there)
   var UPDATE_REPO = 'alexTsapi/Free-IPTV';
@@ -195,6 +195,32 @@
     },
     move: function (dir) {
       var c = this.cur;
+      // Movies / series: ← → only between the list and the details on the right (never jump to the search box)
+      if (c && S.screen === 'browse' && S.section !== 'live' && (dir === 'left' || dir === 'right') && !modalOpen()) {
+        var inDet = $('p-detail').contains(c), inItems = $('items').contains(c);
+        if ((inItems && dir === 'right') || (inDet && dir === 'left')) {
+          var box = inItems ? $('items') : $('p-detail'), rr = c.getBoundingClientRect(), best = null, bd = 1e9;
+          [].forEach.call(box.querySelectorAll('[data-f]'), function (el) {
+            if (el === c || !visible(el)) return;
+            var q = el.getBoundingClientRect();
+            if (dir === 'right' ? q.left < rr.right - 4 : q.right > rr.left + 4) return;
+            var dy = Math.abs((q.top + q.bottom) / 2 - (rr.top + rr.bottom) / 2);
+            if (dy > Math.max(rr.height, q.height) * 0.75) return;          // same row only
+            var d = (dir === 'right' ? q.left - rr.right : rr.left - q.right) + dy * 2;
+            if (d < bd) { bd = d; best = el; }
+          });
+          if (best) { this.focus(best); return; }
+          if (inItems) {
+            var it = S.list[+c.getAttribute('data-i')];
+            if (it && S.selected !== it) { S.wantDetail = true; showInfo(it); setMPane('detail'); }
+            var t = detailTarget();
+            if (t) { this.focus(t); return; }
+          } else {
+            var back = itemEl(S.selected) || $('items').querySelector('[data-f]');
+            if (back) { this.focus(back); return; }
+          }
+        }
+      }
       if (c && (dir === 'up' || dir === 'down') && !c.classList.contains('card') && visible(c)) {
         var z0 = c.getAttribute('data-zone'), sib = c;
         do { sib = dir === 'down' ? sib.nextElementSibling : sib.previousElementSibling; }
@@ -1149,7 +1175,10 @@
       if (S.playing === c && S.kind === 'live' && !android) goFull();
       else playLive(c);
     } else if (c.series_id && !c.url) {
-      showInfo(c); setMPane('detail');
+      S.wantDetail = true; S.epIdx = 0;
+      if (S.selected !== c || !S.seasons.length) showInfo(c);
+      setMPane('detail');
+      var dt = detailTarget(); if (dt) Nav.focus(dt);
     } else if (S.selected === c && !isMobile()) {
       playVod(c, null, 'ask');
     } else {
@@ -1275,6 +1304,16 @@
     if (url) im.src = url; else im.removeAttribute('src');
   }
 
+  // where the focus goes in the details: first episode (series) or ▶ Play / ⏯ Resume (movies)
+  function detailTarget() {
+    var c = S.selected;
+    if (c && c.series_id && !c.url) {
+      var eps = $('i-eps').querySelectorAll('[data-f]');
+      return eps[S.epIdx || 0] || eps[0] || $('i-seasons').querySelector('.on') || (visible($('i-fav')) ? $('i-fav') : null);
+    }
+    return [$('i-resume'), $('i-play'), $('i-fav')].filter(visible)[0] || null;
+  }
+
   function showInfo(c) {
     if (!c) return;
     S.selected = c; S.seasons = []; S.season = 0;
@@ -1319,6 +1358,13 @@
       }).join('');
       if (!res.seasons.length) $('i-plot').textContent = ($('i-plot').textContent + '\n\n' + T('No episodes found.')).trim();
       renderEpisodes(0);
+      // the user already went to the details (OK / →) while the episodes were loading: jump to episode 1
+      if (S.wantDetail && (!Nav.cur || $('p-detail').contains(Nav.cur) || $('items').contains(Nav.cur))) {
+        S.epIdx = 0;
+        var t = detailTarget();
+        if (t) Nav.focus(t);
+      }
+      S.wantDetail = false;
     }
   }
 
