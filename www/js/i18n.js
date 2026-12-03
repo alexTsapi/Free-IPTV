@@ -14,6 +14,14 @@ var I18N = (function () {
   add('Exit', 'Έξοδος', 'Beenden');
   add('Saved', 'Αποθηκεύτηκε', 'Gespeichert');
   add('Loading…', 'Φόρτωση…', 'Wird geladen…');
+  add('⏳ Buffer (against stuttering)', '⏳ Buffer (για να μην κολλάει)', '⏳ Puffer (gegen Ruckeln)');
+  add('Normal – live 3 s, films 12 s', 'Κανονικό – live 3″, ταινίες 12″', 'Normal – Live 3 s, Filme 12 s');
+  add('Large – live 6 s, films 25 s', 'Μεγάλο – live 6″, ταινίες 25″', 'Groß – Live 6 s, Filme 25 s');
+  add('Maximum – live 10 s, films 45 s', 'Μέγιστο – live 10″, ταινίες 45″', 'Maximal – Live 10 s, Filme 45 s');
+  add('More buffer = fewer stops, but the start takes a few seconds longer.', 'Περισσότερο buffer = λιγότερα κολλήματα, αλλά αργεί λίγα δευτερόλεπτα παραπάνω να ξεκινήσει.', 'Mehr Puffer = weniger Ruckler, aber der Start dauert ein paar Sekunden länger.');
+  add('Normal', 'Κανονικό', 'Normal');
+  add('Large', 'Μεγάλο', 'Groß');
+  add('Maximum', 'Μέγιστο', 'Maximal');
   add('1. Phone on the same Wi-Fi', '1. Κινητό στο ίδιο Wi-Fi', '1. Handy im gleichen WLAN');
   add('3. On the phone: ⬇ Save backup, or ⬆ Restore a saved backup', '3. Στο κινητό: ⬇ Αποθήκευση αντιγράφου, ή ⬆ Επαναφορά αποθηκευμένου', '3. Am Handy: ⬇ Sicherung speichern oder ⬆ gespeicherte Sicherung zurückspielen');
   add('A kids profile only sees the categories you allow. Leaving it needs the PIN.', 'Το παιδικό προφίλ βλέπει μόνο τις κατηγορίες που επιτρέπεις. Για να βγεις από αυτό χρειάζεται το PIN.', 'Ein Kinderprofil sieht nur die Kategorien, die du erlaubst. Zum Verlassen braucht es die PIN.');

@@ -213,6 +213,7 @@ class PlayerWindow(QWidget):
         self.prev_index = int(payload.get("prev", -1) if payload.get("prev") is not None else -1)
         self.audio_lang = payload.get("audioLang") or ""
         self.sub_lang = payload.get("subLang") or ""
+        self.cache_ms = int(payload.get("cacheMs") or (3000 if self.live else 12000))
         self.done = False
         self.bound = False
         self.seeking = False
@@ -446,6 +447,7 @@ class PlayerWindow(QWidget):
         media = self.inst.media_new(self.items[self.index]["url"])
         media.add_option(":http-user-agent=" + USER_AGENT)
         media.add_option(":http-reconnect")
+        media.add_option(":network-caching=%d" % self.cache_ms)
         if self.audio_lang:
             media.add_option(":audio-language=" + LANG_CODES.get(self.audio_lang, self.audio_lang))
         if self.sub_lang == "off":

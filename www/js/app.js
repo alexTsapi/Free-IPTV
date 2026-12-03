@@ -10,7 +10,7 @@
   var CHUNK = /Android|Tizen|Web0S|webOS/i.test(navigator.userAgent) ? 60 : 120, RECENT_LIMIT = 60, SEARCH_LIMIT = 1000;
   var BACK_KEYS = [8, 27, 10009, 461], CH_UP = [33, 427], CH_DOWN = [34, 428];
   // ⚠ raise this with every new APK (same as versionName in android/app/build.gradle) – shown top right
-  var APP_VERSION = '1.6';
+  var APP_VERSION = '1.7';
   var ZAP_WINDOW = 200;
   // in-app update: GitHub releases of this repository (the build publishes the APK there)
   var UPDATE_REPO = 'alexTsapi/Free-IPTV';
@@ -733,6 +733,7 @@
     $('v-alang').textContent = al ? langName(al) : T('Automatic');
     $('v-slang').textContent = sl === 'off' ? T('Off') : sl ? langName(sl) : T('Automatic');
     $('v-epg').textContent = settings().listEpg === 'off' ? T('Off') : T('On');
+    $('v-buffer').textContent = { normal: T('Normal'), large: T('Large'), max: T('Maximum') }[settings().buffer || 'normal'];
     $('v-sleep').textContent = S.sleepAt ? sleepLeft() : T('Off');
   }
   function autoFormat() { return (android || Player.mode() === 'tizen') ? 'ts' : 'm3u8'; }
@@ -781,6 +782,12 @@
       modal({ title: a === 'set-alang' ? T('🎧 Preferred audio language') : T('💬 Preferred subtitles'),
         text: T('Used by the built-in VLC player when the channel or film has this language.'), list: opts })
         .then(function (v) { if (v != null) { settings()[key] = v; saveMeta(); renderSettings(); } });
+    } else if (a === 'set-buffer') {
+      var cb = settings().buffer || 'normal';
+      var bl = [['normal', T('Normal – live 3 s, films 12 s')], ['large', T('Large – live 6 s, films 25 s')], ['max', T('Maximum – live 10 s, films 45 s')]];
+      modal({ title: T('⏳ Buffer (against stuttering)'), text: T('More buffer = fewer stops, but the start takes a few seconds longer.'),
+        list: bl.map(function (x) { return { label: (x[0] === cb ? '✓ ' : '') + x[1], value: x[0] }; }) })
+        .then(function (v) { if (v) { settings().buffer = v; saveMeta(); renderSettings(); } });
     } else if (a === 'set-epg') {
       settings().listEpg = settings().listEpg === 'off' ? 'on' : 'off'; saveMeta(); renderSettings();
     } else if (a === 'set-sleep') {
@@ -1444,7 +1451,11 @@
   }
 
   // common options for the built-in player: language, player, preferred audio / subtitle language
+  // buffer: how many seconds of video are loaded in advance (live / films & series)
+  var BUFFERS = { normal: [3000, 12000], large: [6000, 25000], max: [10000, 45000] };
   function playPrefs(o) {
+    var b = BUFFERS[settings().buffer] || BUFFERS.normal;
+    o.cacheMs = o.live ? b[0] : b[1];
     o.lang = I18N.lang(); o.player = settings().player;
     o.audioLang = settings().audioLang || ''; o.subLang = settings().subLang || '';
     return o;
@@ -1947,7 +1958,7 @@
       case 'season': renderEpisodes(i); break;
       case 'ep': S.epIdx = i; playVod(S.selected, S.seasons[S.season].episodes[i], 'ask'); break;
       case 'set-pin': case 'set-format': case 'set-reset': case 'set-code': case 'set-backup':
-      case 'set-alang': case 'set-slang': case 'set-epg': case 'set-sleep': settingAction(a); break;
+      case 'set-alang': case 'set-slang': case 'set-epg': case 'set-sleep': case 'set-buffer': settingAction(a); break;
       case 'set-update': checkUpdate(true); break;
       case 'move-up': moveStep(-1); break;
       case 'move-down': moveStep(1); break;

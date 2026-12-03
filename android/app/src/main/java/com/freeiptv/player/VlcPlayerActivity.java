@@ -63,6 +63,7 @@ public class VlcPlayerActivity extends Activity {
     private int prevIndex = -1;            // ⇄ previous channel
     private boolean started = false;
     private String audioLang = "", subLang = "";
+    private int cacheMs = 0;               // video kept in advance (ms) – bigger = fewer stops, slower start
 
     // ───────────── texts ─────────────
     private String t(String key) {
@@ -93,6 +94,7 @@ public class VlcPlayerActivity extends Activity {
             prevIndex = p.optInt("prev", -1);
             audioLang = p.optString("audioLang", "");
             subLang = p.optString("subLang", "");
+            cacheMs = p.optInt("cacheMs", 0);
             JSONArray arr = p.getJSONArray("items");
             for (int i = 0; i < arr.length(); i++) {
                 JSONObject it = arr.getJSONObject(i);
@@ -285,7 +287,8 @@ public class VlcPlayerActivity extends Activity {
         started = true;
         Media m = new Media(libVLC, Uri.parse(urls.get(index)));
         m.setHWDecoderEnabled(true, false);
-        m.addOption(":network-caching=2500");
+        int cache = cacheMs > 0 ? cacheMs : (live ? 3000 : 12000);
+        m.addOption(":network-caching=" + cache);
         m.addOption(":http-user-agent=VLC/3.0.20 LibVLC/3.0.20");
         m.addOption(":http-reconnect");
         if (fromMs > 0) m.addOption(":start-time=" + (fromMs / 1000.0));
