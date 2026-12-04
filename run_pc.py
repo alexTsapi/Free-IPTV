@@ -169,19 +169,19 @@ class PhoneServer(QObject):
 #  VLC player window with control bar (live: zapping, VOD: seek / resume)
 # ════════════════════════════════════════════════════════════════════
 LABELS = {
-    "en": {"autosearch": "Looking for subtitles…", "autonone": "No subtitles found", "autosub": "Subtitles switched on automatically", "backup": "⚠ Channel not answering – trying a backup source", "info": "ℹ Signal", "multi": "▣ 2 channels", "pick2": "Second channel", "multihelp": "◀ ▶ picks the sound · ▲▼ changes channel · Esc closes the second", "sync": "⏱ Subtitle timing", "earlier": "Earlier", "later": "Later", "reset": "Reset", "fixed": "timing fixed automatically", "audio": "🎧 Audio", "subs": "💬 Subtitles", "off": "Off", "load": "📂 Load subtitle file…", "none": "No tracks",
+    "en": {"autoown": "The video already has subtitles in your language", "autosearch": "Looking for subtitles…", "autonone": "No subtitles found", "autosub": "Subtitles switched on automatically", "backup": "⚠ Channel not answering – trying a backup source", "info": "ℹ Signal", "multi": "▣ 2 channels", "pick2": "Second channel", "multihelp": "◀ ▶ picks the sound · ▲▼ changes channel · Esc closes the second", "sync": "⏱ Subtitle timing", "earlier": "Earlier", "later": "Later", "reset": "Reset", "fixed": "timing fixed automatically", "audio": "🎧 Audio", "subs": "💬 Subtitles", "off": "Off", "load": "📂 Load subtitle file…", "none": "No tracks",
            "err": "⚠ This stream could not be played\n(offline, or account limit reached)", "subfiles": "Subtitles",
            "prev": "Previous channel", "next": "Next channel", "pause": "Play / pause", "back": "Back 10 s",
            "fwd": "Forward 30 s", "full": "Fullscreen", "close": "Close (Esc)", "vol": "Volume",
            "last": "Previous channel (←)", "noprev": "No previous channel",
            "online": "🌐 Search subtitles on the internet", "searching": "🌐 Searching subtitles…", "notfound": "No subtitles found on the internet"},
-    "el": {"autosearch": "Ψάχνω υπότιτλους…", "autonone": "Δεν βρέθηκαν υπότιτλοι", "autosub": "Υπότιτλοι μπήκαν αυτόματα", "backup": "⚠ Το κανάλι δεν απαντά – δοκιμάζω εφεδρική πηγή", "info": "ℹ Σήμα", "multi": "▣ 2 κανάλια", "pick2": "Δεύτερο κανάλι", "multihelp": "◀ ▶ αλλάζει ποιο ακούγεται · ▲▼ αλλάζει κανάλι · Esc κλείνει το δεύτερο", "sync": "⏱ Συγχρονισμός υποτίτλων", "earlier": "Νωρίτερα", "later": "Αργότερα", "reset": "Μηδενισμός", "fixed": "διορθώθηκε αυτόματα ο χρόνος", "audio": "🎧 Ήχος", "subs": "💬 Υπότιτλοι", "off": "Κλειστό", "load": "📂 Φόρτωση αρχείου υποτίτλων…", "none": "Δεν υπάρχουν",
+    "el": {"autoown": "Το βίντεο έχει ήδη υπότιτλους στη γλώσσα σου", "autosearch": "Ψάχνω υπότιτλους…", "autonone": "Δεν βρέθηκαν υπότιτλοι", "autosub": "Υπότιτλοι μπήκαν αυτόματα", "backup": "⚠ Το κανάλι δεν απαντά – δοκιμάζω εφεδρική πηγή", "info": "ℹ Σήμα", "multi": "▣ 2 κανάλια", "pick2": "Δεύτερο κανάλι", "multihelp": "◀ ▶ αλλάζει ποιο ακούγεται · ▲▼ αλλάζει κανάλι · Esc κλείνει το δεύτερο", "sync": "⏱ Συγχρονισμός υποτίτλων", "earlier": "Νωρίτερα", "later": "Αργότερα", "reset": "Μηδενισμός", "fixed": "διορθώθηκε αυτόματα ο χρόνος", "audio": "🎧 Ήχος", "subs": "💬 Υπότιτλοι", "off": "Κλειστό", "load": "📂 Φόρτωση αρχείου υποτίτλων…", "none": "Δεν υπάρχουν",
            "err": "⚠ Αυτή η ροή δεν παίζει\n(εκτός λειτουργίας ή όριο συνδέσεων)", "subfiles": "Υπότιτλοι",
            "prev": "Προηγούμενο κανάλι", "next": "Επόμενο κανάλι", "pause": "Αναπαραγωγή / παύση", "back": "Πίσω 10″",
            "fwd": "Μπροστά 30″", "full": "Πλήρης οθόνη", "close": "Κλείσιμο (Esc)", "vol": "Ένταση",
            "last": "Προηγούμενο κανάλι (←)", "noprev": "Δεν υπάρχει προηγούμενο κανάλι",
            "online": "🌐 Αναζήτηση υποτίτλων στο internet", "searching": "🌐 Ψάχνω υπότιτλους…", "notfound": "Δεν βρέθηκαν υπότιτλοι στο internet"},
-    "de": {"autosearch": "Suche Untertitel…", "autonone": "Keine Untertitel gefunden", "autosub": "Untertitel automatisch eingeschaltet", "backup": "⚠ Sender antwortet nicht – versuche Ersatzquelle", "info": "ℹ Signal", "multi": "▣ 2 Sender", "pick2": "Zweiter Sender", "multihelp": "◀ ▶ wählt den Ton · ▲▼ wechselt Sender · Esc schließt den zweiten", "sync": "⏱ Untertitel synchronisieren", "earlier": "Früher", "later": "Später", "reset": "Zurücksetzen", "fixed": "Timing automatisch korrigiert", "audio": "🎧 Ton", "subs": "💬 Untertitel", "off": "Aus", "load": "📂 Untertiteldatei laden…", "none": "Keine Spuren",
+    "de": {"autoown": "Das Video hat schon Untertitel in deiner Sprache", "autosearch": "Suche Untertitel…", "autonone": "Keine Untertitel gefunden", "autosub": "Untertitel automatisch eingeschaltet", "backup": "⚠ Sender antwortet nicht – versuche Ersatzquelle", "info": "ℹ Signal", "multi": "▣ 2 Sender", "pick2": "Zweiter Sender", "multihelp": "◀ ▶ wählt den Ton · ▲▼ wechselt Sender · Esc schließt den zweiten", "sync": "⏱ Untertitel synchronisieren", "earlier": "Früher", "later": "Später", "reset": "Zurücksetzen", "fixed": "Timing automatisch korrigiert", "audio": "🎧 Ton", "subs": "💬 Untertitel", "off": "Aus", "load": "📂 Untertiteldatei laden…", "none": "Keine Spuren",
            "err": "⚠ Dieser Stream kann nicht abgespielt werden\n(offline oder Verbindungslimit erreicht)", "subfiles": "Untertitel",
            "prev": "Vorheriger Sender", "next": "Nächster Sender", "pause": "Abspielen / Pause", "back": "10 s zurück",
            "fwd": "30 s vor", "full": "Vollbild", "close": "Schließen (Esc)", "vol": "Lautstärke",
@@ -434,8 +434,9 @@ class SubSearch:
         th = [threading.Thread(target=run, args=j, daemon=True) for j in jobs]
         for t in th:
             t.start()
+        end = time.time() + 25                     # a slow site does not hold up the others
         for t in th:
-            t.join(45)
+            t.join(max(0.1, end - time.time()))
         return [x for k in ("gs", "sg", "pn") for x in sorted(res[k], key=lambda r: -r["dl"])]
 
     @classmethod
@@ -451,7 +452,10 @@ class SubSearch:
         for t in list(tries):
             add(re.split(r"\s+[-:|]\s+|:|\s+\(", t)[0])
             add(re.sub(r"(?i)^(the|a|an)\s+", "", t))
+        until = time.time() + 40                   # never longer than ~40 s in total
         for t in tries:
+            if time.time() > until:
+                break
             r = cls.search(t, year, season, episode, langs)
             if r:
                 return r
@@ -1016,11 +1020,11 @@ class PlayerWindow(QWidget):
             return
         titles = [q.get("query", "")] + list(q.get("alts") or [])
         job = SubSearch.prefetch(titles, str(q.get("year") or ""), int(q.get("season") or 0), int(q.get("episode") or 0), lang)
-        self.osd("💬 " + self.L.get("autosearch", "…"), 2500)
+        self.osd("💬 " + self.L.get("autosearch", "…"), 8000)
 
         def work():
             t0, seen, best, best_score, best_label = time.time(), set(), None, -10 ** 9, ""
-            while not self.done and time.time() - t0 < 90:
+            while not self.done and time.time() - t0 < 45:
                 length = self.mp.get_length()
                 if (not length or length <= 0) and time.time() - t0 < 12:
                     time.sleep(0.3)
@@ -1038,15 +1042,18 @@ class PlayerWindow(QWidget):
                     if sc > best_score:
                         best, best_score, best_label = txt, sc, r["label"]
                 if best is not None and (best_score >= 100 or job["done"]):
-                    if not self._has_own_sub(lang):
+                    if self._has_own_sub(lang):
+                        self.sub_ready.emit("", "💬 " + self.L.get("autoown", ""))
+                    else:
                         cached.write_text(SubSearch.fix_drift(best, length), encoding="utf-8")
-                        self.sub_ready.emit(str(cached), "💬 " + self.L.get("autosub", "auto") + "\n" + best_label)
+                        self.sub_ready.emit(str(cached), "💬 ✔ " + self.L.get("autosub", "auto") + "\n" + best_label)
                     return
                 if job["done"] and not job["texts"]:
                     break
                 time.sleep(0.25)
+            time.sleep(max(0, 2 - (time.time() - t0)))   # after the title message, not under it
             if not self.done:
-                self.sub_ready.emit("", "💬 " + self.L.get("autonone", ""))
+                self.sub_ready.emit("", "💬 %s  (%s)" % (self.L.get("autonone", ""), lang.upper()))
         threading.Thread(target=work, daemon=True).start()
 
     def _pause_for_subs(self):
@@ -1104,7 +1111,7 @@ class PlayerWindow(QWidget):
                 self.mp.video_set_spu_delay(self.sub_delay * 1000)
             except Exception:
                 msg = "💬 ✖"
-        self.osd(msg, 3000)
+        self.osd(msg, 7000 if not path else 4000)
         self._resume_after_subs()
 
     def _cur_key(self):

@@ -63,6 +63,8 @@ public class VlcPlayerActivity extends Activity {
     private MediaPlayer mp2;
     private int index2 = -1, soundPane = 0;
     private TextView badge1, badge2;
+    private TextView subStatus;
+    private final Runnable hideSubStatus = () -> { if (subStatus != null) subStatus.setVisibility(View.GONE); };
     private int index;
     private boolean live, finished, userSeeking;
     private long startMs;
@@ -96,15 +98,15 @@ public class VlcPlayerActivity extends Activity {
         String[][] el = {{"audio", "🎧 Ήχος"}, {"subs", "💬 Υπότιτλοι"}, {"off", "Κλειστό"}, {"none", "Δεν υπάρχουν"},
                 {"loading", "Φόρτωση…"}, {"error", "⚠ Αυτή η ροή δεν παίζει\n(εκτός λειτουργίας ή όριο συνδέσεων)"}, {"close", "✕ Κλείσιμο"},
                 {"noprev", "Δεν υπάρχει προηγούμενο κανάλι"}, {"backup", "⚠ Το κανάλι δεν απαντά – δοκιμάζω εφεδρική πηγή"}, {"info", "ℹ Σήμα"}, {"multi", "▣ 2 κανάλια"}, {"pick2", "Δεύτερο κανάλι"}, {"multihelp", "◀ ▶ αλλάζει ποιο ακούγεται · ▲▼ αλλάζει κανάλι · BACK κλείνει το δεύτερο"},
-                {"online", "🌐 Αναζήτηση υποτίτλων στο internet"}, {"autosub", "Υπότιτλοι μπήκαν αυτόματα"}, {"autosearch", "Ψάχνω υπότιτλους…"}, {"autonone", "Δεν βρέθηκαν υπότιτλοι"}, {"sync", "⏱ Συγχρονισμός υποτίτλων"}, {"later", "Αργότερα"}, {"earlier", "Νωρίτερα"}, {"reset", "Μηδενισμός"}, {"fixed", "διορθώθηκε αυτόματα ο χρόνος"}, {"searching", "🌐 Ψάχνω υπότιτλους…"}, {"notfound", "Δεν βρέθηκαν υπότιτλοι στο internet"}};
+                {"online", "🌐 Αναζήτηση υποτίτλων στο internet"}, {"autosub", "Υπότιτλοι μπήκαν αυτόματα"}, {"autosearch", "Ψάχνω υπότιτλους…"}, {"autonone", "Δεν βρέθηκαν υπότιτλοι"}, {"autoown", "Το βίντεο έχει ήδη υπότιτλους στη γλώσσα σου"}, {"sync", "⏱ Συγχρονισμός υποτίτλων"}, {"later", "Αργότερα"}, {"earlier", "Νωρίτερα"}, {"reset", "Μηδενισμός"}, {"fixed", "διορθώθηκε αυτόματα ο χρόνος"}, {"searching", "🌐 Ψάχνω υπότιτλους…"}, {"notfound", "Δεν βρέθηκαν υπότιτλοι στο internet"}};
         String[][] de = {{"audio", "🎧 Ton"}, {"subs", "💬 Untertitel"}, {"off", "Aus"}, {"none", "Keine Spuren"},
                 {"loading", "Wird geladen…"}, {"error", "⚠ Dieser Stream kann nicht abgespielt werden\n(offline oder Verbindungslimit erreicht)"}, {"close", "✕ Schließen"},
                 {"noprev", "Kein vorheriger Sender"}, {"backup", "⚠ Sender antwortet nicht – versuche Ersatzquelle"}, {"info", "ℹ Signal"}, {"multi", "▣ 2 Sender"}, {"pick2", "Zweiter Sender"}, {"multihelp", "◀ ▶ wählt den Ton · ▲▼ wechselt Sender · BACK schließt den zweiten"},
-                {"online", "🌐 Untertitel im Internet suchen"}, {"autosub", "Untertitel automatisch eingeschaltet"}, {"autosearch", "Suche Untertitel…"}, {"autonone", "Keine Untertitel gefunden"}, {"sync", "⏱ Untertitel synchronisieren"}, {"later", "Später"}, {"earlier", "Früher"}, {"reset", "Zurücksetzen"}, {"fixed", "Timing automatisch korrigiert"}, {"searching", "🌐 Suche Untertitel…"}, {"notfound", "Keine Untertitel im Internet gefunden"}};
+                {"online", "🌐 Untertitel im Internet suchen"}, {"autosub", "Untertitel automatisch eingeschaltet"}, {"autosearch", "Suche Untertitel…"}, {"autonone", "Keine Untertitel gefunden"}, {"autoown", "Das Video hat schon Untertitel in deiner Sprache"}, {"sync", "⏱ Untertitel synchronisieren"}, {"later", "Später"}, {"earlier", "Früher"}, {"reset", "Zurücksetzen"}, {"fixed", "Timing automatisch korrigiert"}, {"searching", "🌐 Suche Untertitel…"}, {"notfound", "Keine Untertitel im Internet gefunden"}};
         String[][] en = {{"audio", "🎧 Audio"}, {"subs", "💬 Subtitles"}, {"off", "Off"}, {"none", "No tracks"},
                 {"loading", "Loading…"}, {"error", "⚠ This stream could not be played\n(offline, or account limit reached)"}, {"close", "✕ Close"},
                 {"noprev", "No previous channel"}, {"backup", "⚠ Channel not answering – trying a backup source"}, {"info", "ℹ Signal"}, {"multi", "▣ 2 channels"}, {"pick2", "Second channel"}, {"multihelp", "◀ ▶ picks the sound · ▲▼ changes channel · BACK closes the second"},
-                {"online", "🌐 Search subtitles on the internet"}, {"autosub", "Subtitles switched on automatically"}, {"autosearch", "Looking for subtitles…"}, {"autonone", "No subtitles found"}, {"sync", "⏱ Subtitle timing"}, {"later", "Later"}, {"earlier", "Earlier"}, {"reset", "Reset"}, {"fixed", "timing fixed automatically"}, {"searching", "🌐 Searching subtitles…"}, {"notfound", "No subtitles found on the internet"}};
+                {"online", "🌐 Search subtitles on the internet"}, {"autosub", "Subtitles switched on automatically"}, {"autosearch", "Looking for subtitles…"}, {"autonone", "No subtitles found"}, {"autoown", "The video already has subtitles in your language"}, {"sync", "⏱ Subtitle timing"}, {"later", "Later"}, {"earlier", "Earlier"}, {"reset", "Reset"}, {"fixed", "timing fixed automatically"}, {"searching", "🌐 Searching subtitles…"}, {"notfound", "No subtitles found on the internet"}};
         String[][] d = "el".equals(lang) ? el : "de".equals(lang) ? de : en;
         for (String[] p : d) if (p[0].equals(key)) return p[1];
         return key;
@@ -190,6 +192,16 @@ public class VlcPlayerActivity extends Activity {
         FrameLayout.LayoutParams ilp = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.END);
         ilp.setMargins(dp(24), dp(24), dp(24), dp(24));
         root.addView(infoView, ilp);
+
+        subStatus = new TextView(this);
+        subStatus.setTextColor(Color.WHITE);
+        subStatus.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+        subStatus.setBackgroundColor(0xCC1C2740);
+        subStatus.setPadding(dp(16), dp(8), dp(16), dp(8));
+        subStatus.setVisibility(View.GONE);
+        FrameLayout.LayoutParams slp = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        slp.setMargins(dp(24), dp(24), dp(24), dp(24));
+        root.addView(subStatus, slp);
 
         bar = buildBar();
         root.addView(bar, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
@@ -479,6 +491,17 @@ public class VlcPlayerActivity extends Activity {
         return h >= 1800 ? "2160p" : h >= 900 ? "1080p" : h >= 650 ? "720p" : h >= 500 ? "576p" : h > 0 ? "480p" : "";
     }
 
+    /** 💬 what the automatic subtitles are doing – stays visible (ms = 0: until the next status) */
+    private void subMsg(String text, int ms) {
+        runOnUiThread(() -> {
+            if (subStatus == null) return;
+            subStatus.setText(text);
+            subStatus.setVisibility(View.VISIBLE);
+            handler.removeCallbacks(hideSubStatus);
+            if (ms > 0) handler.postDelayed(hideSubStatus, ms);
+        });
+    }
+
     private void autoSubs() {
         if (mp == null || finished) return;
         final String key = curKey();
@@ -489,7 +512,7 @@ public class VlcPlayerActivity extends Activity {
         names.addAll(subAlts);
         // usually already running: the app starts it while the episode is chosen
         final SubSearch.Job job = SubSearch.prefetch(names, subYear, subSeason, subEpisode, autoSubLang);
-        message("💬 " + t("autosearch"), 2500);
+        subMsg("💬 " + t("autosearch"), 45000);
         new Thread(() -> {
             try {
                 long t0 = System.currentTimeMillis();
@@ -497,7 +520,7 @@ public class VlcPlayerActivity extends Activity {
                 String best = null, bestLabel = null;
                 int bestScore = Integer.MIN_VALUE;
                 boolean applied = false;
-                while (!finished && System.currentTimeMillis() - t0 < 90000) {
+                while (!finished && System.currentTimeMillis() - t0 < 45000) {
                     long len = mp != null ? mp.getLength() : 0;
                     String res = videoRes();
                     if (len <= 0 && System.currentTimeMillis() - t0 < 12000) { Thread.sleep(300); continue; }   // length known after a few s
@@ -508,7 +531,8 @@ public class VlcPlayerActivity extends Activity {
                     }
                     // a subtitle that fits the length is put on at once; otherwise the best one when all are in
                     if (best != null && (bestScore >= 100 || job.done)) {
-                        if (!hasOwnSub(autoSubLang)) {
+                        if (hasOwnSub(autoSubLang)) subMsg("💬 " + t("autoown"), 4000);
+                        else {
                             String fixed = SubSearch.fixDrift(best, len);
                             try (java.io.FileOutputStream o = new java.io.FileOutputStream(cached)) { o.write(fixed.getBytes(java.nio.charset.StandardCharsets.UTF_8)); }
                             final String lbl = bestLabel;
@@ -520,7 +544,7 @@ public class VlcPlayerActivity extends Activity {
                     if (job.done && job.texts.isEmpty()) break;
                     Thread.sleep(250);
                 }
-                if (!applied && !finished) runOnUiThread(() -> message("💬 " + t("autonone"), 3000));
+                if (!applied && !finished) subMsg("💬 " + t("autonone") + "  (" + autoSubLang.toUpperCase(Locale.US) + ")", 7000);
             } catch (Throwable ignored) { }
         }).start();
     }
@@ -531,7 +555,7 @@ public class VlcPlayerActivity extends Activity {
             mp.addSlave(0 /* subtitle */, Uri.fromFile(f), true);
             subDelayMs = getSharedPreferences("subdelay", MODE_PRIVATE).getLong(curKey(), 0);
             mp.setSpuDelay(subDelayMs * 1000);
-            message("💬 " + t("autosub") + (label != null ? "\n" + label : ""), 3500);
+            subMsg("💬 ✔ " + t("autosub") + (label != null ? "\n" + label : ""), 5000);
         } catch (Throwable ignored) { }
     }
 

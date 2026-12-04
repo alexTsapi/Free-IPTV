@@ -115,7 +115,9 @@ public final class SubSearch {
             addTry(tries, t.split("\\s+[-:|]\\s+|:|\\s+\\(")[0].trim());   // "Star Wars: The Clone Wars" → "Star Wars"
             addTry(tries, t.replaceFirst("(?i)^(the|a|an)\\s+", ""));
         }
+        long until = System.currentTimeMillis() + 40000;
         for (String t : tries) {
+            if (System.currentTimeMillis() > until) break;              // never longer than ~40 s in total
             List<Result> r = search(t, year, season, episode, langs);
             if (!r.isEmpty()) return r;
         }
@@ -141,7 +143,8 @@ public final class SubSearch {
         }
         th.add(new Thread(() -> { try { pn.addAll(podnapisi(query, year, season, episode, langs)); } catch (Throwable ignored) { } }));
         for (Thread t : th) t.start();
-        for (Thread t : th) try { t.join(45000); } catch (InterruptedException ignored) { }
+        long end = System.currentTimeMillis() + 25000;                  // a slow site does not hold up the others
+        for (Thread t : th) try { t.join(Math.max(1, end - System.currentTimeMillis())); } catch (InterruptedException ignored) { }
         List<Result> out = new ArrayList<>();
         for (List<Result> l : new List[]{gs, sg, pn}) {
             List<Result> copy;
