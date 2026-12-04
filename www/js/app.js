@@ -10,7 +10,7 @@
   var CHUNK = /Android|Tizen|Web0S|webOS/i.test(navigator.userAgent) ? 60 : 120, RECENT_LIMIT = 60, SEARCH_LIMIT = 1000;
   var BACK_KEYS = [8, 27, 10009, 461], CH_UP = [33, 427], CH_DOWN = [34, 428];
   // ⚠ raise this with every new APK (same as versionName in android/app/build.gradle) – shown top right
-  var APP_VERSION = '1.12';
+  var APP_VERSION = '1.13';
   var ZAP_WINDOW = 200;
   // in-app update: GitHub releases of this repository (the build publishes the APK there)
   var UPDATE_REPO = 'alexTsapi/Free-IPTV';
@@ -1712,13 +1712,19 @@
   // ⏭ series: when an episode ends, the next one starts by itself (10 s countdown, can be cancelled)
   // ───── 💬 online subtitles (OpenSubtitles.com) ─────
   function cleanTitle(n) {
-    return String(n || '').replace(/^[A-Z0-9]{2,5}\s*[-|:]\s*/, '').replace(/\[[^\]]*\]/g, '').replace(/\((19|20)\d\d\)/g, '')
-      .replace(/\b(4K|UHD|FHD|HD|SD|HEVC|H\.?26[45]|MULTI|SUB|DUAL|NF|AMZN)\b/gi, '').replace(/\s{2,}/g, ' ').trim();
+    return String(n || '').replace(/^[\s\u2600-\u27BF\uD800-\uDFFF★•►▶]+/, '').replace(/^[A-Z0-9]{2,5}\s*[-|:]\s*/, '').replace(/\[[^\]]*\]/g, '').replace(/\((19|20)\d\d\)/g, '')
+      .replace(/\b(4K|UHD|FHD|HD|SD|HEVC|H\.?26[45]|MULTI|SUB|SUBS|DUAL|NF|AMZN|GR|GREEK|ΕΛΛΗΝΙΚΟΙ ΥΠΟΤΙΤΛΟΙ)\b/gi, '')
+      .replace(/\bS\d{1,2}(\s*E\d{1,3})?\b.*$/i, '').replace(/\b(season|σεζόν)\s*\d+.*$/i, '')
+      .replace(/\s(19|20)\d\d\s*$/, '').replace(/[\u2600-\u27BF\uD800-\uDFFF|★•►▶◆■●_#*~^"]+/g, ' ').replace(/\s{2,}/g, ' ').replace(/[-:|\s]+$/, '').replace(/^[-:|\s]+/, '').trim();
   }
   // what the player searches online for this film / episode (🌐 in its subtitle menu)
   function subQuery(c, ep) {
     var info = (S.selected === c && S.info) || {}, q = { langs: langsForSubs() };
-    q.query = cleanTitle(info.name || info.o_name || c.name);
+    q.query = cleanTitle(info.o_name || info.name || c.name);
+    // the same film / series under its other names (original, Greek, as written in the list)
+    q.alts = [info.name, info.o_name, info.title, c.name].map(cleanTitle).filter(function (x, i, all) {
+      return x && x.toLowerCase() !== q.query.toLowerCase() && all.indexOf(x) === i;
+    });
     if (ep) {
       var se = (S.seasons || []).filter(function (x) { return x.episodes.indexOf(ep) >= 0; })[0];
       q.season = se ? (parseInt(se.season, 10) || 1) : 1;

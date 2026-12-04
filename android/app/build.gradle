@@ -10,8 +10,8 @@ android {
         applicationId "com.freeiptv.player"
         minSdk 21
         targetSdk 34
-        versionCode 15
-        versionName "1.12"
+        versionCode 16
+        versionName "1.13"
         ndk {
             // TVs, boxes and phones are ARM; x86_64 for emulators / a few boxes. Keeps the APK smaller.
             abiFilters 'armeabi-v7a', 'arm64-v8a', 'x86_64'
@@ -59,4 +59,5 @@ dependencies {
     implementation "androidx.annotation:annotation:1.8.2"
     // VLC engine built into the app (plays TS / HLS / MKV / AC3 … like VLC on the PC)
     implementation "org.videolan.android:libvlc-all:3.6.0"
+    implementation "com.github.junrar:junrar:7.5.5"          // Greek subtitle sites often send .rar
 }

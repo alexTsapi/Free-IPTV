@@ -169,19 +169,19 @@ class PhoneServer(QObject):
 #  VLC player window with control bar (live: zapping, VOD: seek / resume)
 # ════════════════════════════════════════════════════════════════════
 LABELS = {
-    "en": {"audio": "🎧 Audio", "subs": "💬 Subtitles", "off": "Off", "load": "📂 Load subtitle file…", "none": "No tracks",
+    "en": {"sync": "⏱ Subtitle timing", "earlier": "Earlier", "later": "Later", "reset": "Reset", "fixed": "timing fixed automatically", "audio": "🎧 Audio", "subs": "💬 Subtitles", "off": "Off", "load": "📂 Load subtitle file…", "none": "No tracks",
            "err": "⚠ This stream could not be played\n(offline, or account limit reached)", "subfiles": "Subtitles",
            "prev": "Previous channel", "next": "Next channel", "pause": "Play / pause", "back": "Back 10 s",
            "fwd": "Forward 30 s", "full": "Fullscreen", "close": "Close (Esc)", "vol": "Volume",
            "last": "Previous channel (←)", "noprev": "No previous channel",
            "online": "🌐 Search subtitles on the internet", "searching": "🌐 Searching subtitles…", "notfound": "No subtitles found on the internet"},
-    "el": {"audio": "🎧 Ήχος", "subs": "💬 Υπότιτλοι", "off": "Κλειστό", "load": "📂 Φόρτωση αρχείου υποτίτλων…", "none": "Δεν υπάρχουν",
+    "el": {"sync": "⏱ Συγχρονισμός υποτίτλων", "earlier": "Νωρίτερα", "later": "Αργότερα", "reset": "Μηδενισμός", "fixed": "διορθώθηκε αυτόματα ο χρόνος", "audio": "🎧 Ήχος", "subs": "💬 Υπότιτλοι", "off": "Κλειστό", "load": "📂 Φόρτωση αρχείου υποτίτλων…", "none": "Δεν υπάρχουν",
            "err": "⚠ Αυτή η ροή δεν παίζει\n(εκτός λειτουργίας ή όριο συνδέσεων)", "subfiles": "Υπότιτλοι",
            "prev": "Προηγούμενο κανάλι", "next": "Επόμενο κανάλι", "pause": "Αναπαραγωγή / παύση", "back": "Πίσω 10″",
            "fwd": "Μπροστά 30″", "full": "Πλήρης οθόνη", "close": "Κλείσιμο (Esc)", "vol": "Ένταση",
            "last": "Προηγούμενο κανάλι (←)", "noprev": "Δεν υπάρχει προηγούμενο κανάλι",
            "online": "🌐 Αναζήτηση υποτίτλων στο internet", "searching": "🌐 Ψάχνω υπότιτλους…", "notfound": "Δεν βρέθηκαν υπότιτλοι στο internet"},
-    "de": {"audio": "🎧 Ton", "subs": "💬 Untertitel", "off": "Aus", "load": "📂 Untertiteldatei laden…", "none": "Keine Spuren",
+    "de": {"sync": "⏱ Untertitel synchronisieren", "earlier": "Früher", "later": "Später", "reset": "Zurücksetzen", "fixed": "Timing automatisch korrigiert", "audio": "🎧 Ton", "subs": "💬 Untertitel", "off": "Aus", "load": "📂 Untertiteldatei laden…", "none": "Keine Spuren",
            "err": "⚠ Dieser Stream kann nicht abgespielt werden\n(offline oder Verbindungslimit erreicht)", "subfiles": "Untertitel",
            "prev": "Vorheriger Sender", "next": "Nächster Sender", "pause": "Abspielen / Pause", "back": "10 s zurück",
            "fwd": "30 s vor", "full": "Vollbild", "close": "Schließen (Esc)", "vol": "Lautstärke",
@@ -215,12 +215,33 @@ def fmt_ms(ms):
 
 
 # ───────────── free subtitle search (no account / no key): GreekSubs.net, Subtitles.gr, Podnapisi.net ─────────────
+def _sub_delays(new=None):
+    """per film / episode subtitle shift, kept next to the program"""
+    f = Path(tempfile.gettempdir()) / "freeiptv-subdelays.json"
+    try:
+        f = Path(os.environ.get("APPDATA") or Path.home()) / "FreeIPTV" / "subdelays.json"
+    except Exception:
+        pass
+    if new is not None:
+        try:
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_text(json.dumps(new))
+        except Exception:
+            pass
+        return new
+    try:
+        return json.loads(f.read_text())
+    except Exception:
+        return {}
+
+
 class SubSearch:
     UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
     GS = "https://greeksubs.net/"
     SG = "http://gr.greek-subtitles.com/"
     SG_DL = "http://www.greeksubtitles.info/getp.php?id="
     PN = "https://www.podnapisi.net/subtitles/"
+    STOP = {"the", "a", "an", "and", "of"}
 
     @classmethod
     def _opener(cls):
@@ -230,7 +251,7 @@ class SubSearch:
 
     @classmethod
     def _get(cls, opener, url, data=None, referer=None, extra=None):
-        import urllib.request, urllib.parse
+        import urllib.request
         parts = urllib.parse.urlsplit(url)
         url = urllib.parse.urlunsplit((parts.scheme, parts.netloc, urllib.parse.quote(urllib.parse.unquote(parts.path), safe="/%:"), parts.query, ""))
         req = urllib.request.Request(url, data=data, headers={"User-Agent": cls.UA, "Accept-Language": "el-GR,el;q=0.9,en;q=0.8"})
@@ -241,39 +262,72 @@ class SubSearch:
         return opener.open(req, timeout=25).read()
 
     @staticmethod
-    def _norm(s):
-        return re.sub(r"[\W_]+", "", s.lower())
-
-    @staticmethod
     def _html(s):
         import html as _h
         return _h.unescape(s)
 
     @classmethod
+    def words(cls, s):
+        return [w for w in re.split(r"[\W_]+", s.lower()) if w and w not in cls.STOP]
+
+    @classmethod
+    def norm(cls, s):
+        return "".join(cls.words(s))
+
+    @classmethod
+    def score(cls, want, got):
+        a, b = cls.words(want), cls.words(got)
+        if not a or not b:
+            return 0
+        if "".join(a) == "".join(b):
+            return 100
+        hit = sum(1 for w in a if w in b)
+        extra = sum(1 for w in b if w not in a)
+        return max(0, hit * 100 // len(a) - extra * 8)
+
+    @staticmethod
+    def ep_re(season, episode):
+        return re.compile(r"(?i)(?<![0-9])(s0?%d[ ._-]*e?0?%d|0?%dx0?%d)(?![0-9])" % (season, episode, season, episode))
+
+    @classmethod
+    def has_title(cls, release, title):
+        r = cls.words(release)
+        return all(w in r for w in cls.words(title))
+
+    @staticmethod
+    def _sec(page):
+        m = re.search(r'<input[^>]*id="secCode"[^>]*value="([^"]+)"', page) or re.search(r'<input[^>]*value="([^"]+)"[^>]*id="secCode"', page)
+        return m.group(1) if m else ""
+
+    @staticmethod
+    def looks_html(b):
+        h = b[:300].decode("latin-1", "replace").strip().lower()
+        return h.startswith("<!doctype") or h.startswith("<html") or "<head" in h or "<body" in h
+
+    # ── GreekSubs.net ──
+    @classmethod
     def greeksubs(cls, title, year, season, episode):
         out = []
         op, jar = cls._opener()
         cls._get(op, cls.GS)
-        want = cls._norm(title)
-        want2 = cls._norm(re.sub(r"(?i)^(the|a|an)\s+", "", title))
-        card = fallback = None
-        for kw in (title, re.sub(r"(?i)^(the|a)\s+", "", title)):
+        best, best_sc = None, 0
+        for kw in (title, re.sub(r"(?i)^(the|a|an)\s+", "", title)):
             page = cls._get(op, cls.GS + "search/" + urllib.parse.quote_plus(kw)).decode("utf-8", "replace")
-            for link, name in re.findall(r'<a[^>]*href="(' + re.escape(cls.GS) + r'view/[^"]+)"[^>]*>[\s\S]*?movie-title-tooltip"[^>]*>\s*<div[^>]*>\s*([^<>]+?)\s*</div>', page, re.I):
-                n = cls._norm(re.sub(r"\s*\(.*?\)\s*", " ", cls._html(name)))
-                if n in (want, want2):
-                    card = link
-                    break
-                if fallback is None and len(n) > 2 and (n.startswith(want2) or want2.startswith(n)):
-                    fallback = link
-            card = card or fallback
-            if card:
+            for link, inner in re.findall(r'<a[^>]*href="(' + re.escape(cls.GS) + r'view/[^"]+)"[^>]*>([\s\S]*?)</a>', page, re.I):
+                if "season-pack" in link.lower() or ":season:" in link.lower():
+                    continue
+                m = re.search(r'movie-title-tooltip"[^>]*>\s*<div[^>]*>\s*([^<>]+?)\s*</div>', inner)
+                name = m.group(1) if m else re.sub(r".*/subtitle-for-", "", link).replace("-", " ")
+                sc = cls.score(title, re.sub(r"\s*\(.*?\)\s*", " ", cls._html(name)))
+                if sc > best_sc:
+                    best, best_sc = link, sc
+            if best_sc >= 90:
                 break
-        if not card:
+        if best_sc < 60:
             return out
-        frames = [card]
+        frames = [best]
         if season:
-            show = cls._get(op, card).decode("utf-8", "replace")
+            show = cls._get(op, best).decode("utf-8", "replace")
             links = [urllib.parse.urljoin(cls.GS, h) for h in re.findall(r'href="([^"]+)"', show)]
             ep = re.compile(r"season-%d-episode-%d(?!\d)" % (season, episode), re.I)
             pack = re.compile(r"season-%d(?!\d).*?(complete[-_]pack|season[-_]pack)" % season, re.I)
@@ -282,7 +336,7 @@ class SubSearch:
         sess = next((c.value for c in jar if c.name == "PHPSESSID"), "")
         for frame in frames:
             page = cls._get(op, frame, referer=frame).decode("utf-8", "replace")
-            sec = re.search(r'<input[^>]*id="secCode"[^>]*value="([^"]+)"', page) or re.search(r'<input[^>]*value="([^"]+)"[^>]*id="secCode"', page)
+            sec = cls._sec(page)
             tb = re.search(r"<tbody>([\s\S]*?)</tbody>", page, re.I)
             if not sec or not tb:
                 continue
@@ -295,30 +349,49 @@ class SubSearch:
                 if tok and d:
                     out.append({"source": "GreekSubs", "lang": "el", "label": cls._html(d.group(2).strip()) + (" (pack)" if "pack" in frame.lower() else ""),
                                 "dl": int(re.sub(r"\D", "", d.group(1)) or 0),
-                                "frame": frame, "dll": cls.GS + "dll/" + tok.group(1) + "/0/" + sec.group(1), "sess": sess, "ref": ref})
+                                "frame": frame, "dll": cls.GS + "dll/" + tok.group(1) + "/0/" + sec, "sess": sess, "ref": ref})
         return out
 
+    # ── Subtitles.gr ──
     @classmethod
     def subtitlesgr(cls, title, year, season, episode):
-        out = []
-        q = title + (" S%02dE%02d" % (season, episode) if season else (" " + year if year else ""))
+        out, seen = [], set()
+        if season:
+            qs = [title + " S%02dE%02d" % (season, episode), title + " %dx%02d" % (season, episode)]
+        else:
+            qs = ([title + " " + year] if year else []) + [title]
+        ep = cls.ep_re(season, episode) if season else None
+        anyep = re.compile(r"(?i)\bs\d{1,2}\s*e\d{1,2}\b|\b\d{1,2}x\d{2}\b")
         op, _ = cls._opener()
-        page = cls._get(op, cls.SG + "search.php?name=" + urllib.parse.quote_plus(q)).decode("utf-8", "replace")
-        for row in re.findall(r"<tr[^>]*\son\w+=[^>]*>([\s\S]*?)</tr>", page, re.I):
-            if "flags/el.gif" not in row:
+        for q in qs:
+            try:
+                page = cls._get(op, cls.SG + "search.php?name=" + urllib.parse.quote_plus(q)).decode("utf-8", "replace")
+            except Exception:
                 continue
-            a = re.search(r"""<a[^>]*href=['"]?([^'" >]+)['"]?[^>]*onclick=['"]?runme[^>]*>([\s\S]*?)</a>""", row, re.I) or \
-                re.search(r"""<a[^>]*onclick=['"]?runme[^>]*href=['"]?([^'" >]+)['"]?[^>]*>([\s\S]*?)</a>""", row, re.I)
-            if not a:
-                continue
-            ids = re.findall(r"/(\d+)/", a.group(1) + "/")
-            if not ids:
-                continue
-            dl = re.search(r"""class=['"]?latest_downloads['"]?[^>]*>([\s\S]*?)</td>""", row, re.I)
-            out.append({"source": "Subtitles.gr", "lang": "el", "label": cls._html(" ".join(re.sub(r"<.+?>", " ", a.group(2)).split())),
-                        "dl": int(re.sub(r"\D", "", dl.group(1)) or 0) if dl else 0, "id": ids[-1]})
+            for row in re.findall(r"<tr[^>]*\son\w+=[^>]*>([\s\S]*?)</tr>", page, re.I):
+                if "flags/el.gif" not in row:
+                    continue
+                a = re.search(r"""<a[^>]*href=['"]?([^'" >]+)['"]?[^>]*onclick=['"]?runme[^>]*>([\s\S]*?)</a>""", row, re.I) or \
+                    re.search(r"""<a[^>]*onclick=['"]?runme[^>]*href=['"]?([^'" >]+)['"]?[^>]*>([\s\S]*?)</a>""", row, re.I)
+                if not a:
+                    continue
+                ids = re.findall(r"/(\d+)/", a.group(1).rstrip("/") + "/")
+                name = cls._html(" ".join(re.sub(r"<.+?>", " ", a.group(2)).split()))
+                if not ids or ids[-1] in seen:
+                    continue
+                seen.add(ids[-1])
+                if ep and not ep.search(name):
+                    continue
+                if not cls.has_title(name, title) or (not season and anyep.search(name)):
+                    continue
+                dl = re.search(r"""class=['"]?latest_downloads['"]?[^>]*>([\s\S]*?)</td>""", row, re.I)
+                out.append({"source": "Subtitles.gr", "lang": "el", "label": name,
+                            "dl": int(re.sub(r"\D", "", dl.group(1)) or 0) if dl else 0, "id": ids[-1]})
+            if len(out) >= 25:
+                break
         return out
 
+    # ── Podnapisi ──
     @classmethod
     def podnapisi(cls, title, year, season, episode, langs):
         out, seen = [], set()
@@ -366,31 +439,130 @@ class SubSearch:
         return [x for k in ("gs", "sg", "pn") for x in sorted(res[k], key=lambda r: -r["dl"])]
 
     @classmethod
+    def search_all(cls, titles, year="", season=0, episode=0, langs="el,en"):
+        tries = []
+
+        def add(t):
+            t = (t or "").strip()
+            if len(t) >= 3 and all(cls.norm(x) != cls.norm(t) for x in tries):
+                tries.append(t)
+        for t in titles:
+            add(t)
+        for t in list(tries):
+            add(re.split(r"\s+[-:|]\s+|:|\s+\(", t)[0])
+            add(re.sub(r"(?i)^(the|a|an)\s+", "", t))
+        for t in tries:
+            r = cls.search(t, year, season, episode, langs)
+            if r:
+                return r
+        return []
+
+    # ── download ──
+    @classmethod
     def download(cls, r, season=0, episode=0):
-        op, _ = cls._opener()
+        op, jar = cls._opener()
         if r["source"] == "GreekSubs":
             ck = {"Cookie": "PHPSESSID=" + r["sess"]} if r["sess"] else {}
-            init = cls._get(op, r["dll"], referer=r["frame"], extra=ck).decode("utf-8", "replace")
-            uid = re.search(r'<input[^>]*name="uid"[^>]*value="([^"]*)"', init)
-            outn = re.search(r'<input[^>]*name="output"[^>]*value="([^"]*)"', init)
-            body = urllib.parse.urlencode({"langcode": "el", "uid": uid.group(1) if uid else r["ref"],
-                                           "output": (outn.group(1) if outn else r["label"] + ".srt").lower(), "dll": "1"}).encode()
-            ck["Origin"] = cls.GS.rstrip("/")
-            data = cls._get(op, r["dll"], data=body, referer=r["dll"], extra=ck)
+            dll = r["dll"]
+            try:          # the code changes on every page view – read the page again right before
+                sec = cls._sec(cls._get(op, r["frame"], referer=r["frame"], extra=ck).decode("utf-8", "replace"))
+                if sec:
+                    dll = re.sub(r"/[^/]+$", "/" + sec, dll)
+            except Exception:
+                pass
+            data = cls._get(op, dll, referer=r["frame"], extra=ck)
+            if cls.looks_html(data):
+                init = data.decode("utf-8", "replace")
+                uid = re.search(r'<input[^>]*name="uid"[^>]*value="([^"]*)"', init)
+                outn = re.search(r'<input[^>]*name="output"[^>]*value="([^"]*)"', init)
+                body = urllib.parse.urlencode({"langcode": "el", "uid": uid.group(1) if uid else r["ref"],
+                                               "output": (outn.group(1) if outn else r["label"] + ".srt").lower(), "dll": "1"}).encode()
+                ck["Origin"] = cls.GS.rstrip("/")
+                data = cls._get(op, dll, data=body, referer=dll, extra=ck)
         elif r["source"] == "Subtitles.gr":
             data = cls._get(op, cls.SG_DL + r["id"], referer=cls.SG)
         else:
             data = cls._get(op, cls.PN + r["pid"] + "/download")
+        data = cls.unpack(data, season, episode)
+        if not data or len(data) < 10 or cls.looks_html(data):
+            raise Exception("no subtitle in file")
+        return data
+
+    SUBEXT = (".srt", ".sub", ".ass", ".ssa", ".vtt")
+
+    @classmethod
+    def _pick(cls, files, season, episode):
+        """files: [(name, bytes)] → subtitle for this episode, else the first, else an inner archive"""
+        want = cls.ep_re(season, episode) if season else None
+        subs = [(n, b) for n, b in files if n.lower().endswith(cls.SUBEXT)]
+        for n, b in subs:
+            if want is None or want.search(n):
+                return b
+        if subs:
+            return subs[0][1]
+        inner = [b for n, b in files if n.lower().endswith((".zip", ".rar"))]
+        return inner[0] if inner else None
+
+    @classmethod
+    def unpack(cls, data, season, episode, depth=0):
+        if not data or depth > 3:
+            return data
         if data[:2] == b"PK":
             import io, zipfile
             z = zipfile.ZipFile(io.BytesIO(data))
-            subs = [n for n in z.namelist() if n.lower().endswith((".srt", ".sub", ".ass", ".ssa"))]
-            want = re.compile(r"s0?%d\s*[ex]0?%d(?!\d)|\b%dx0?%d(?!\d)" % (season, episode, season, episode), re.I) if season else None
-            pick = next((n for n in subs if want and want.search(n)), subs[0] if subs else None)
-            if not pick:
-                raise Exception("no subtitle in archive")
-            data = z.read(pick)
+            files = [(n, z.read(n)) for n in z.namelist() if n.lower().endswith(cls.SUBEXT + (".zip", ".rar"))]
+            return cls.unpack(cls._pick(files, season, episode), season, episode, depth + 1)
+        if data[:4] == b"Rar!":
+            return cls.unpack(cls._pick(cls._unrar(data), season, episode), season, episode, depth + 1)
         return data
+
+    @staticmethod
+    def _unrar(data):
+        """RAR: Windows 10/11 has tar.exe (libarchive) that opens RAR; else the rarfile module if installed"""
+        import shutil, subprocess
+        tmp = Path(tempfile.mkdtemp(prefix="freeiptv-rar-"))
+        try:
+            arc = tmp / "subs.rar"
+            arc.write_bytes(data)
+            out = tmp / "x"
+            out.mkdir()
+            tar = shutil.which("tar")
+            ok = False
+            if tar:
+                try:
+                    subprocess.run([tar, "-xf", str(arc), "-C", str(out)], capture_output=True, timeout=30,
+                                   creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+                    ok = any(out.rglob("*"))
+                except Exception:
+                    ok = False
+            if not ok:
+                try:
+                    import rarfile
+                    rarfile.RarFile(str(arc)).extractall(str(out))
+                except Exception:
+                    return []
+            return [(str(f.relative_to(out)), f.read_bytes()) for f in out.rglob("*") if f.is_file()]
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    # ── automatic timing fix (23.976 ↔ 25 fps drift) ──
+    TIME = re.compile(r"(\d{1,2}):(\d{2}):(\d{2})[,.](\d{3})")
+
+    @classmethod
+    def fix_drift(cls, srt, video_ms):
+        if not video_ms or video_ms <= 60000:
+            return srt
+        ms = lambda m: int(m.group(1)) * 3600000 + int(m.group(2)) * 60000 + int(m.group(3)) * 1000 + int(m.group(4))
+        last = max((ms(m) for m in cls.TIME.finditer(srt)), default=0)
+        if last <= video_ms * 1.01:
+            return srt
+        for r in (23.976 / 24, 24 / 25, 23.976 / 25):          # smallest change first
+            if video_ms * 0.85 <= last * r <= video_ms * 1.005:
+                def sub(m):
+                    t = round(ms(m) * r)
+                    return "%02d:%02d:%02d,%03d" % (t // 3600000, t // 60000 % 60, t // 1000 % 60, t % 1000)
+                return cls.TIME.sub(sub, srt)
+        return srt
 
 
 class PlayerWindow(QWidget):
@@ -604,6 +776,12 @@ class PlayerWindow(QWidget):
             menu.addSeparator()
             if self.subq and not self.live:
                 menu.addAction(self.L["online"]).triggered.connect(self.online_subtitles)
+            sync = menu.addMenu("%s  (%+.1f s)" % (self.L["sync"], getattr(self, "sub_delay", 0) / 1000.0))
+            sync.setStyleSheet(BAR_STYLE)
+            for st in (-2000, -500, -100, 100, 500, 2000):
+                lbl = ("⏪ %s  %.1f s" % (self.L["earlier"], st / 1000.0)) if st < 0 else ("⏩ %s  +%.1f s" % (self.L["later"], st / 1000.0))
+                sync.addAction(lbl).triggered.connect(lambda _=False, st=st: self.shift_subs(st))
+            sync.addAction("↺ " + self.L["reset"]).triggered.connect(lambda _=False: self.shift_subs(None))
             menu.addAction(self.L["load"]).triggered.connect(self.load_subtitle_file)
         menu.exec(button.mapToGlobal(button.rect().topLeft()) - QPoint(0, menu.sizeHint().height()))
         self.setFocus()
@@ -614,10 +792,8 @@ class PlayerWindow(QWidget):
         q = self.subq
 
         def work():
-            found = SubSearch.search(q["query"], str(q.get("year") or ""), int(q.get("season") or 0), int(q.get("episode") or 0), q.get("langs") or "el,en")
-            short = re.split(r"\s+[-:|]\s+|:", q["query"])[0].strip()
-            if not found and len(short) >= 3 and short.lower() != q["query"].lower():
-                found = SubSearch.search(short, str(q.get("year") or ""), int(q.get("season") or 0), int(q.get("episode") or 0), q.get("langs") or "el,en")
+            found = SubSearch.search_all([q.get("query", "")] + list(q.get("alts") or []), str(q.get("year") or ""),
+                                         int(q.get("season") or 0), int(q.get("episode") or 0), q.get("langs") or "el,en")
             self.found_subs.emit(found)
 
         threading.Thread(target=work, daemon=True).start()
@@ -639,21 +815,42 @@ class PlayerWindow(QWidget):
         if path:
             try:
                 self.mp.add_slave(vlc.MediaSlaveType.subtitle, Path(path).as_uri(), True)
+                self.sub_delay = int(_sub_delays().get(self._cur_key(), 0))
+                self.mp.video_set_spu_delay(self.sub_delay * 1000)
             except Exception:
                 msg = "💬 ✖"
-        self.osd(msg, 2500)
+        self.osd(msg, 3000)
+
+    def _cur_key(self):
+        try:
+            return self.items[self.index].get("key", "") or ""
+        except Exception:
+            return ""
+
+    def shift_subs(self, step_ms):
+        """subtitles too early / too late: shift them, remembered for this film / episode"""
+        self.sub_delay = 0 if step_ms is None else getattr(self, "sub_delay", 0) + step_ms
+        try:
+            self.mp.video_set_spu_delay(self.sub_delay * 1000)
+        except Exception:
+            pass
+        d = _sub_delays()
+        d[self._cur_key()] = self.sub_delay
+        _sub_delays(d)
+        self.osd("⏱ %+.1f s" % (self.sub_delay / 1000.0), 1500)
 
     def _load_found_sub(self, r):
         q = self.subq or {}
         try:
             data = SubSearch.download(r, int(q.get("season") or 0), int(q.get("episode") or 0))
             try:
-                data.decode("utf-8")
+                txt = data.decode("utf-8")
             except UnicodeDecodeError:
-                data = data.decode("cp1253" if r["lang"] == "el" else "cp1252", "replace").encode("utf-8")
+                txt = data.decode("cp1253" if r["lang"] == "el" else "cp1252", "replace")
+            fixed = SubSearch.fix_drift(txt, self.mp.get_length())
             f = Path(tempfile.gettempdir()) / ("freeiptv-sub-%d.srt" % (int(time.time() * 1000) % 100000))
-            f.write_bytes(data)
-            self.sub_ready.emit(str(f), "💬 ✔ " + r["label"])
+            f.write_text(fixed, encoding="utf-8")
+            self.sub_ready.emit(str(f), "💬 ✔ " + r["label"] + ("\n⏱ " + self.L["fixed"] if fixed != txt else ""))
         except Exception:
             self.sub_ready.emit("", "💬 ✖ " + r["source"])
 

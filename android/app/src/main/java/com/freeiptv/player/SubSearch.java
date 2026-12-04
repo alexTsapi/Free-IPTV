@@ -43,6 +43,32 @@ public final class SubSearch {
     private SubSearch() { }
 
     // ─────────────────────────── search ───────────────────────────
+    /** tries every name the film / series is known by, and shorter forms of it, until something is found */
+    public static List<Result> searchAll(List<String> titles, String year, int season, int episode, String langs) {
+        List<String> tries = new ArrayList<>();
+        for (String t : titles) {
+            if (t == null) continue;
+            t = t.trim();
+            if (t.length() < 2) continue;
+            addTry(tries, t);
+        }
+        for (String t : new ArrayList<>(tries)) {
+            addTry(tries, t.split("\\s+[-:|]\\s+|:|\\s+\\(")[0].trim());   // "Star Wars: The Clone Wars" → "Star Wars"
+            addTry(tries, t.replaceFirst("(?i)^(the|a|an)\\s+", ""));
+        }
+        for (String t : tries) {
+            List<Result> r = search(t, year, season, episode, langs);
+            if (!r.isEmpty()) return r;
+        }
+        return new ArrayList<>();
+    }
+
+    private static void addTry(List<String> l, String t) {
+        if (t.length() < 3) return;
+        for (String x : l) if (norm(x).equals(norm(t))) return;
+        l.add(t);
+    }
+
     /** all sources in parallel; Greek first, then the rest, most downloaded first inside each source */
     public static List<Result> search(String query, String year, int season, int episode, String langs) {
         final List<Result> gs = Collections.synchronizedList(new ArrayList<>());
@@ -72,7 +98,7 @@ public final class SubSearch {
         List<Result> out = new ArrayList<>();
         Map<String, String> jar = new HashMap<>();
         http("GET", GS, null, null, jar);                                   // session cookie
-        String card = matchCard(title, jar);
+        String card = matchCard(title, season > 0, jar);
         if (card == null) return out;
         List<String> frames = new ArrayList<>();
         if (season > 0) {
@@ -119,23 +145,48 @@ public final class SubSearch {
         return out;
     }
 
-    /** the site searches literally: "The Matrix" finds nothing, "Matrix" does */
-    private static String matchCard(String title, Map<String, String> jar) throws Exception {
-        String want = norm(title), want2 = norm(title.replaceFirst("(?i)^(the|a|an)\\s+", ""));
-        String fallback = null;
-        for (String kw : new String[]{title, title.replaceFirst("(?i)^(the|a)\\s+", "")}) {
+    /** the site searches literally: "The Matrix" may find nothing while "Matrix" does */
+    private static String matchCard(String title, boolean series, Map<String, String> jar) throws Exception {
+        String best = null;
+        int bestScore = 0;
+        for (String kw : new String[]{title, title.replaceFirst("(?i)^(the|a|an)\\s+", "")}) {
             if (kw.trim().isEmpty()) continue;
             String page = text(http("GET", GS + "search/" + URLEncoder.encode(kw, "UTF-8"), null, null, jar));
-            Matcher m = Pattern.compile("<a[^>]*href=\"(" + Pattern.quote(GS) + "view/[^\"]+)\"[^>]*>[\\s\\S]*?movie-title-tooltip\"[^>]*>\\s*<div[^>]*>\\s*([^<>]+?)\\s*</div>",
-                    Pattern.CASE_INSENSITIVE).matcher(page);
+            Matcher m = Pattern.compile("<a[^>]*href=\"(" + Pattern.quote(GS) + "view/[^\"]+)\"[^>]*>([\\s\\S]*?)</a>", Pattern.CASE_INSENSITIVE).matcher(page);
             while (m.find()) {
-                String name = norm(html(m.group(2)).replaceAll("\\s*\\(.*?\\)\\s*", " "));
-                if (name.equals(want) || name.equals(want2)) return m.group(1);
-                if (fallback == null && name.length() > 2 && (name.startsWith(want2) || want2.startsWith(name))) fallback = m.group(1);
+                String link = m.group(1), inner = m.group(2);
+                String name = find("movie-title-tooltip\"[^>]*>\\s*<div[^>]*>\\s*([^<>]+?)\\s*</div>", inner);
+                if (name.isEmpty()) name = link.replaceAll(".*/subtitle-for-", "").replace('-', ' ');
+                name = html(name).replaceAll("\\s*\\(.*?\\)\\s*", " ");
+                boolean pack = link.toLowerCase(Locale.US).contains("season-pack") || link.toLowerCase(Locale.US).contains(":season:");
+                if (pack) continue;                                       // packs are found again from the show page
+                int sc = titleScore(title, name);
+                if (sc > bestScore) { bestScore = sc; best = link; }
             }
-            if (fallback != null) return fallback;
+            if (bestScore >= 90) break;
         }
-        return null;
+        return bestScore >= 60 ? best : null;
+    }
+
+    /** 100 = same name; less when words are missing or extra */
+    static int titleScore(String want, String got) {
+        List<String> a = words(want), b = words(got);
+        if (a.isEmpty() || b.isEmpty()) return 0;
+        if (String.join("", a).equals(String.join("", b))) return 100;
+        int hit = 0;
+        for (String w : a) if (b.contains(w)) hit++;
+        int extra = 0;
+        for (String w : b) if (!a.contains(w)) extra++;
+        return Math.max(0, hit * 100 / a.size() - extra * 8);
+    }
+
+    static List<String> words(String s) {
+        List<String> out = new ArrayList<>();
+        for (String w : s.toLowerCase(Locale.ROOT).split("[^\\p{L}\\p{N}]+")) {
+            if (w.isEmpty() || w.equals("the") || w.equals("a") || w.equals("an") || w.equals("and") || w.equals("of")) continue;
+            out.add(w);
+        }
+        return out;
     }
 
     private static String secCode(String page) {
@@ -146,28 +197,59 @@ public final class SubSearch {
     // ── Subtitles.gr (greek-subtitles.com) ──
     static List<Result> subtitlesGr(String title, String year, int season, int episode) throws Exception {
         List<Result> out = new ArrayList<>();
-        String q = title + (season > 0 ? String.format(Locale.US, " S%02dE%02d", season, episode) : (year.isEmpty() ? "" : " " + year));
-        String page = text(http("GET", SG + "search.php?name=" + URLEncoder.encode(q, "UTF-8"), null, null, null));
-        Matcher row = Pattern.compile("<tr[^>]*\\son\\w+=[^>]*>([\\s\\S]*?)</tr>", Pattern.CASE_INSENSITIVE).matcher(page);
-        while (row.find()) {
-            String r = row.group(1);
-            if (!r.contains("flags/el.gif")) continue;
-            Matcher a = Pattern.compile("<a[^>]*href=['\"]?([^'\" >]+)['\"]?[^>]*onclick=['\"]?runme[^>]*>([\\s\\S]*?)</a>|<a[^>]*onclick=['\"]?runme[^>]*href=['\"]?([^'\" >]+)['\"]?[^>]*>([\\s\\S]*?)</a>",
-                    Pattern.CASE_INSENSITIVE).matcher(r);
-            if (!a.find()) continue;
-            String href = a.group(1) != null ? a.group(1) : a.group(3);
-            String name = (a.group(2) != null ? a.group(2) : a.group(4)).replaceAll("<.+?>", " ").replaceAll("\\s+", " ").trim();
-            String id = find("/(\\d+)/", href + "/");
-            if (id.isEmpty()) continue;
-            Result x = new Result();
-            x.source = "Subtitles.gr";
-            x.lang = "el";
-            x.label = html(name);
-            x.downloads = num(find("class=['\"]?latest_downloads['\"]?[^>]*>([\\s\\S]*?)</td>", r));
-            x.a = id;
-            out.add(x);
+        Set<String> seen = new HashSet<>();
+        List<String> qs = new ArrayList<>();
+        if (season > 0) {
+            qs.add(title + String.format(Locale.US, " S%02dE%02d", season, episode));
+            qs.add(title + " " + season + "x" + String.format(Locale.US, "%02d", episode));
+        } else {
+            if (!year.isEmpty()) qs.add(title + " " + year);
+            qs.add(title);
+        }
+        Pattern ep = season > 0 ? episodePattern(season, episode) : null;
+        for (String q : qs) {
+            String page;
+            try { page = text(http("GET", SG + "search.php?name=" + URLEncoder.encode(q, "UTF-8"), null, null, null)); }
+            catch (Exception e) { continue; }
+            Matcher row = Pattern.compile("<tr[^>]*\\son\\w+=[^>]*>([\\s\\S]*?)</tr>", Pattern.CASE_INSENSITIVE).matcher(page);
+            while (row.find()) {
+                String r = row.group(1);
+                if (!r.contains("flags/el.gif")) continue;
+                Matcher a = Pattern.compile("<a[^>]*href=['\"]?([^'\" >]+)['\"]?[^>]*onclick=['\"]?runme[^>]*>([\\s\\S]*?)</a>|<a[^>]*onclick=['\"]?runme[^>]*href=['\"]?([^'\" >]+)['\"]?[^>]*>([\\s\\S]*?)</a>",
+                        Pattern.CASE_INSENSITIVE).matcher(r);
+                if (!a.find()) continue;
+                String href = a.group(1) != null ? a.group(1) : a.group(3);
+                String name = html((a.group(2) != null ? a.group(2) : a.group(4)).replaceAll("<.+?>", " ").replaceAll("\\s+", " ").trim());
+                String id = find("/(\\d+)/?$", href.replaceAll("/+$", "/"));
+                if (id.isEmpty()) id = find("/(\\d+)/", href + "/");
+                if (id.isEmpty() || !seen.add(id)) continue;
+                if (ep != null && !ep.matcher(name).find()) continue;     // another episode
+                if (!containsTitle(name, title)) continue;              // another film / series
+                if (season == 0 && Pattern.compile("(?i)\\bs\\d{1,2}\\s*e\\d{1,2}\\b|\\b\\d{1,2}x\\d{2}\\b").matcher(name).find()) continue;
+                Result x = new Result();
+                x.source = "Subtitles.gr";
+                x.lang = "el";
+                x.label = name;
+                x.downloads = num(find("class=['\"]?latest_downloads['\"]?[^>]*>([\\s\\S]*?)</td>", r));
+                x.a = id;
+                out.add(x);
+            }
+            if (out.size() >= 25) break;
         }
         return out;
+    }
+
+    /** S06E12, s06 e12, 6x12, 06x12, s06 12 – but not 16x12 or S06E121 */
+    static Pattern episodePattern(int season, int episode) {
+        return Pattern.compile("(?i)(?<![0-9])(s0?" + season + "[ ._-]*e?0?" + episode + "|0?" + season + "x0?" + episode + ")(?![0-9])");
+    }
+
+    /** every word of the title appears in the release name */
+    static boolean containsTitle(String release, String title) {
+        List<String> r = words(release.replaceAll("[._]", " ")), t = words(title);
+        if (t.isEmpty()) return true;
+        for (String w : t) if (!r.contains(w)) return false;
+        return true;
     }
 
     // ── Podnapisi.net (every language) ──
@@ -211,39 +293,128 @@ public final class SubSearch {
         if ("GreekSubs".equals(r.source)) {
             Map<String, String> jar = new HashMap<>();
             if (!r.c.isEmpty()) jar.put("PHPSESSID", r.c);
-            String init = text(http("GET", r.b, null, r.a, jar));
-            String uid = inputValue(init, "uid");
-            String outName = inputValue(init, "output");
-            if (uid.isEmpty()) uid = r.d;
-            if (outName.isEmpty()) outName = r.label + ".srt";
-            String body = "langcode=el&uid=" + URLEncoder.encode(uid, "UTF-8") + "&output="
-                    + URLEncoder.encode(outName.toLowerCase(Locale.US), "UTF-8") + "&dll=1";
-            data = http("POST", r.b, body, r.b, jar);
+            // the download code changes on every page view: read the page again just before downloading
+            String dll = r.b;
+            try {
+                String sec = secCode(text(http("GET", r.a, null, r.a, jar)));
+                if (!sec.isEmpty()) dll = dll.replaceAll("/[^/]+$", "/" + sec);
+            } catch (Exception ignored) { }
+            data = http("GET", dll, null, r.a, jar);
+            if (looksHtml(data)) {                                   // older form: post the details
+                String init = text(data);
+                String uid = inputValue(init, "uid");
+                String outName = inputValue(init, "output");
+                if (uid.isEmpty()) uid = r.d;
+                if (outName.isEmpty()) outName = r.label + ".srt";
+                String body = "langcode=el&uid=" + URLEncoder.encode(uid, "UTF-8") + "&output="
+                        + URLEncoder.encode(outName.toLowerCase(Locale.US), "UTF-8") + "&dll=1";
+                data = http("POST", dll, body, dll, jar);
+            }
         } else if ("Subtitles.gr".equals(r.source)) {
             data = http("GET", SG_DL + r.a, null, SG, null);
         } else {
             data = http("GET", PN + r.a + "/download", null, null, null);
         }
-        if (data.length > 4 && data[0] == 'P' && data[1] == 'K') data = subFromZip(data, season, episode);
-        if (data == null || data.length < 10) throw new Exception("no subtitle in file");
+        data = unpack(data, season, episode, 0);
+        if (data == null || data.length < 10 || looksHtml(data)) throw new Exception("no subtitle in file");
         return data;
+    }
+
+    static boolean looksHtml(byte[] b) {
+        String h = new String(b, 0, Math.min(b.length, 300), StandardCharsets.ISO_8859_1).trim().toLowerCase(Locale.US);
+        return h.startsWith("<!doctype") || h.startsWith("<html") || h.contains("<head") || h.contains("<body");
+    }
+
+    /** zip / rar (also one inside the other) → the subtitle file */
+    static byte[] unpack(byte[] data, int season, int episode, int depth) throws Exception {
+        if (data == null || depth > 3) return data;
+        if (data.length > 4 && data[0] == 'P' && data[1] == 'K') return unpack(subFromZip(data, season, episode), season, episode, depth + 1);
+        if (data.length > 4 && data[0] == 'R' && data[1] == 'a' && data[2] == 'r' && data[3] == '!') return unpack(subFromRar(data, season, episode), season, episode, depth + 1);
+        return data;
+    }
+
+    private static boolean isSubName(String n) {
+        return n.endsWith(".srt") || n.endsWith(".sub") || n.endsWith(".ass") || n.endsWith(".ssa") || n.endsWith(".vtt");
+    }
+
+    /** RAR archives (junrar, RAR 4) */
+    static byte[] subFromRar(byte[] rar, int season, int episode) {
+        try (com.github.junrar.Archive arc = new com.github.junrar.Archive(new ByteArrayInputStream(rar))) {
+            Pattern want = season > 0 ? episodePattern(season, episode) : null;
+            byte[] first = null, inner = null;
+            for (com.github.junrar.rarfile.FileHeader fh : arc.getFileHeaders()) {
+                if (fh.isDirectory()) continue;
+                String n = fh.getFileName().toLowerCase(Locale.US);
+                boolean arch = n.endsWith(".zip") || n.endsWith(".rar");
+                if (!isSubName(n) && !arch) continue;
+                ByteArrayOutputStream bo = new ByteArrayOutputStream();
+                arc.extractFile(fh, bo);
+                if (arch) { if (inner == null) inner = bo.toByteArray(); continue; }
+                if (want == null || want.matcher(n).find()) return bo.toByteArray();
+                if (first == null) first = bo.toByteArray();
+            }
+            return first != null ? first : inner;
+        } catch (Throwable t) {
+            return null;
+        }
     }
 
     /** picks the .srt for this episode out of season packs, otherwise the first one */
     static byte[] subFromZip(byte[] zip, int season, int episode) throws Exception {
-        Pattern want = season > 0 ? Pattern.compile("s0?" + season + "\\s*[ex]0?" + episode + "(?!\\d)|\\b" + season + "x0?" + episode + "(?!\\d)", Pattern.CASE_INSENSITIVE) : null;
-        byte[] first = null;
+        Pattern want = season > 0 ? episodePattern(season, episode) : null;
+        byte[] first = null, inner = null;
         try (ZipInputStream z = new ZipInputStream(new ByteArrayInputStream(zip))) {
             ZipEntry e;
             while ((e = z.getNextEntry()) != null) {
                 String n = e.getName().toLowerCase(Locale.US);
-                if (e.isDirectory() || !(n.endsWith(".srt") || n.endsWith(".sub") || n.endsWith(".ass") || n.endsWith(".ssa"))) continue;
+                boolean arch = n.endsWith(".zip") || n.endsWith(".rar");
+                if (e.isDirectory() || (!isSubName(n) && !arch)) continue;
                 byte[] b = readAll(z, 8 * 1024 * 1024);
+                if (arch) { if (inner == null) inner = b; continue; }
                 if (want == null || want.matcher(n).find()) return b;
                 if (first == null) first = b;
             }
         }
-        return first;
+        return first != null ? first : inner;
+    }
+
+    // ─────────────────────────── automatic timing fix ───────────────────────────
+    private static final Pattern SRT_TIME = Pattern.compile("(\\d{1,2}):(\\d{2}):(\\d{2})[,.](\\d{3})");
+
+    /**
+     * Subtitles made for a 23.976 fps release drift on a 25 fps stream (and the other way round):
+     * they get later and later. When the subtitles run past the end of the video, stretch them back
+     * by the matching frame-rate ratio. Returns the text unchanged when nothing points to a drift.
+     */
+    public static String fixDrift(String srt, long videoMs) {
+        if (videoMs <= 60000) return srt;
+        long last = 0;
+        Matcher m = SRT_TIME.matcher(srt);
+        while (m.find()) last = Math.max(last, toMs(m));
+        if (last <= videoMs * 1.01) return srt;                      // fits the video – leave it alone
+        double[] ratios = {23.976 / 24.0, 24.0 / 25.0, 23.976 / 25.0};     // smallest change first
+        double best = 0;
+        for (double r : ratios) {
+            double end = last * r;
+            if (end <= videoMs * 1.005 && end >= videoMs * 0.85) { best = r; break; }
+        }
+        if (best == 0) return srt;
+        return scale(srt, best);
+    }
+
+    static String scale(String srt, double r) {
+        Matcher m = SRT_TIME.matcher(srt);
+        StringBuffer sb = new StringBuffer();
+        while (m.find()) {
+            long t = Math.round(toMs(m) * r);
+            m.appendReplacement(sb, String.format(Locale.US, "%02d:%02d:%02d,%03d", t / 3600000, t / 60000 % 60, t / 1000 % 60, t % 1000));
+        }
+        m.appendTail(sb);
+        return sb.toString();
+    }
+
+    private static long toMs(Matcher m) {
+        return Long.parseLong(m.group(1)) * 3600000L + Long.parseLong(m.group(2)) * 60000L + Long.parseLong(m.group(3)) * 1000L + Long.parseLong(m.group(4));
     }
 
     // ─────────────────────────── http helpers ───────────────────────────
