@@ -20,6 +20,7 @@
       <div id="home-pl" class="sub"></div>
       <div id="home-prof" class="btn prof hidden" data-f data-zone="top" data-act="profile"></div>
       <div id="home-upd" class="btn primary upd hidden" data-f data-zone="top" data-act="update"></div>
+      <div id="home-cast" class="btn cast-btn hidden" data-f data-zone="top" data-act="cast">📺</div>
       <div class="spacer"></div>
       <div id="home-sub" class="sub-badge hidden"></div>
       <div id="clock" class="clock"></div>
@@ -101,6 +102,7 @@
       <div class="spacer"></div>
       <div id="b-sub" class="sub-badge hidden"></div>
       <input id="b-search" data-f data-zone="head" data-i18n-ph="🔍 Search" autocomplete="off">
+      <div class="btn cast-btn hidden" id="b-cast" data-f data-zone="head" data-act="cast">📺</div>
       <div class="btn" id="b-guide" data-f data-zone="head" data-act="guide" data-i18n>📅 Guide</div>
       <div class="btn" id="b-manage" data-f data-zone="head" data-act="manage" data-i18n>☑ Manage</div>
       <div class="btn" id="b-edit" data-f data-zone="head" data-act="edit" data-i18n>✏️ Edit</div>
@@ -247,6 +249,23 @@
 
   <div id="saver" class="hidden"><div class="sv-box"><div id="sv-time"></div><div id="sv-date"></div></div></div>
   <div id="chk-badge" class="hidden"></div>
+  <!-- 📺 Google Cast: what plays on the TV, the phone is the remote -->
+  <div id="cast-bar" class="hidden">
+    <div class="cb-top">
+      <div class="cb-info"><div id="cb-title" class="cb-t"></div><div id="cb-sub" class="cb-s"></div></div>
+      <div class="cb-x" data-act="cast-stop">⏹</div>
+    </div>
+    <div id="cb-prog" class="cb-prog hidden"><div id="cb-fill"></div></div>
+    <div class="cb-btns">
+      <div class="cb-b" id="cb-prev" data-act="cast-prev">⏮</div>
+      <div class="cb-b" id="cb-back" data-act="cast-back">⏪</div>
+      <div class="cb-b big" id="cb-pp" data-act="cast-pp">⏯</div>
+      <div class="cb-b" id="cb-fwd" data-act="cast-fwd">⏩</div>
+      <div class="cb-b" id="cb-next" data-act="cast-next">⏭</div>
+      <div class="cb-b" data-act="cast-vdn">🔉</div>
+      <div class="cb-b" data-act="cast-vup">🔊</div>
+    </div>
+  </div>
 <div id="modal" class="hidden"><div class="mbox"><h2 id="m-title"></h2><div id="m-text"></div><input id="m-input" data-f data-zone="m"><div id="m-list" class="list"></div><div id="m-btns"></div></div></div>
 <div id="toast"></div>
 

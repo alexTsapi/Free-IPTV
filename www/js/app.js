@@ -10,7 +10,7 @@
   var CHUNK = /Android|Tizen|Web0S|webOS/i.test(navigator.userAgent) ? 60 : 120, RECENT_LIMIT = 60, SEARCH_LIMIT = 1000;
   var BACK_KEYS = [8, 27, 10009, 461], CH_UP = [33, 427], CH_DOWN = [34, 428];
   // ⚠ raise this with every new APK (same as versionName in android/app/build.gradle) – shown top right
-  var APP_VERSION = '1.22';
+  var APP_VERSION = '1.23';
   var ZAP_WINDOW = 200;
   // in-app update: GitHub releases of this repository (the build publishes the APK there)
   var UPDATE_REPO = 'alexTsapi/Free-IPTV';
@@ -3257,6 +3257,8 @@
       case 'set-check': checkChannels(); break;
       case 'guide': openGuide(); break;
       case 'gsearch': globalSearch(); break;
+      case 'cast': castMenu(); break;
+      case 'cast-pp': case 'cast-back': case 'cast-fwd': case 'cast-prev': case 'cast-next': case 'cast-vdn': case 'cast-vup': case 'cast-stop': castAct(a); break;
       case 'sr': searchOpen(arg, i); break;
       case 'sr-deep': searchDeep(); break;
       case 'set-theme': lookMenu('theme'); break;
@@ -3343,6 +3345,7 @@
       if (gp) { G.row = +gp.getAttribute('data-r'); var gc = GUIDE[G.rows[G.row].stream_id], gj = +gp.getAttribute('data-j'); if (gc && gc.l[gj]) G.selT = gc.l[gj].st + 1; guideMark(); guideOpenProg(); return; }
       var pa = t.closest('[data-pact]');
       if (pa) { playerAction(pa.getAttribute('data-pact')); return; }
+      if (t.closest('#cb-prog')) { castSeekTap(e); return; }
       if (t.closest('#player')) { if (S.full) { if ($('osd').classList.contains('off')) showOsd(); else $('osd').classList.add('off'); } else goFull(); return; }
       if (t.id === 'modal' && !(M.opts && M.opts.noClose)) { closeModal(null); return; }
       var el = t.closest('[data-act], input[data-f]');
@@ -3401,6 +3404,7 @@
       else modal({ title: T('⬆ Update failed'), text: String(msg || '') });
     },
     onSleep: function () {
+      if (CAST.state === 'connected' && CAST.title) { castSavePos(true); try { AndroidApp.castControl('stop', 0); } catch (e) { /* */ } }
       if (S.kidsTimer && !S.sleepAt) { S.nativeOn = false; kidsStopTrack(); if (!android) { try { Player.stop(); } catch (e) { /* */ } closePlayer(); } kidsGate(); return; }
       if (!S.sleepAt) return;
       S.sleepAt = 0; clearTimeout(sleepT);
@@ -3411,6 +3415,7 @@
       var it; try { it = JSON.parse(json); } catch (e) { return; }
       if (it && it.source && (it.source.type === 'xtream' || it.source.type === 'm3u')) receivePlaylists([it]);
     },
+    onCast: onCast,
     onNativeResult: function (json) {
       var r; try { r = JSON.parse(json); } catch (e) { return; }
       S.nativeOn = false; S.lastKeyAt = Date.now(); kidsStopTrack();
@@ -3443,6 +3448,147 @@
     _key: handleKey, _state: S
   };
 
+
+  // ───────────────────────── 📺 Google Cast (phones / tablets → TV) ─────────────────────────
+  // The TV (Chromecast, Google TV, LG, newer Samsung) plays the stream itself, the phone is the remote.
+  // While connected, everything you start (channel, film, episode, catch-up …) goes to the TV.
+  var CAST = { avail: false, devices: [], state: 'none', ps: '', pos: 0, dur: 0, pl: null, err: '', saveT: 0, lastKey: '', lastPos: 0, lastDur: 0 };
+  function castOn() { return CAST.state === 'connected' || CAST.state === 'connecting'; }
+  function castBtns() {
+    var show = CAST.avail && (CAST.devices.length > 0 || CAST.state !== 'none');
+    ['home-cast', 'b-cast'].forEach(function (id) {
+      var b = $(id); if (!b) return;
+      b.classList.toggle('hidden', !show);
+      b.classList.toggle('on', CAST.state === 'connected');
+    });
+  }
+  function castMenu() {
+    if (CAST.state === 'connected' || CAST.state === 'connecting') {
+      modal({ title: '📺 ' + (CAST.device || T('TV')), text: CAST.title ? T('Now on the TV: {0}', CAST.title) : T('Connected. Choose a channel, film or episode – it plays on the TV.'),
+        list: [{ label: T('⏹ Stop casting'), value: 'stop' }, { label: T('Close'), value: '' }] })
+        .then(function (v) { if (v === 'stop') castDisconnect(); });
+      return;
+    }
+    if (!CAST.devices.length) {
+      modal({ title: T('📺 Play on the TV'), text: T('No TV found. The phone and the TV must be on the same Wi-Fi, and the TV must support Google Cast (Chromecast, Google TV, LG, Samsung 2023+).') });
+      return;
+    }
+    modal({ title: T('📺 Play on the TV'), text: T('Choose the TV. Then everything you start plays there – the phone is the remote.'),
+      list: CAST.devices.map(function (d) { return { label: '📺 ' + d.name + (d.desc ? '  · ' + d.desc : ''), value: d.id }; }) })
+      .then(function (id) {
+        if (!id) return;
+        try { AndroidApp.castConnect(id); } catch (e) { return; }
+        CAST.state = 'connecting'; CAST.err = ''; castBtns();
+        toast(T('Connecting to the TV…'));
+      });
+  }
+  function castDisconnect() {
+    castSavePos(true);
+    try { AndroidApp.castDisconnect(); } catch (e) { /* */ }
+  }
+  // live streams: Google's player on the TV wants HLS (.m3u8) – most IPTV servers give the same channel that way too
+  function castUrls(url, live) {
+    var u = [];
+    if (live) {
+      if (/\.ts(\?|$)/i.test(url)) u.push(url.replace(/\.ts(\?|$)/i, '.m3u8$1'));
+      else if (/\/\d+$/.test(url)) u.push(url + '.m3u8');
+    }
+    u.push(url);
+    return u;
+  }
+  function castPlay(p) {
+    var it = p && p.items && p.items[p.index || 0];
+    if (!it || !it.url) return;
+    castSavePos(true);
+    CAST.pl = p; CAST.err = '';
+    try {
+      AndroidApp.castLoad(JSON.stringify({ urls: castUrls(it.url, !!p.live), title: it.title || '', key: it.key || '', live: !!p.live, startMs: p.startMs || 0 }));
+    } catch (e) { toast(T('Could not send to the TV')); return; }
+    toast(T('📺 Playing on {0}', CAST.device || T('the TV')));
+    kidsStartTrack();
+  }
+  function castZap(d) {
+    var p = CAST.pl; if (!p || !p.live || !p.items) return;
+    var n = p.items.length, i = ((p.index || 0) + d + n) % n;
+    var q = {}; Object.keys(p).forEach(function (k) { q[k] = p[k]; });
+    q.index = i; q.startMs = 0;
+    var e = S.by[p.items[i].key]; if (e) { S.lastLive = e.c; addRecent(e.c); }
+    castPlay(q);
+  }
+  // remember where you stopped (films / episodes) – the same way as with the player on the phone
+  function castSavePos(final) {
+    var k = CAST.lastKey;
+    if (!k || !S.data) return;
+    var pos = CAST.lastPos, dur = CAST.lastDur, p = S.data.positions;
+    if (pos <= 0 && !final) return;
+    if (nearEnd(pos, dur)) markWatched(k);
+    if (pos > 60000 && (dur <= 0 || pos < dur - 120000)) p[k] = pos; else if (pos > 0 || final) delete p[k];
+    cwPos(k, p[k] || 0, dur, nearEnd(pos, dur));
+    if (final) { CAST.lastKey = ''; CAST.lastPos = 0; if (S.screen === 'home') renderCW(); kidsStopTrack(); }
+    saveData();
+  }
+  function castBar() {
+    var on = CAST.state === 'connected' || CAST.state === 'connecting';
+    $('cast-bar').classList.toggle('hidden', !on);
+    document.body.classList.toggle('casting', on);
+    if (!on) return;
+    var live = !!CAST.live, vod = CAST.title && !live;
+    $('cb-title').textContent = CAST.title || (CAST.state === 'connecting' ? T('Connecting to the TV…') : T('Choose what to watch'));
+    var st = { playing: T('▶ playing'), paused: T('⏸ paused'), buffering: T('⏳ loading…'), loading: T('⏳ loading…'), ended: T('✓ finished'), idle: '' }[CAST.ps] || '';
+    var sub = '📺 ' + (CAST.device || T('TV')) + (st ? ' · ' + st : '');
+    if (vod && CAST.dur > 0) sub += ' · ' + fmt(CAST.pos) + ' / ' + fmt(CAST.dur);
+    if (CAST.via === 'phone' && CAST.title) sub += ' · ' + T('via this phone – keep it on the Wi-Fi');
+    if (CAST.vol != null) sub += ' · 🔊 ' + CAST.vol + '%';
+    $('cb-sub').textContent = sub;
+    $('cb-prog').classList.toggle('hidden', !(vod && CAST.dur > 0));
+    $('cb-fill').style.width = (CAST.dur > 0 ? Math.min(100, 100 * CAST.pos / CAST.dur) : 0) + '%';
+    var zap = live && CAST.pl && CAST.pl.items && CAST.pl.items.length > 1;
+    $('cb-prev').classList.toggle('off', !zap); $('cb-next').classList.toggle('off', !zap);
+    $('cb-back').classList.toggle('off', !vod); $('cb-fwd').classList.toggle('off', !vod);
+  }
+  function castAct(a) {
+    var c = function (cmd, v) { try { AndroidApp.castControl(cmd, v || 0); } catch (e) { /* */ } };
+    if (a === 'cast-pp') c('pp');
+    else if (a === 'cast-back') c('seek', -10000);
+    else if (a === 'cast-fwd') c('seek', 30000);
+    else if (a === 'cast-prev') castZap(-1);
+    else if (a === 'cast-next') castZap(1);
+    else if (a === 'cast-vdn') c('vol', -5);
+    else if (a === 'cast-vup') c('vol', 5);
+    else if (a === 'cast-stop') {
+      modal({ title: '📺 ' + (CAST.device || T('TV')), list: [{ label: T('⏹ Stop casting'), value: 'off' }, { label: T('⏸ Stop only this video'), value: 'stop' }, { label: T('Close'), value: '' }] })
+        .then(function (v) { if (v === 'off') castDisconnect(); else if (v === 'stop') { castSavePos(true); c('stop'); } });
+    }
+  }
+  function onCast(json) {
+    var o; try { o = JSON.parse(json); } catch (e) { return; }
+    var was = CAST.state;
+    CAST.avail = !!o.avail; CAST.devices = o.devices || []; CAST.state = o.state || 'none';
+    CAST.device = o.device || CAST.device; CAST.ps = o.ps || ''; CAST.vol = o.vol;
+    CAST.title = o.state === 'connected' ? (o.title || '') : ''; CAST.live = !!o.live; CAST.via = o.via || '';
+    CAST.pos = o.pos || 0; CAST.dur = o.dur > 0 ? o.dur : 0;
+    if (o.key && !o.live) {
+      if (o.key !== CAST.lastKey) { castSavePos(true); CAST.lastKey = o.key; }
+      if (o.ps === 'playing' || o.ps === 'paused') { CAST.lastPos = CAST.pos; CAST.lastDur = CAST.dur; }
+      if (o.ps === 'ended') { CAST.lastPos = CAST.lastDur; }
+      if (Date.now() - CAST.saveT > 30000) { CAST.saveT = Date.now(); castSavePos(false); }
+    }
+    if (was === 'connected' && CAST.state === 'none') { castSavePos(true); CAST.pl = null; toast(T('📺 Casting stopped')); }
+    if (was !== 'connected' && CAST.state === 'connected') toast(T('📺 Connected to {0}', CAST.device || T('the TV')));
+    if (o.err && o.err !== CAST.err) {
+      if (o.err === 'connect') modal({ title: T('📺 Play on the TV'), text: T('Could not connect to the TV. Check that it is on and on the same Wi-Fi.') });
+      else if (o.err === 'play') modal({ title: T('📺 Play on the TV'), text: T('The TV cannot play this stream (Google\'s player on the TV does not support every IPTV format). Play it on the phone, or try another channel.') });
+    }
+    CAST.err = o.err || '';
+    castBtns(); castBar();
+  }
+  function castSeekTap(e) {
+    var r = $('cb-prog').getBoundingClientRect();
+    if (!CAST.dur || !r.width) return;
+    var f = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+    try { AndroidApp.castControl('seekTo', Math.round(f * CAST.dur)); } catch (x) { /* */ }
+  }
+
   // ───────────────────────── start ─────────────────────────
   function start() {
     document.body.classList.add(Player.platform);
@@ -3466,6 +3612,7 @@
       setInterval(function () { if (!rxT && !S.full && !S.nativeOn) tvCodePoll(); }, 30000);   // lists sent from far away
       var np = Player.nativePlay;                    // know when the native player is on top
       Player.nativePlay = function (p) {
+        if (castOn()) { castPlay(p); return; }       // 📺 connected to a TV → it plays there
         S.nativeOn = true; saverOff(); kidsStartTrack();
         try { if (p && p.live && p.items) p.items.forEach(function (it) { var e = S.by[it.key]; if (e) it.alts = altsFor(e.c); }); } catch (e) { /* */ }
         return np.apply(Player, arguments);

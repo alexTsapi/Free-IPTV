@@ -270,6 +270,30 @@ var I18N = (function () {
   add('🌙 Playback stops in {0} minutes', '🌙 Η αναπαραγωγή σταματά σε {0} λεπτά', '🌙 Wiedergabe stoppt in {0} Minuten');
   add('🌙 Sleep timer', '🌙 Χρονοδιακόπτης ύπνου', '🌙 Schlaf-Timer');
   add('🌙 Sleep timer off', '🌙 Χρονοδιακόπτης ύπνου κλειστός', '🌙 Schlaf-Timer aus');
+
+  // ── 📺 Google Cast ──
+  add('TV', 'Τηλεόραση', 'Fernseher');
+  add('the TV', 'την τηλεόραση', 'dem Fernseher');
+  add('Now on the TV: {0}', 'Τώρα στην τηλεόραση: {0}', 'Jetzt am Fernseher: {0}');
+  add('Connected. Choose a channel, film or episode – it plays on the TV.', 'Συνδέθηκε. Διάλεξε κανάλι, ταινία ή επεισόδιο – θα παίξει στην τηλεόραση.', 'Verbunden. Wähle Sender, Film oder Folge – es läuft am Fernseher.');
+  add('⏹ Stop casting', '⏹ Τέλος αποστολής στην τηλεόραση', '⏹ Übertragung beenden');
+  add('⏸ Stop only this video', '⏸ Σταμάτα μόνο αυτό το βίντεο', '⏸ Nur dieses Video stoppen');
+  add('📺 Play on the TV', '📺 Παίξε στην τηλεόραση', '📺 Am Fernseher abspielen');
+  add('No TV found. The phone and the TV must be on the same Wi-Fi, and the TV must support Google Cast (Chromecast, Google TV, LG, Samsung 2023+).', 'Δεν βρέθηκε τηλεόραση. Το κινητό και η τηλεόραση πρέπει να είναι στο ίδιο Wi-Fi και η τηλεόραση να έχει Google Cast (Chromecast, Google TV, LG, Samsung 2023+).', 'Kein Fernseher gefunden. Handy und Fernseher müssen im gleichen WLAN sein und der Fernseher muss Google Cast können (Chromecast, Google TV, LG, Samsung ab 2023).');
+  add('Choose the TV. Then everything you start plays there – the phone is the remote.', 'Διάλεξε τηλεόραση. Μετά ό,τι ξεκινάς παίζει εκεί – το κινητό γίνεται τηλεχειριστήριο.', 'Wähle den Fernseher. Dann läuft alles, was du startest, dort – das Handy ist die Fernbedienung.');
+  add('Connecting to the TV…', 'Σύνδεση με την τηλεόραση…', 'Verbinde mit dem Fernseher…');
+  add('Could not send to the TV', 'Δεν στάλθηκε στην τηλεόραση', 'Konnte nicht an den Fernseher senden');
+  add('📺 Playing on {0}', '📺 Παίζει στο {0}', '📺 Läuft auf {0}');
+  add('Choose what to watch', 'Διάλεξε τι θα δεις', 'Wähle, was du sehen willst');
+  add('▶ playing', '▶ παίζει', '▶ läuft');
+  add('⏸ paused', '⏸ σε παύση', '⏸ pausiert');
+  add('⏳ loading…', '⏳ φορτώνει…', '⏳ lädt…');
+  add('✓ finished', '✓ τελείωσε', '✓ zu Ende');
+  add('via this phone – keep it on the Wi-Fi', 'μέσω του κινητού – κράτα το στο Wi-Fi', 'über dieses Handy – im WLAN lassen');
+  add('📺 Casting stopped', '📺 Η αποστολή στην τηλεόραση σταμάτησε', '📺 Übertragung beendet');
+  add('📺 Connected to {0}', '📺 Συνδέθηκε με {0}', '📺 Verbunden mit {0}');
+  add('Could not connect to the TV. Check that it is on and on the same Wi-Fi.', 'Δεν έγινε σύνδεση με την τηλεόραση. Δες ότι είναι ανοιχτή και στο ίδιο Wi-Fi.', 'Keine Verbindung zum Fernseher. Ist er an und im gleichen WLAN?');
+  add("The TV cannot play this stream (Google's player on the TV does not support every IPTV format). Play it on the phone, or try another channel.", 'Η τηλεόραση δεν μπορεί να παίξει αυτό το stream (ο player της Google στην τηλεόραση δεν παίζει όλες τις μορφές IPTV). Δες το στο κινητό ή δοκίμασε άλλο κανάλι.', 'Der Fernseher kann diesen Stream nicht abspielen (Googles Player am Fernseher kann nicht jedes IPTV-Format). Am Handy abspielen oder anderen Sender versuchen.');
   add('🎧 Preferred audio language', '🎧 Προτιμώμενη γλώσσα ήχου', '🎧 Bevorzugte Tonsprache');
   add('🎬 Allowed movie categories', '🎬 Επιτρεπτές κατηγορίες ταινιών', '🎬 Erlaubte Film-Kategorien');
   add('👤 Profiles', '👤 Προφίλ', '👤 Profile');

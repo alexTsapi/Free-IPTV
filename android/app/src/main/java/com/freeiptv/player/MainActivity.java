@@ -86,7 +86,12 @@ public class MainActivity extends Activity {
                         : "window.app && app.onPhonePlaylist(")
                         + JSONObject.quote(json) + ")")));
         localServer.start();
+
+        // 📺 Google Cast (phones / tablets): send what you watch to the TV
+        cast = new CastHelper(this, localServer, this::js);
     }
+
+    private CastHelper cast;
 
     private void js(String code) { if (web != null) web.evaluateJavascript(code, null); }
 
@@ -222,6 +227,7 @@ public class MainActivity extends Activity {
     protected void onDestroy() {
         handler.removeCallbacks(sleepTask);
         try { if (pvPlayer != null) { pvPlayer.stop(); pvPlayer.detachViews(); pvPlayer.release(); } if (pvLib != null) pvLib.release(); } catch (Throwable ignored) { }
+        if (cast != null) cast.release();
         if (localServer != null) localServer.stop();
         super.onDestroy();
     }
@@ -246,10 +252,10 @@ public class MainActivity extends Activity {
     }
 
     @Override
-    protected void onPause() { super.onPause(); stopPreview(); web.onPause(); }
+    protected void onPause() { super.onPause(); stopPreview(); web.onPause(); if (cast != null) cast.onPause(); }
 
     @Override
-    protected void onResume() { super.onResume(); web.onResume(); }
+    protected void onResume() { super.onResume(); web.onResume(); if (cast != null) cast.onResume(); }
 
     /** LAN requests (find / send to other devices) – done here, not in the WebView, which may block local addresses */
     private final java.util.concurrent.ExecutorService netPool = java.util.concurrent.Executors.newFixedThreadPool(48);
@@ -326,6 +332,24 @@ public class MainActivity extends Activity {
 
     /** Methods callable from JavaScript as window.AndroidApp.* */
     private class Bridge {
+        // ───── 📺 Google Cast ─────
+        @JavascriptInterface
+        public boolean castAvailable() { return cast != null && cast.available(); }
+
+        @JavascriptInterface
+        public void castConnect(String id) { runOnUiThread(() -> { if (cast != null) cast.connect(id); }); }
+
+        @JavascriptInterface
+        public void castDisconnect() { runOnUiThread(() -> { if (cast != null) cast.disconnect(); }); }
+
+        /** {"urls":[…],"title","key","live","startMs"} */
+        @JavascriptInterface
+        public void castLoad(String json) { runOnUiThread(() -> { if (cast != null) cast.load(json); }); }
+
+        /** pp | seek (ms, ±) | seekTo (ms) | stop | vol (±percent) */
+        @JavascriptInterface
+        public void castControl(String cmd, double value) { runOnUiThread(() -> { if (cast != null) cast.control(cmd, (long) value); }); }
+
         /** 💬 start looking for subtitles while the user is still choosing (the player then finds them ready) */
         @JavascriptInterface
         public void prefetchSubs(String json) {

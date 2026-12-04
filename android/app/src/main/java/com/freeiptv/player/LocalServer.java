@@ -33,6 +33,8 @@ public class LocalServer {
     private final Context ctx;
     private final Listener listener;
     private final String key;
+    /** random part of the 📺 cast address – only the TV we cast to gets it */
+    private final String castToken = Long.toHexString(new SecureRandom().nextLong() & Long.MAX_VALUE);
     private ServerSocket server;
     private int port = -1;
     private volatile boolean running;
@@ -126,6 +128,14 @@ public class LocalServer {
             }
 
             OutputStream out = s.getOutputStream();
+            if (method.equals("GET") && path.startsWith("/cast/" + castToken + "/p?")) {   // 📺 stream for the TV, through the phone
+                String host = "";
+                for (String l : lines) if (l.toLowerCase(Locale.US).startsWith("host:")) host = l.substring(5).trim();
+                String range = null;
+                for (String l : lines) if (l.toLowerCase(Locale.US).startsWith("range:")) range = l.substring(6).trim();
+                proxy(s, out, path, host, range);
+                return;
+            }
             byte[] wrongKey = "{\"error\":\"Wrong code – check the 4 digits on the TV.\"}".getBytes(StandardCharsets.UTF_8);
             if (method.equals("OPTIONS")) {                       // browsers ask first before a cross-device POST
                 send(out, 204, "text/plain", new byte[0]);
@@ -168,6 +178,124 @@ public class LocalServer {
         }
     }
 
+    // ───── 📺 Google Cast helper: the TV gets the stream through the phone ─────
+    // Google's player on the TV refuses many IPTV servers (they do not allow other web players, "CORS").
+    // Here the phone fetches the stream and passes it on with the permission added. HLS lists (.m3u8) are
+    // rewritten so that every part of the video also comes through the phone.
+    private static final String CAST_MARK = "/p?u=";
+
+    /** the address the TV can use to get url through this phone, or null (no Wi-Fi) */
+    public String proxyUrl(String url) {
+        if (url == null || !(url.startsWith("http://") || url.startsWith("https://")) || isProxy(url)) return null;
+        String ip = localIp();
+        if (ip == null || port < 0) return null;
+        try {
+            return "http://" + ip + ":" + port + "/cast/" + castToken + CAST_MARK + java.net.URLEncoder.encode(url, "UTF-8");
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    public static boolean isProxy(String url) { return url != null && url.contains("/cast/") && url.contains(CAST_MARK); }
+
+    /** the real stream address behind a cast address */
+    public static String originalOf(String url) {
+        if (!isProxy(url)) return url;
+        try {
+            String q = url.substring(url.indexOf(CAST_MARK) + CAST_MARK.length());
+            int amp = q.indexOf('&');
+            return java.net.URLDecoder.decode(amp >= 0 ? q.substring(0, amp) : q, "UTF-8");
+        } catch (Exception e) {
+            return url;
+        }
+    }
+
+    private void proxy(Socket s, OutputStream out, String path, String host, String range) {
+        java.net.HttpURLConnection c = null;
+        try {
+            s.setSoTimeout(0);
+            String u = originalOf(path);
+            int code = 0;
+            for (int hop = 0; hop < 6; hop++) {                 // IPTV servers often answer with redirects
+                c = (java.net.HttpURLConnection) new java.net.URL(u).openConnection(java.net.Proxy.NO_PROXY);
+                c.setInstanceFollowRedirects(false);
+                c.setConnectTimeout(10000);
+                c.setReadTimeout(30000);
+                c.setRequestProperty("User-Agent", "VLC/3.0.20 LibVLC/3.0.20");
+                if (range != null) c.setRequestProperty("Range", range);
+                code = c.getResponseCode();
+                String loc = c.getHeaderField("Location");
+                if (code >= 300 && code < 400 && loc != null) { u = new java.net.URL(new java.net.URL(u), loc).toString(); c.disconnect(); continue; }
+                break;
+            }
+            String type = c.getContentType() == null ? "" : c.getContentType();
+            InputStream up = new java.io.BufferedInputStream(code >= 400 ? c.getErrorStream() : c.getInputStream(), 65536);
+            up.mark(16);
+            byte[] head = new byte[7];
+            int hn = 0, r;
+            while (hn < 7 && (r = up.read(head, hn, 7 - hn)) > 0) hn += r;
+            up.reset();
+            boolean playlist = type.toLowerCase(Locale.US).contains("mpegurl") || u.toLowerCase(Locale.US).contains(".m3u8")
+                    || (hn == 7 && new String(head, StandardCharsets.US_ASCII).equals("#EXTM3U"));
+            String cors = "Access-Control-Allow-Origin: *\r\nAccess-Control-Allow-Headers: *\r\nAccess-Control-Expose-Headers: Content-Length, Content-Range\r\n";
+            if (playlist && code < 400) {
+                ByteArrayOutputStream bo = new ByteArrayOutputStream();
+                byte[] buf = new byte[16384];
+                while ((r = up.read(buf)) > 0 && bo.size() < 4 * 1024 * 1024) bo.write(buf, 0, r);
+                byte[] data = rewrite(bo.toString("UTF-8"), u, "http://" + host + "/cast/" + castToken + CAST_MARK).getBytes(StandardCharsets.UTF_8);
+                String hd = "HTTP/1.1 200 OK\r\nContent-Type: application/vnd.apple.mpegurl\r\nContent-Length: " + data.length
+                        + "\r\n" + cors + "Cache-Control: no-cache\r\nConnection: close\r\n\r\n";
+                out.write(hd.getBytes(StandardCharsets.UTF_8));
+                out.write(data);
+            } else {
+                StringBuilder hd = new StringBuilder("HTTP/1.1 " + code + " " + (code == 206 ? "Partial Content" : code < 400 ? "OK" : "Error") + "\r\n");
+                hd.append("Content-Type: ").append(type.isEmpty() ? "application/octet-stream" : type).append("\r\n");
+                long len = c.getContentLengthLong();
+                if (len >= 0) hd.append("Content-Length: ").append(len).append("\r\n");
+                String cr = c.getHeaderField("Content-Range");
+                if (cr != null) hd.append("Content-Range: ").append(cr).append("\r\n");
+                hd.append("Accept-Ranges: bytes\r\n").append(cors).append("Connection: close\r\n\r\n");
+                out.write(hd.toString().getBytes(StandardCharsets.UTF_8));
+                byte[] buf = new byte[65536];
+                while ((r = up.read(buf)) > 0) out.write(buf, 0, r);
+            }
+            out.flush();
+        } catch (Exception ignored) {
+        } finally {
+            if (c != null) try { c.disconnect(); } catch (Exception ignored) { }
+            try { s.close(); } catch (Exception ignored) { }
+        }
+    }
+
+    /** every address inside an HLS list → through the phone as well */
+    static String rewrite(String m3u, String base, String prefix) {
+        StringBuilder sb = new StringBuilder();
+        java.util.regex.Pattern uri = java.util.regex.Pattern.compile("URI=\"([^\"]+)\"");
+        for (String raw : m3u.split("\n")) {
+            String line = raw.endsWith("\r") ? raw.substring(0, raw.length() - 1) : raw;
+            String t = line.trim();
+            if (t.isEmpty()) { sb.append('\n'); continue; }
+            if (t.startsWith("#")) {
+                java.util.regex.Matcher m = uri.matcher(line);
+                StringBuffer b = new StringBuffer();
+                while (m.find()) m.appendReplacement(b, java.util.regex.Matcher.quoteReplacement("URI=\"" + through(prefix, base, m.group(1)) + "\""));
+                m.appendTail(b);
+                sb.append(b).append('\n');
+            } else {
+                sb.append(through(prefix, base, t)).append('\n');
+            }
+        }
+        return sb.toString();
+    }
+
+    private static String through(String prefix, String base, String rel) {
+        try {
+            return prefix + java.net.URLEncoder.encode(new java.net.URL(new java.net.URL(base), rel).toString(), "UTF-8");
+        } catch (Exception e) {
+            return rel;
+        }
+    }
+
     private byte[] readAsset(String name) throws Exception {
         try (InputStream is = ctx.getAssets().open(name)) {
             ByteArrayOutputStream bo = new ByteArrayOutputStream();
@@ -200,7 +328,7 @@ public class LocalServer {
         String status = code == 200 ? "OK" : code == 204 ? "No Content" : code == 403 ? "Forbidden" : "Not Found";
         String h = "HTTP/1.1 " + code + " " + status + "\r\nContent-Type: " + type + "\r\nContent-Length: " + data.length
                 + "\r\nAccess-Control-Allow-Origin: *\r\nAccess-Control-Allow-Methods: GET, POST, OPTIONS"
-                + "\r\nAccess-Control-Allow-Headers: Content-Type\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n";
+                + "\r\nAccess-Control-Allow-Headers: Content-Type, Range, *\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n";
         out.write(h.getBytes(StandardCharsets.UTF_8));
         out.write(data);
         out.flush();
