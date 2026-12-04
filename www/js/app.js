@@ -10,7 +10,7 @@
   var CHUNK = /Android|Tizen|Web0S|webOS/i.test(navigator.userAgent) ? 60 : 120, RECENT_LIMIT = 60, SEARCH_LIMIT = 1000;
   var BACK_KEYS = [8, 27, 10009, 461], CH_UP = [33, 427], CH_DOWN = [34, 428];
   // ⚠ raise this with every new APK (same as versionName in android/app/build.gradle) – shown top right
-  var APP_VERSION = '1.19';
+  var APP_VERSION = '1.20';
   var ZAP_WINDOW = 200;
   // in-app update: GitHub releases of this repository (the build publishes the APK there)
   var UPDATE_REPO = 'alexTsapi/Free-IPTV';
@@ -288,7 +288,12 @@
     }
     if (a === 'mg-toggle' && MG && +el.getAttribute('data-vi') >= MG.rendered - 10) mgAppend();
     if (S.screen !== 'browse') return;
-    if (a === 'ep') S.epIdx = +el.getAttribute('data-i');        // 💬 subtitles are searched for this episode
+    if (a === 'ep') {
+      S.epIdx = +el.getAttribute('data-i');                       // 💬 subtitles are searched for this episode
+      var se0 = S.seasons && S.seasons[S.season];
+      if (S.selected && se0 && se0.episodes[S.epIdx]) prefetchSubs(S.selected, se0.episodes[S.epIdx]);
+    }
+    if (a === 'i-play' || a === 'i-resume') prefetchSubs(S.selected, null);
     if (a === 'cat' && !S.edit && !S.move) {
       clearTimeout(catT);
       catT = setTimeout(function () {
@@ -2396,6 +2401,7 @@
     $('i-plot').textContent = info.plot || info.description || '';
     var big = info.movie_image || info.cover_big || info.cover;
     if (big) setPoster(big);
+    if (!series) prefetchSubs(c, null);
     if (series) {
       S.seasons = res.seasons;
       $('i-seasons').innerHTML = res.seasons.map(function (s, i) {
@@ -2577,6 +2583,8 @@
       S.epCtx = ep ? { c: c, seasons: S.seasons, si: S.season, i: S.seasons[S.season].episodes.indexOf(ep) } : null;
       S.playing = c; S.kind = 'vod'; S.posKey = pk;
       cwStart(c, ep, pk, url);
+      prefetchSubs(c, ep, true);
+      if (ep && S.seasons && S.seasons[S.season]) { var nx = S.seasons[S.season].episodes[S.seasons[S.season].episodes.indexOf(ep) + 1]; if (nx) setTimeout(function () { prefetchSubs(c, nx, true); }, 20000); }
       S.vodTitle = ep ? c.name + ' · S' + S.seasons[S.season].season + ' ' + ep.label : c.name;
       addRecent(c);
       if (android) {
@@ -2661,6 +2669,17 @@
       q: { query: cleanTitle(info.name || info.o_name || c.name), tmdb: info.tmdb_id || info.tmdb || '', year: yr ? yr[0] : '' } };
   }
   // 💬 films / episodes: find subtitles by themselves in the background (on unless switched off)
+  // the app already searches while you choose: the player then finds the subtitles ready
+  var pfT = null;
+  function prefetchSubs(c, ep, now) {
+    var lang = autoSubLang();
+    if (!lang || !c || !(window.AndroidApp && AndroidApp.prefetchSubs)) return;
+    clearTimeout(pfT);
+    var go = function () {
+      try { var q = subQuery(c, ep); q.lang = lang; AndroidApp.prefetchSubs(JSON.stringify(q)); } catch (e) { /* older app */ }
+    };
+    if (now) go(); else pfT = setTimeout(go, 1200);
+  }
   function autoSubLang() {
     var sl = settings().subLang;
     if (settings().autoSubs === 'off' || sl === 'off') return '';

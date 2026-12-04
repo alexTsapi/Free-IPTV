@@ -326,6 +326,20 @@ public class MainActivity extends Activity {
 
     /** Methods callable from JavaScript as window.AndroidApp.* */
     private class Bridge {
+        /** 💬 start looking for subtitles while the user is still choosing (the player then finds them ready) */
+        @JavascriptInterface
+        public void prefetchSubs(String json) {
+            try {
+                JSONObject q = new JSONObject(json);
+                java.util.List<String> names = new java.util.ArrayList<>();
+                names.add(q.optString("query", ""));
+                org.json.JSONArray al = q.optJSONArray("alts");
+                if (al != null) for (int i = 0; i < al.length(); i++) names.add(al.optString(i));
+                if (names.get(0).isEmpty() || q.optString("lang", "").isEmpty()) return;
+                SubSearch.prefetch(names, q.optString("year", ""), q.optInt("season", 0), q.optInt("episode", 0), q.optString("lang"));
+            } catch (Throwable ignored) { }
+        }
+
         /** a short message that also shows above the player (🔔 reminders) */
         @JavascriptInterface
         public void notify(String text) {

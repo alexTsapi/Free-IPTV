@@ -43,6 +43,65 @@ public final class SubSearch {
     private SubSearch() { }
 
     // ─────────────────────────── search ───────────────────────────
+    // ───────── 💬 automatic subtitles: searched early (while choosing the episode) and kept ready ─────────
+    /** one search for one film / episode in one language; filled in the background */
+    public static final class Job {
+        public volatile boolean searched = false, done = false;
+        public final List<Result> results = Collections.synchronizedList(new ArrayList<>());
+        public final Map<Result, String> texts = new java.util.concurrent.ConcurrentHashMap<>();   // downloaded, UTF-8
+        public final long started = System.currentTimeMillis();
+    }
+
+    private static final Object GS_LOCK = new Object();
+    private static final Map<String, Job> JOBS = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final java.util.concurrent.ExecutorService POOL = java.util.concurrent.Executors.newFixedThreadPool(8);
+
+    public static String jobKey(String query, int season, int episode, String lang) {
+        return query.toLowerCase(Locale.ROOT) + "|" + season + "|" + episode + "|" + lang;
+    }
+
+    /** starts (once) the search + download of the best candidates; returns at once */
+    public static Job prefetch(List<String> titles, String year, int season, int episode, String lang) {
+        String k = jobKey(titles.isEmpty() ? "" : titles.get(0), season, episode, lang);
+        Job old = JOBS.get(k);
+        if (old != null && System.currentTimeMillis() - old.started < 3 * 3600000L) return old;
+        Job j = new Job();
+        JOBS.put(k, j);
+        if (JOBS.size() > 30) for (String x : new ArrayList<>(JOBS.keySet())) if (JOBS.size() > 20) JOBS.remove(x);
+        POOL.execute(() -> {
+            try {
+                List<Result> found = searchAll(titles, year, season, episode, lang);
+                for (Result r : found) if (lang.equalsIgnoreCase(r.lang)) j.results.add(r);
+            } catch (Throwable ignored) { }
+            j.searched = true;
+            List<Result> top;
+            synchronized (j.results) { top = new ArrayList<>(j.results.subList(0, Math.min(6, j.results.size()))); }
+            if (top.isEmpty()) { j.done = true; return; }
+            java.util.concurrent.CountDownLatch left = new java.util.concurrent.CountDownLatch(top.size());
+            for (Result r : top) POOL.execute(() -> {                         // all candidates at the same time
+                try {
+                    byte[] b = download(r, season, episode);
+                    j.texts.put(r, new String(utf8(b, r.lang), StandardCharsets.UTF_8));
+                } catch (Throwable ignored) { }
+                left.countDown();
+            });
+            try { left.await(60, java.util.concurrent.TimeUnit.SECONDS); } catch (InterruptedException ignored) { }
+            j.done = true;
+        });
+        return j;
+    }
+
+    /** old Greek / Western subtitle files are not UTF-8 */
+    public static byte[] utf8(byte[] b, String lang) {
+        try {
+            StandardCharsets.UTF_8.newDecoder().onMalformedInput(java.nio.charset.CodingErrorAction.REPORT).decode(java.nio.ByteBuffer.wrap(b));
+            return b;
+        } catch (Exception notUtf8) {
+            try { return new String(b, "el".equals(lang) ? "windows-1253" : "windows-1252").getBytes(StandardCharsets.UTF_8); }
+            catch (Exception e) { return b; }
+        }
+    }
+
     /** tries every name the film / series is known by, and shorter forms of it, until something is found */
     public static List<Result> searchAll(List<String> titles, String year, int season, int episode, String langs) {
         List<String> tries = new ArrayList<>();
@@ -291,6 +350,7 @@ public final class SubSearch {
     public static byte[] download(Result r, int season, int episode) throws Exception {
         byte[] data;
         if ("GreekSubs".equals(r.source)) {
+          synchronized (GS_LOCK) {           // the site's download code is valid for one page view only: one at a time
             Map<String, String> jar = new HashMap<>();
             if (!r.c.isEmpty()) jar.put("PHPSESSID", r.c);
             // the download code changes on every page view: read the page again just before downloading
@@ -310,6 +370,7 @@ public final class SubSearch {
                         + URLEncoder.encode(outName.toLowerCase(Locale.US), "UTF-8") + "&dll=1";
                 data = http("POST", dll, body, dll, jar);
             }
+          }
         } else if ("Subtitles.gr".equals(r.source)) {
             data = http("GET", SG_DL + r.a, null, SG, null);
         } else {

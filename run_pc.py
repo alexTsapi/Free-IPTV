@@ -169,19 +169,19 @@ class PhoneServer(QObject):
 #  VLC player window with control bar (live: zapping, VOD: seek / resume)
 # ════════════════════════════════════════════════════════════════════
 LABELS = {
-    "en": {"autosub": "Subtitles switched on automatically", "backup": "⚠ Channel not answering – trying a backup source", "info": "ℹ Signal", "multi": "▣ 2 channels", "pick2": "Second channel", "multihelp": "◀ ▶ picks the sound · ▲▼ changes channel · Esc closes the second", "sync": "⏱ Subtitle timing", "earlier": "Earlier", "later": "Later", "reset": "Reset", "fixed": "timing fixed automatically", "audio": "🎧 Audio", "subs": "💬 Subtitles", "off": "Off", "load": "📂 Load subtitle file…", "none": "No tracks",
+    "en": {"autosearch": "Looking for subtitles…", "autonone": "No subtitles found", "autosub": "Subtitles switched on automatically", "backup": "⚠ Channel not answering – trying a backup source", "info": "ℹ Signal", "multi": "▣ 2 channels", "pick2": "Second channel", "multihelp": "◀ ▶ picks the sound · ▲▼ changes channel · Esc closes the second", "sync": "⏱ Subtitle timing", "earlier": "Earlier", "later": "Later", "reset": "Reset", "fixed": "timing fixed automatically", "audio": "🎧 Audio", "subs": "💬 Subtitles", "off": "Off", "load": "📂 Load subtitle file…", "none": "No tracks",
            "err": "⚠ This stream could not be played\n(offline, or account limit reached)", "subfiles": "Subtitles",
            "prev": "Previous channel", "next": "Next channel", "pause": "Play / pause", "back": "Back 10 s",
            "fwd": "Forward 30 s", "full": "Fullscreen", "close": "Close (Esc)", "vol": "Volume",
            "last": "Previous channel (←)", "noprev": "No previous channel",
            "online": "🌐 Search subtitles on the internet", "searching": "🌐 Searching subtitles…", "notfound": "No subtitles found on the internet"},
-    "el": {"autosub": "Υπότιτλοι μπήκαν αυτόματα", "backup": "⚠ Το κανάλι δεν απαντά – δοκιμάζω εφεδρική πηγή", "info": "ℹ Σήμα", "multi": "▣ 2 κανάλια", "pick2": "Δεύτερο κανάλι", "multihelp": "◀ ▶ αλλάζει ποιο ακούγεται · ▲▼ αλλάζει κανάλι · Esc κλείνει το δεύτερο", "sync": "⏱ Συγχρονισμός υποτίτλων", "earlier": "Νωρίτερα", "later": "Αργότερα", "reset": "Μηδενισμός", "fixed": "διορθώθηκε αυτόματα ο χρόνος", "audio": "🎧 Ήχος", "subs": "💬 Υπότιτλοι", "off": "Κλειστό", "load": "📂 Φόρτωση αρχείου υποτίτλων…", "none": "Δεν υπάρχουν",
+    "el": {"autosearch": "Ψάχνω υπότιτλους…", "autonone": "Δεν βρέθηκαν υπότιτλοι", "autosub": "Υπότιτλοι μπήκαν αυτόματα", "backup": "⚠ Το κανάλι δεν απαντά – δοκιμάζω εφεδρική πηγή", "info": "ℹ Σήμα", "multi": "▣ 2 κανάλια", "pick2": "Δεύτερο κανάλι", "multihelp": "◀ ▶ αλλάζει ποιο ακούγεται · ▲▼ αλλάζει κανάλι · Esc κλείνει το δεύτερο", "sync": "⏱ Συγχρονισμός υποτίτλων", "earlier": "Νωρίτερα", "later": "Αργότερα", "reset": "Μηδενισμός", "fixed": "διορθώθηκε αυτόματα ο χρόνος", "audio": "🎧 Ήχος", "subs": "💬 Υπότιτλοι", "off": "Κλειστό", "load": "📂 Φόρτωση αρχείου υποτίτλων…", "none": "Δεν υπάρχουν",
            "err": "⚠ Αυτή η ροή δεν παίζει\n(εκτός λειτουργίας ή όριο συνδέσεων)", "subfiles": "Υπότιτλοι",
            "prev": "Προηγούμενο κανάλι", "next": "Επόμενο κανάλι", "pause": "Αναπαραγωγή / παύση", "back": "Πίσω 10″",
            "fwd": "Μπροστά 30″", "full": "Πλήρης οθόνη", "close": "Κλείσιμο (Esc)", "vol": "Ένταση",
            "last": "Προηγούμενο κανάλι (←)", "noprev": "Δεν υπάρχει προηγούμενο κανάλι",
            "online": "🌐 Αναζήτηση υποτίτλων στο internet", "searching": "🌐 Ψάχνω υπότιτλους…", "notfound": "Δεν βρέθηκαν υπότιτλοι στο internet"},
-    "de": {"autosub": "Untertitel automatisch eingeschaltet", "backup": "⚠ Sender antwortet nicht – versuche Ersatzquelle", "info": "ℹ Signal", "multi": "▣ 2 Sender", "pick2": "Zweiter Sender", "multihelp": "◀ ▶ wählt den Ton · ▲▼ wechselt Sender · Esc schließt den zweiten", "sync": "⏱ Untertitel synchronisieren", "earlier": "Früher", "later": "Später", "reset": "Zurücksetzen", "fixed": "Timing automatisch korrigiert", "audio": "🎧 Ton", "subs": "💬 Untertitel", "off": "Aus", "load": "📂 Untertiteldatei laden…", "none": "Keine Spuren",
+    "de": {"autosearch": "Suche Untertitel…", "autonone": "Keine Untertitel gefunden", "autosub": "Untertitel automatisch eingeschaltet", "backup": "⚠ Sender antwortet nicht – versuche Ersatzquelle", "info": "ℹ Signal", "multi": "▣ 2 Sender", "pick2": "Zweiter Sender", "multihelp": "◀ ▶ wählt den Ton · ▲▼ wechselt Sender · Esc schließt den zweiten", "sync": "⏱ Untertitel synchronisieren", "earlier": "Früher", "later": "Später", "reset": "Zurücksetzen", "fixed": "Timing automatisch korrigiert", "audio": "🎧 Ton", "subs": "💬 Untertitel", "off": "Aus", "load": "📂 Untertiteldatei laden…", "none": "Keine Spuren",
            "err": "⚠ Dieser Stream kann nicht abgespielt werden\n(offline oder Verbindungslimit erreicht)", "subfiles": "Untertitel",
            "prev": "Vorheriger Sender", "next": "Nächster Sender", "pause": "Abspielen / Pause", "back": "10 s zurück",
            "fwd": "30 s vor", "full": "Vollbild", "close": "Schließen (Esc)", "vol": "Lautstärke",
@@ -462,23 +462,24 @@ class SubSearch:
     def download(cls, r, season=0, episode=0):
         op, jar = cls._opener()
         if r["source"] == "GreekSubs":
-            ck = {"Cookie": "PHPSESSID=" + r["sess"]} if r["sess"] else {}
-            dll = r["dll"]
-            try:          # the code changes on every page view – read the page again right before
-                sec = cls._sec(cls._get(op, r["frame"], referer=r["frame"], extra=ck).decode("utf-8", "replace"))
-                if sec:
-                    dll = re.sub(r"/[^/]+$", "/" + sec, dll)
-            except Exception:
-                pass
-            data = cls._get(op, dll, referer=r["frame"], extra=ck)
-            if cls.looks_html(data):
-                init = data.decode("utf-8", "replace")
-                uid = re.search(r'<input[^>]*name="uid"[^>]*value="([^"]*)"', init)
-                outn = re.search(r'<input[^>]*name="output"[^>]*value="([^"]*)"', init)
-                body = urllib.parse.urlencode({"langcode": "el", "uid": uid.group(1) if uid else r["ref"],
-                                               "output": (outn.group(1) if outn else r["label"] + ".srt").lower(), "dll": "1"}).encode()
-                ck["Origin"] = cls.GS.rstrip("/")
-                data = cls._get(op, dll, data=body, referer=dll, extra=ck)
+            with cls.GS_LOCK:           # the download code is valid for one page view only: one at a time
+                ck = {"Cookie": "PHPSESSID=" + r["sess"]} if r["sess"] else {}
+                dll = r["dll"]
+                try:          # the code changes on every page view – read the page again right before
+                    sec = cls._sec(cls._get(op, r["frame"], referer=r["frame"], extra=ck).decode("utf-8", "replace"))
+                    if sec:
+                        dll = re.sub(r"/[^/]+$", "/" + sec, dll)
+                except Exception:
+                    pass
+                data = cls._get(op, dll, referer=r["frame"], extra=ck)
+                if cls.looks_html(data):
+                    init = data.decode("utf-8", "replace")
+                    uid = re.search(r'<input[^>]*name="uid"[^>]*value="([^"]*)"', init)
+                    outn = re.search(r'<input[^>]*name="output"[^>]*value="([^"]*)"', init)
+                    body = urllib.parse.urlencode({"langcode": "el", "uid": uid.group(1) if uid else r["ref"],
+                                                   "output": (outn.group(1) if outn else r["label"] + ".srt").lower(), "dll": "1"}).encode()
+                    ck["Origin"] = cls.GS.rstrip("/")
+                    data = cls._get(op, dll, data=body, referer=dll, extra=ck)
         elif r["source"] == "Subtitles.gr":
             data = cls._get(op, cls.SG_DL + r["id"], referer=cls.SG)
         else:
@@ -544,6 +545,45 @@ class SubSearch:
             return [(str(f.relative_to(out)), f.read_bytes()) for f in out.rglob("*") if f.is_file()]
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
+
+    # ── 💬 automatic subtitles: searched early and kept ready (all candidates downloaded at the same time) ──
+    JOBS = {}
+    GS_LOCK = threading.Lock()
+
+    @classmethod
+    def prefetch(cls, titles, year, season, episode, lang):
+        k = "%s|%s|%s|%s" % ((titles[0] if titles else "").lower(), season, episode, lang)
+        job = cls.JOBS.get(k)
+        if job and time.time() - job["t"] < 3 * 3600:
+            return job
+        job = {"t": time.time(), "searched": False, "done": False, "texts": {}}
+        cls.JOBS[k] = job
+
+        def run():
+            try:
+                found = [r for r in cls.search_all(titles, year, season, episode, lang) if (r.get("lang") or "").lower() == lang]
+            except Exception:
+                found = []
+            job["searched"] = True
+
+            def dl(r):
+                try:
+                    data = cls.download(r, season, episode)
+                    try:
+                        txt = data.decode("utf-8")
+                    except UnicodeDecodeError:
+                        txt = data.decode("cp1253" if lang == "el" else "cp1252", "replace")
+                    job["texts"][id(r)] = (r, txt)
+                except Exception:
+                    pass
+            th = [threading.Thread(target=dl, args=(r,), daemon=True) for r in found[:6]]
+            for t in th:
+                t.start()
+            for t in th:
+                t.join(60)
+            job["done"] = True
+        threading.Thread(target=run, daemon=True).start()
+        return job
 
     # ── which downloaded subtitle fits this video (ends just before the video's end credits, same 720p/1080p) ──
     @classmethod
@@ -966,50 +1006,47 @@ class PlayerWindow(QWidget):
         return False
 
     def _auto_subs(self):
-        if self.done or self._has_own_sub(self.auto_sub_lang):
+        if self.done:
             return
         q, lang = self.subq or {}, self.auto_sub_lang
-        length = self.mp.get_length()
-        try:
-            w, h = self.mp.video_get_size(0)
-        except Exception:
-            h = 0
-        res = "2160p" if h >= 1800 else "1080p" if h >= 900 else "720p" if h >= 650 else "576p" if h >= 500 else "480p" if h else ""
         key = self._cur_key()
         cached = Path(tempfile.gettempdir()) / ("freeiptv-auto-%x.srt" % (hash(key + lang) & 0xffffffff))
         if cached.exists() and cached.stat().st_size > 50 and key:
-            self.sub_ready.emit(str(cached), "💬 auto")
+            QTimer.singleShot(1500, lambda: (not self._has_own_sub(lang)) and self.sub_ready.emit(str(cached), "💬 " + self.L.get("autosub", "")))
             return
+        titles = [q.get("query", "")] + list(q.get("alts") or [])
+        job = SubSearch.prefetch(titles, str(q.get("year") or ""), int(q.get("season") or 0), int(q.get("episode") or 0), lang)
+        self.osd("💬 " + self.L.get("autosearch", "…"), 2500)
 
         def work():
-            try:
-                found = SubSearch.search_all([q.get("query", "")] + list(q.get("alts") or []), str(q.get("year") or ""),
-                                             int(q.get("season") or 0), int(q.get("episode") or 0), lang)
-                mine = [r for r in found if (r.get("lang") or "").lower() == lang]
-                mine.sort(key=lambda r: (SubSearch.res_tag(r["label"]) != res, -r["dl"]))
-                best, best_score, best_label = None, -10 ** 9, ""
-                for r in mine[:6]:
-                    if self.done:
-                        return
-                    try:
-                        data = SubSearch.download(r, int(q.get("season") or 0), int(q.get("episode") or 0))
-                        try:
-                            txt = data.decode("utf-8")
-                        except UnicodeDecodeError:
-                            txt = data.decode("cp1253" if lang == "el" else "cp1252", "replace")
-                        sc = SubSearch.fit_score(txt, r["label"], length, res, r["dl"])
-                        if sc > best_score:
-                            best, best_score, best_label = txt, sc, r["label"]
-                        if sc >= 110:
-                            break
-                    except Exception:
+            t0, seen, best, best_score, best_label = time.time(), set(), None, -10 ** 9, ""
+            while not self.done and time.time() - t0 < 90:
+                length = self.mp.get_length()
+                if (not length or length <= 0) and time.time() - t0 < 12:
+                    time.sleep(0.3)
+                    continue
+                try:
+                    w, h = self.mp.video_get_size(0)
+                except Exception:
+                    h = 0
+                res = "2160p" if h >= 1800 else "1080p" if h >= 900 else "720p" if h >= 650 else "576p" if h >= 500 else "480p" if h else ""
+                for rid, (r, txt) in list(job["texts"].items()):
+                    if rid in seen:
                         continue
-                if best is None:
+                    seen.add(rid)
+                    sc = SubSearch.fit_score(txt, r["label"], length, res, r["dl"])
+                    if sc > best_score:
+                        best, best_score, best_label = txt, sc, r["label"]
+                if best is not None and (best_score >= 100 or job["done"]):
+                    if not self._has_own_sub(lang):
+                        cached.write_text(SubSearch.fix_drift(best, length), encoding="utf-8")
+                        self.sub_ready.emit(str(cached), "💬 " + self.L.get("autosub", "auto") + "\n" + best_label)
                     return
-                cached.write_text(SubSearch.fix_drift(best, length), encoding="utf-8")
-                self.sub_ready.emit(str(cached), "💬 " + self.L.get("autosub", "auto") + "\n" + best_label)
-            except Exception:
-                pass
+                if job["done"] and not job["texts"]:
+                    break
+                time.sleep(0.25)
+            if not self.done:
+                self.sub_ready.emit("", "💬 " + self.L.get("autonone", ""))
         threading.Thread(target=work, daemon=True).start()
 
     def _pause_for_subs(self):
@@ -1165,7 +1202,7 @@ class PlayerWindow(QWidget):
         self.last_good = 0
         if not self.live and self.auto_sub_lang and self.subq and not self.subs and not self.auto_done:
             self.auto_done = True
-            QTimer.singleShot(7000, self._auto_subs)
+            QTimer.singleShot(300, self._auto_subs)            # starts together with the picture
         if not self.live:
             for sub in self.subs:           # subtitles found online (zip from Podnapisi → .srt)
                 threading.Thread(target=self._load_online_sub, args=(sub,), daemon=True).start()
@@ -1343,6 +1380,17 @@ class Bridge(QObject):
         self.net_done.connect(self.win.js)
 
     @Slot(str)
+    def prefetchSubs(self, js):
+        """💬 start looking for subtitles while the user is still choosing"""
+        try:
+            q = json.loads(js)
+            if q.get("query") and q.get("lang"):
+                SubSearch.prefetch([q["query"]] + list(q.get("alts") or []), str(q.get("year") or ""),
+                                   int(q.get("season") or 0), int(q.get("episode") or 0), q["lang"])
+        except Exception:
+            pass
+
+    @Slot(str)
     def notify(self, text):
         """🔔 reminders: shown on top of the player too"""
         pw = getattr(self.win, "player_win", None)
@@ -1498,6 +1546,7 @@ class MainWindow(QMainWindow):
     sleepTimer: function (m) { if (window.__pc) window.__pc.sleepTimer(m | 0); },
     installUpdate: function (u) { if (window.__pc) window.__pc.installUpdate(u); },
     notify: function (t) { if (window.__pc) window.__pc.notify(String(t)); },
+    prefetchSubs: function (j) { if (window.__pc) window.__pc.prefetchSubs(String(j)); },
     probe: function (id, u, t) { if (window.__pc) window.__pc.probe(id, u, t | 0); else setTimeout(function () { window.app && app.onNet(id, -4, '0'); }, 300); },
     net: function (id, m, u, b, t) { if (window.__pc) window.__pc.net(id, m, u, b || '', t | 0); else setTimeout(function () { window.app && app.onNet(id, -4, 'not ready'); }, 300); },
     versionCode: function () { return 0; }
