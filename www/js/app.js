@@ -10,7 +10,7 @@
   var CHUNK = /Android|Tizen|Web0S|webOS/i.test(navigator.userAgent) ? 60 : 120, RECENT_LIMIT = 60, SEARCH_LIMIT = 1000;
   var BACK_KEYS = [8, 27, 10009, 461], CH_UP = [33, 427], CH_DOWN = [34, 428];
   // ⚠ raise this with every new APK (same as versionName in android/app/build.gradle) – shown top right
-  var APP_VERSION = '1.17';
+  var APP_VERSION = '1.18';
   var ZAP_WINDOW = 200;
   // in-app update: GitHub releases of this repository (the build publishes the APK there)
   var UPDATE_REPO = 'alexTsapi/Free-IPTV';

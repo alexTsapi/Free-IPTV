@@ -444,15 +444,29 @@ public class VlcPlayerActivity extends Activity {
 
     // ───── 🌐 subtitles from the internet (GreekSubs, Subtitles.gr, Podnapisi), chosen inside the player ─────
 
+    private boolean pausedForSubs = false;
+
+    /** the film / episode waits while subtitles are searched and chosen */
+    private void pauseForSubs() {
+        try { if (mp != null && mp.isPlaying()) { mp.pause(); pausedForSubs = true; } } catch (Throwable ignored) { }
+    }
+
+    private void resumeAfterSubs() {
+        if (!pausedForSubs) return;
+        pausedForSubs = false;
+        try { if (mp != null && !finished) mp.play(); } catch (Throwable ignored) { }
+    }
+
     private void onlineSearch() {
-        message(t("searching"), 60000);
+        pauseForSubs();
+        message("⏸ " + t("searching"), 60000);
         new Thread(() -> {
             List<String> names = new ArrayList<>();
             names.add(subQ);
             names.addAll(subAlts);
             final List<SubSearch.Result> res = SubSearch.searchAll(names, subYear, subSeason, subEpisode, subLangsQ);
             runOnUiThread(() -> {
-                if (res.isEmpty()) { message(t("notfound"), 3500); return; }
+                if (res.isEmpty()) { message(t("notfound"), 3500); resumeAfterSubs(); return; }
                 message("", 1);
                 String[] labels = new String[res.size()];
                 for (int i = 0; i < labels.length; i++) {
@@ -462,6 +476,7 @@ public class VlcPlayerActivity extends Activity {
                 new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
                         .setTitle(t("subs"))
                         .setItems(labels, (dlg, which) -> { loadFoundSub(res.get(which)); hideSystemUi(); })
+                        .setOnCancelListener(d -> { resumeAfterSubs(); hideSystemUi(); })    // BACK: no subtitle chosen
                         .show();
             });
         }).start();
@@ -515,9 +530,10 @@ public class VlcPlayerActivity extends Activity {
                         }
                         message("💬 ✔ " + r.label + (fixed ? "\n⏱ " + t("fixed") : ""), 3000);
                     } catch (Throwable ignored) { }
+                    resumeAfterSubs();                 // the subtitle is on: the film goes on
                 });
             } catch (Throwable t) {
-                runOnUiThread(() -> message("💬 ✖ " + r.source, 2500));
+                runOnUiThread(() -> { message("💬 ✖ " + r.source, 2500); resumeAfterSubs(); });
             }
         }).start();
     }

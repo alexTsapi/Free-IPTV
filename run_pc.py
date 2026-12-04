@@ -915,9 +915,28 @@ class PlayerWindow(QWidget):
         menu.exec(button.mapToGlobal(button.rect().topLeft()) - QPoint(0, menu.sizeHint().height()))
         self.setFocus()
 
+    def _pause_for_subs(self):
+        """the film / episode waits while subtitles are searched and chosen"""
+        self.subs_paused = False
+        try:
+            if self.mp.is_playing():
+                self.mp.set_pause(1)
+                self.subs_paused = True
+        except Exception:
+            pass
+
+    def _resume_after_subs(self):
+        if getattr(self, "subs_paused", False) and not self.done:
+            self.subs_paused = False
+            try:
+                self.mp.set_pause(0)
+            except Exception:
+                pass
+
     def online_subtitles(self):
-        """Podnapisi.net: free, no key – tries title+year, title, shorter title"""
-        self.osd(self.L["searching"], 30000)
+        """GreekSubs, Subtitles.gr, Podnapisi: free, no key"""
+        self._pause_for_subs()
+        self.osd("⏸ " + self.L["searching"], 30000)
         q = self.subq
 
         def work():
@@ -930,6 +949,7 @@ class PlayerWindow(QWidget):
     def _show_found_subs(self, found):
         if not found:
             self.osd(self.L["notfound"], 3500)
+            self._resume_after_subs()
             return
         self.osd("", 1)
         menu = QMenu(self)
@@ -937,7 +957,9 @@ class PlayerWindow(QWidget):
         for s in found:
             a = menu.addAction("%s · %s · %s%s" % (s["lang"].upper(), s["source"], s["label"], ("   ⬇%d" % s["dl"]) if s["dl"] else ""))
             a.triggered.connect(lambda _=False, s=s: threading.Thread(target=self._load_found_sub, args=(s,), daemon=True).start())
-        menu.exec(self.mapToGlobal(QPoint(self.width() // 2 - 200, self.height() // 4)))
+        chosen = menu.exec(self.mapToGlobal(QPoint(self.width() // 2 - 200, self.height() // 4)))
+        if chosen is None:                      # closed without choosing
+            self._resume_after_subs()
         self.setFocus()
 
     def _apply_found_sub(self, path, msg):
@@ -949,6 +971,7 @@ class PlayerWindow(QWidget):
             except Exception:
                 msg = "💬 ✖"
         self.osd(msg, 3000)
+        self._resume_after_subs()
 
     def _cur_key(self):
         try:
