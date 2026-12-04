@@ -11,6 +11,7 @@ import android.os.Looper;
 import android.provider.Settings;
 import android.view.View;
 import android.view.WindowManager;
+import android.widget.FrameLayout;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
@@ -18,12 +19,17 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
 import org.json.JSONObject;
+import org.videolan.libvlc.LibVLC;
+import org.videolan.libvlc.Media;
+import org.videolan.libvlc.MediaPlayer;
+import org.videolan.libvlc.util.VLCVideoLayout;
 
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.util.ArrayList;
 
 /**
  * Hosts the shared HTML/JS app (assets/www) in a WebView.
@@ -68,18 +74,75 @@ public class MainActivity extends Activity {
         web.setBackgroundColor(0xFF0E1016);
         web.setFocusable(true);
         web.setFocusableInTouchMode(true);
-        setContentView(web);
+        root = new FrameLayout(this);
+        root.addView(web, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        setContentView(root);
         web.requestFocus(View.FOCUS_DOWN);
         web.loadUrl("file:///android_asset/www/index.html");
 
         // phone → TV over the local Wi-Fi (QR code on the Playlists screen)
         localServer = new LocalServer(this, (type, json) -> runOnUiThread(() -> js(
-                (type.equals("restore") ? "window.app && app.onPhoneRestore(" : "window.app && app.onPhonePlaylist(")
+                (type.equals("restore") ? "window.app && app.onPhoneRestore(" : type.equals("share") ? "window.app && app.onShare && app.onShare("
+                        : "window.app && app.onPhonePlaylist(")
                         + JSONObject.quote(json) + ")")));
         localServer.start();
     }
 
     private void js(String code) { if (web != null) web.evaluateJavascript(code, null); }
+
+    // ───── live preview: a small VLC player laid over the preview box of the web page ─────
+    private FrameLayout root, pvBox;
+    private LibVLC pvLib;
+    private MediaPlayer pvPlayer;
+    private boolean previewing = false;
+
+    private void startPreview(String url, int x, int y, int w, int h) {
+        try {
+            if (pvLib == null) {
+                ArrayList<String> a = new ArrayList<>();
+                a.add("--network-caching=1500");
+                a.add("--http-reconnect");
+                a.add("--no-sub-autodetect-file");
+                pvLib = new LibVLC(this, a);
+                pvPlayer = new MediaPlayer(pvLib);
+                pvBox = new FrameLayout(this);
+                pvBox.setBackgroundColor(0xFF000000);
+                pvBox.setFocusable(false);
+                VLCVideoLayout layout = new VLCVideoLayout(this);
+                layout.setFocusable(false);
+                pvBox.addView(layout, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+                root.addView(pvBox, new FrameLayout.LayoutParams(Math.max(w, 2), Math.max(h, 2)));
+                // TextureView (last true): drawn in the normal view order, so it really is on top of the web page
+                pvPlayer.attachViews(layout, null, false, true);
+                pvPlayer.setEventListener(ev -> {
+                    if (ev.type == MediaPlayer.Event.EncounteredError) js("window.app && app.onPreviewError && app.onPreviewError()");
+                    else if (ev.type == MediaPlayer.Event.Playing) js("window.app && app.onPreviewPlaying && app.onPreviewPlaying()");
+                });
+            }
+            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(Math.max(w, 2), Math.max(h, 2));
+            lp.leftMargin = x;
+            lp.topMargin = y;
+            pvBox.setLayoutParams(lp);
+            pvBox.setVisibility(View.VISIBLE);
+            Media m = new Media(pvLib, Uri.parse(url));
+            m.setHWDecoderEnabled(true, false);
+            m.addOption(":network-caching=1500");
+            m.addOption(":http-user-agent=VLC/3.0.20 LibVLC/3.0.20");
+            pvPlayer.setMedia(m);
+            m.release();
+            pvPlayer.play();
+            previewing = true;
+            web.requestFocus();
+        } catch (Throwable t) {
+            js("window.app && app.onPreviewError && app.onPreviewError()");
+        }
+    }
+
+    private void stopPreview() {
+        previewing = false;
+        if (pvPlayer != null) { try { pvPlayer.stop(); } catch (Throwable ignored) { } }
+        if (pvBox != null) pvBox.setVisibility(View.GONE);
+    }
 
     // ───── update: download the new APK from GitHub and open Android's installer ─────
     private volatile boolean downloading = false;
@@ -158,6 +221,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         handler.removeCallbacks(sleepTask);
+        try { if (pvPlayer != null) { pvPlayer.stop(); pvPlayer.detachViews(); pvPlayer.release(); } if (pvLib != null) pvLib.release(); } catch (Throwable ignored) { }
         if (localServer != null) localServer.stop();
         super.onDestroy();
     }
@@ -182,7 +246,7 @@ public class MainActivity extends Activity {
     }
 
     @Override
-    protected void onPause() { super.onPause(); web.onPause(); }
+    protected void onPause() { super.onPause(); stopPreview(); web.onPause(); }
 
     @Override
     protected void onResume() { super.onResume(); web.onResume(); }
@@ -197,10 +261,24 @@ public class MainActivity extends Activity {
                 try { mode = new JSONObject(payload).optString("player", ""); } catch (Exception ignored) { }
                 // built-in VLC (default) or built-in ExoPlayer – everything is inside the app
                 Class<?> target = mode.equals("exo") ? PlayerActivity.class : VlcPlayerActivity.class;
+                stopPreview();                // one stream at a time (many IPTV accounts allow only 1 connection)
                 Intent i = new Intent(MainActivity.this, target);
                 PAYLOAD = payload;            // in memory – an Intent extra fails above ~1 MB (big channel lists)
                 startActivityForResult(i, REQ_PLAY);
             });
+        }
+
+        /** live preview inside the box at x,y (w × h, real screen pixels) */
+        @JavascriptInterface
+        public void preview(String url, int x, int y, int w, int h) { runOnUiThread(() -> startPreview(url, x, y, w, h)); }
+
+        @JavascriptInterface
+        public void previewStop() { runOnUiThread(MainActivity.this::stopPreview); }
+
+        /** hide / show the preview picture (e.g. under a dialog) – the sound keeps playing */
+        @JavascriptInterface
+        public void previewShow(boolean show) {
+            runOnUiThread(() -> { if (pvBox != null) pvBox.setVisibility(show && previewing ? View.VISIBLE : View.INVISIBLE); });
         }
 
         @JavascriptInterface

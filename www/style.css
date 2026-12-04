@@ -227,3 +227,7 @@ body.kids #b-edit, body.kids #b-manage { display: none; }
 .ct.ok { color: #7ee2a0; font-weight: 700; }
 
 .btn.upd { margin-left: 0.8rem; padding: 0.35rem 0.9rem; font-size: 1rem; }
+
+/* live preview: the native picture covers the box; the text below stays */
+#preview.pv-on .pv-empty { visibility: hidden; }
+#preview.pv-err { outline: 2px solid #c0392b; }

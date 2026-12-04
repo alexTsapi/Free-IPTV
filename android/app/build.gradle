@@ -10,8 +10,8 @@ android {
         applicationId "com.freeiptv.player"
         minSdk 21
         targetSdk 34
-        versionCode 11
-        versionName "1.8"
+        versionCode 12
+        versionName "1.9"
         ndk {
             // TVs, boxes and phones are ARM; x86_64 for emulators / a few boxes. Keeps the APK smaller.
             abiFilters 'armeabi-v7a', 'arm64-v8a', 'x86_64'

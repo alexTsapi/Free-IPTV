@@ -63,7 +63,8 @@ public class VlcPlayerActivity extends Activity {
     private int prevIndex = -1;            // ⇄ previous channel
     private boolean started = false;
     private String audioLang = "", subLang = "";
-    private int cacheMs = 0;               // video kept in advance (ms) – bigger = fewer stops, slower start
+    private int cacheMs = 0;
+    private final ArrayList<String> subUrls = new ArrayList<>();   // subtitles found online (VOD)               // video kept in advance (ms) – bigger = fewer stops, slower start
 
     // ───────────── texts ─────────────
     private String t(String key) {
@@ -95,6 +96,11 @@ public class VlcPlayerActivity extends Activity {
             audioLang = p.optString("audioLang", "");
             subLang = p.optString("subLang", "");
             cacheMs = p.optInt("cacheMs", 0);
+            JSONArray sa = p.optJSONArray("subs");
+            if (sa != null) for (int k = 0; k < sa.length(); k++) {
+                JSONObject so = sa.optJSONObject(k);
+                if (so != null && !so.optString("url").isEmpty()) subUrls.add(so.optString("url"));
+            }
             JSONArray arr = p.getJSONArray("items");
             for (int i = 0; i < arr.length(); i++) {
                 JSONObject it = arr.getJSONObject(i);
@@ -293,11 +299,15 @@ public class VlcPlayerActivity extends Activity {
         m.addOption(":http-reconnect");
         if (fromMs > 0) m.addOption(":start-time=" + (fromMs / 1000.0));
         if (!audioLang.isEmpty()) m.addOption(":audio-language=" + langCodes(audioLang));
-        if ("off".equals(subLang)) m.addOption(":no-spu");
+        if ("off".equals(subLang) && (live || subUrls.isEmpty())) m.addOption(":no-spu");
         else if (!subLang.isEmpty()) m.addOption(":sub-language=" + langCodes(subLang));
         mp.setMedia(m);
         m.release();
         mp.play();
+        // subtitles downloaded from the internet (film / episode): added on top of the stream's own
+        if (!live) for (String su : subUrls) {
+            try { mp.addSlave(0 /* subtitle */, Uri.parse(su), true); } catch (Throwable ignored) { }
+        }
         titleView.setText(title());
         message(title(), 3500);
     }

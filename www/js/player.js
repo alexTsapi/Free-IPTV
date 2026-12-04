@@ -133,6 +133,18 @@ var Player = (function () {
     else if (mode === 'html5') h5Play(url, o);
   }
 
+  // subtitles for the browser player (WebVTT text)
+  function addSubtitle(vtt, label) {
+    if (mode !== 'html5' || !video) return false;
+    [].slice.call(video.querySelectorAll('track')).forEach(function (t) { t.parentNode.removeChild(t); });
+    var tr = document.createElement('track');
+    tr.kind = 'subtitles'; tr.label = label || 'Subtitles'; tr.default = true;
+    tr.src = URL.createObjectURL(new Blob([vtt], { type: 'text/vtt' }));
+    video.appendChild(tr);
+    setTimeout(function () { try { video.textTracks[video.textTracks.length - 1].mode = 'showing'; } catch (e) { /* */ } }, 300);
+    return true;
+  }
+
   function stop() {
     if (mode === 'tizen') tzClose();
     else if (mode === 'html5') h5Cleanup();
@@ -224,5 +236,5 @@ var Player = (function () {
 
   return { platform: platform, mode: function () { return mode; }, init: init, on: on, play: play, stop: stop,
     togglePause: togglePause, paused: paused, time: time, duration: duration, seek: seek, setRect: setRect,
-    setVolume: setVolume, tracks: tracks, selectTrack: selectTrack, nativePlay: nativePlay };
+    setVolume: setVolume, tracks: tracks, selectTrack: selectTrack, nativePlay: nativePlay, addSubtitle: addSubtitle };
 })();

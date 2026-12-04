@@ -127,7 +127,17 @@ public class LocalServer {
 
             OutputStream out = s.getOutputStream();
             byte[] wrongKey = "{\"error\":\"Wrong code – check the 4 digits on the TV.\"}".getBytes(StandardCharsets.UTF_8);
-            if (method.equals("GET") && (path.equals("/") || path.startsWith("/?"))) {
+            if (method.equals("OPTIONS")) {                       // browsers ask first before a cross-device POST
+                send(out, 204, "text/plain", new byte[0]);
+            } else if (method.equals("GET") && path.startsWith("/api/hello")) {
+                // another device of the same app on the Wi-Fi looks for receivers
+                String name = (android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL).trim();
+                send(out, 200, "application/json", ("{\"app\":\"FreeIPTV\",\"name\":" + org.json.JSONObject.quote(name) + "}").getBytes(StandardCharsets.UTF_8));
+            } else if (method.equals("POST") && path.startsWith("/api/share")) {
+                // playlists sent from another device: the TV shows a question, nothing changes without "Accept"
+                listener.onMessage("share", new String(body, 0, off, StandardCharsets.UTF_8));
+                send(out, 200, "application/json", "{\"ok\":true}".getBytes(StandardCharsets.UTF_8));
+            } else if (method.equals("GET") && (path.equals("/") || path.startsWith("/?"))) {
                 send(out, 200, "text/html; charset=utf-8", readAsset("www/phone.html"));
             } else if (method.equals("GET") && (path.equals("/backup") || path.startsWith("/backup?"))) {
                 send(out, 200, "text/html; charset=utf-8", readAsset("www/backup.html"));
@@ -187,9 +197,10 @@ public class LocalServer {
     }
 
     private static void send(OutputStream out, int code, String type, byte[] data) throws Exception {
-        String status = code == 200 ? "OK" : code == 403 ? "Forbidden" : "Not Found";
+        String status = code == 200 ? "OK" : code == 204 ? "No Content" : code == 403 ? "Forbidden" : "Not Found";
         String h = "HTTP/1.1 " + code + " " + status + "\r\nContent-Type: " + type + "\r\nContent-Length: " + data.length
-                + "\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n";
+                + "\r\nAccess-Control-Allow-Origin: *\r\nAccess-Control-Allow-Methods: GET, POST, OPTIONS"
+                + "\r\nAccess-Control-Allow-Headers: Content-Type\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n";
         out.write(h.getBytes(StandardCharsets.UTF_8));
         out.write(data);
         out.flush();

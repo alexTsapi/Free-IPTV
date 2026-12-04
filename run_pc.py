@@ -81,14 +81,24 @@ class PhoneServer(QObject):
                 self.send_header("Content-Type", ctype)
                 self.send_header("Content-Length", str(len(body)))
                 self.send_header("Cache-Control", "no-store")
+                self.send_header("Access-Control-Allow-Origin", "*")
+                self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+                self.send_header("Access-Control-Allow-Headers", "Content-Type")
                 self.end_headers()
                 self.wfile.write(body)
+
+            def do_OPTIONS(self):
+                self._send(204, "text/plain", b"")
 
             def _query(self, name):
                 from urllib.parse import urlparse, parse_qs
                 return (parse_qs(urlparse(self.path).query).get(name) or [""])[0]
 
             def do_GET(self):
+                if self.path.startswith("/api/hello"):
+                    import platform
+                    return self._send(200, "application/json",
+                                      json.dumps({"app": "FreeIPTV", "name": "PC " + (platform.node() or "")}).encode())
                 if self.path == "/" or self.path.startswith("/?"):
                     self._send(200, "text/html; charset=utf-8", (WWW / "phone.html").read_bytes())
                 elif self.path == "/backup" or self.path.startswith("/backup?"):
@@ -112,10 +122,14 @@ class PhoneServer(QObject):
                     self._send(404, "text/plain", b"Not found")
 
             def do_POST(self):
+                n = min(int(self.headers.get("Content-Length") or 0), 40 * 1024 * 1024)
+                if self.path.startswith("/api/share"):
+                    # playlists from another device – the app asks before taking them
+                    server_self.received.emit("share", self.rfile.read(n).decode("utf-8", "replace"))
+                    return self._send(200, "application/json", b'{"ok":true}')
                 kind = "playlist" if self.path.startswith("/api/push") else "restore" if self.path.startswith("/api/restore") else None
                 if not kind:
                     return self._send(404, "text/plain", b"Not found")
-                n = min(int(self.headers.get("Content-Length") or 0), 40 * 1024 * 1024)
                 try:
                     data = json.loads(self.rfile.read(n).decode("utf-8"))
                 except Exception:
@@ -214,6 +228,7 @@ class PlayerWindow(QWidget):
         self.audio_lang = payload.get("audioLang") or ""
         self.sub_lang = payload.get("subLang") or ""
         self.cache_ms = int(payload.get("cacheMs") or (3000 if self.live else 12000))
+        self.sub_urls = [x.get("url") for x in (payload.get("subs") or []) if isinstance(x, dict) and x.get("url")]
         self.done = False
         self.bound = False
         self.seeking = False
@@ -450,7 +465,7 @@ class PlayerWindow(QWidget):
         media.add_option(":network-caching=%d" % self.cache_ms)
         if self.audio_lang:
             media.add_option(":audio-language=" + LANG_CODES.get(self.audio_lang, self.audio_lang))
-        if self.sub_lang == "off":
+        if self.sub_lang == "off" and (self.live or not self.sub_urls):
             media.add_option(":no-spu")
         elif self.sub_lang:
             media.add_option(":sub-language=" + LANG_CODES.get(self.sub_lang, self.sub_lang))
@@ -458,6 +473,12 @@ class PlayerWindow(QWidget):
             media.add_option(":start-time=%.1f" % (start_ms / 1000.0))
         self.mp.set_media(media)
         self.mp.play()
+        if not self.live:
+            for su in self.sub_urls:        # subtitles found online
+                try:
+                    self.mp.add_slave(vlc.MediaSlaveType.subtitle, su, True)
+                except Exception:
+                    pass
         self.lbl_title.setText(self.title())
         self.setWindowTitle("%s — %s" % (self.title(), APP_NAME))
         self.show_bar()
@@ -584,6 +605,18 @@ class Bridge(QObject):
     def exit(self):
         self.win.close()
 
+    @Slot(str, int, int, int, int)
+    def preview(self, url, x, y, w, h):
+        self.win.preview_start(url, x, y, w, h)
+
+    @Slot()
+    def previewStop(self):
+        self.win.preview_stop()
+
+    @Slot(bool)
+    def previewShow(self, show):
+        self.win.preview_show(show)
+
     @Slot(str)
     def setBackup(self, data):
         self.win.phone.backup_json = data
@@ -611,7 +644,9 @@ class MainWindow(QMainWindow):
         self.phone = PhoneServer()
         self.phone.start()
         self.phone.received.connect(lambda kind, j: self.js(
-            ("window.app && app.onPhoneRestore(%s)" if kind == "restore" else "window.app && app.onPhonePlaylist(%s)") % json.dumps(j)))
+            ("window.app && app.onPhoneRestore(%s)" if kind == "restore"
+             else "window.app && app.onShare && app.onShare(%s)" if kind == "share"
+             else "window.app && app.onPhonePlaylist(%s)") % json.dumps(j)))
         self.sleep_timer = QTimer(self)
         self.sleep_timer.setSingleShot(True)
         self.sleep_timer.timeout.connect(self._sleep_now)
@@ -657,6 +692,9 @@ class MainWindow(QMainWindow):
     play: function (j) { if (window.__pc) window.__pc.play(j); },
     exit: function () { if (window.__pc) window.__pc.exit(); else window.close(); },
     setBackup: function (j) { if (window.__pc) window.__pc.setBackup(j); },
+    preview: function (u, x, y, w, h) { if (window.__pc) window.__pc.preview(u, x | 0, y | 0, w | 0, h | 0); },
+    previewStop: function () { if (window.__pc) window.__pc.previewStop(); },
+    previewShow: function (s) { if (window.__pc) window.__pc.previewShow(!!s); },
     sleepTimer: function (m) { if (window.__pc) window.__pc.sleepTimer(m | 0); },
     installUpdate: function (u) { if (window.__pc) window.__pc.installUpdate(u); },
     versionCode: function () { return 0; }
@@ -702,11 +740,58 @@ class MainWindow(QMainWindow):
             return
         if self.vlc_inst is None:
             self.vlc_inst = vlc.Instance("--network-caching=2500", "--no-video-title-show", "--quiet")
+        self.preview_stop()                     # one stream at a time
         if self.player_win is not None:
             self.player_win.close()
         self.player_win = PlayerWindow(self.vlc_inst, data)
         self.player_win.finished.connect(self._player_done)
         self.player_win.showFullScreen()
+
+    # ---------- live preview: a small VLC picture on top of the preview box ----------
+    def preview_start(self, url, x, y, w, h):
+        if vlc is None:
+            return
+        if self.vlc_inst is None:
+            self.vlc_inst = vlc.Instance("--network-caching=2500", "--no-video-title-show", "--quiet")
+        if getattr(self, "pv_frame", None) is None:
+            self.pv_frame = QFrame(self.view)
+            self.pv_frame.setAttribute(Qt.WA_NativeWindow)
+            self.pv_frame.setStyleSheet("background:#000;")
+            self.pv_frame.setFocusPolicy(Qt.NoFocus)
+            self.pv_mp = self.vlc_inst.media_player_new()
+            wid = int(self.pv_frame.winId())
+            if sys.platform.startswith("win"):
+                self.pv_mp.set_hwnd(wid)
+            elif sys.platform == "darwin":
+                self.pv_mp.set_nsobject(wid)
+            else:
+                self.pv_mp.set_xwindow(wid)
+            try:
+                self.pv_mp.video_set_mouse_input(False)
+                self.pv_mp.video_set_key_input(False)
+            except Exception:
+                pass
+        z = self.view.zoomFactor() or 1.0
+        self.pv_frame.setGeometry(int(x * z), int(y * z), max(2, int(w * z)), max(2, int(h * z)))
+        self.pv_frame.show()
+        self.pv_frame.raise_()
+        m = self.vlc_inst.media_new(url)
+        m.add_option(":http-user-agent=" + USER_AGENT)
+        m.add_option(":network-caching=1500")
+        self.pv_mp.set_media(m)
+        self.pv_mp.play()
+        self.pv_on = True
+        self.view.setFocus()
+
+    def preview_stop(self):
+        self.pv_on = False
+        if getattr(self, "pv_frame", None) is not None:
+            self.pv_mp.stop()
+            self.pv_frame.hide()
+
+    def preview_show(self, show):
+        if getattr(self, "pv_frame", None) is not None:
+            self.pv_frame.setVisible(bool(show) and getattr(self, "pv_on", False))
 
     def _player_done(self, result):
         self.player_win = None
@@ -715,6 +800,7 @@ class MainWindow(QMainWindow):
         self.view.setFocus()
 
     def closeEvent(self, e):
+        self.preview_stop()
         if self.player_win is not None:
             self.player_win.close()
         self.phone.stop()

@@ -10,10 +10,12 @@
   var CHUNK = /Android|Tizen|Web0S|webOS/i.test(navigator.userAgent) ? 60 : 120, RECENT_LIMIT = 60, SEARCH_LIMIT = 1000;
   var BACK_KEYS = [8, 27, 10009, 461], CH_UP = [33, 427], CH_DOWN = [34, 428];
   // ⚠ raise this with every new APK (same as versionName in android/app/build.gradle) – shown top right
-  var APP_VERSION = '1.8';
+  var APP_VERSION = '1.9';
   var ZAP_WINDOW = 200;
   // in-app update: GitHub releases of this repository (the build publishes the APK there)
   var UPDATE_REPO = 'alexTsapi/Free-IPTV';
+  // OpenSubtitles.com API key of this app (free: opensubtitles.com → API consumers). Can also be typed in Settings.
+  var OS_API_KEY = '';
   var LANGS = [['el', 'Ελληνικά'], ['en', 'English'], ['de', 'Deutsch'], ['fr', 'Français'], ['it', 'Italiano'], ['es', 'Español'], ['tr', 'Türkçe']];
   function langName(v) { var l = LANGS.filter(function (x) { return x[0] === v; })[0]; return l ? l[1] : v; }
   var DEFAULT_SETTINGS = { pin: '0000', liveFormat: 'auto', lang: 'auto', player: 'vlc' };
@@ -283,6 +285,7 @@
     }
     if (a === 'mg-toggle' && MG && +el.getAttribute('data-vi') >= MG.rendered - 10) mgAppend();
     if (S.screen !== 'browse') return;
+    if (a === 'ep') S.epIdx = +el.getAttribute('data-i');        // 💬 subtitles are searched for this episode
     if (a === 'cat' && !S.edit && !S.move) {
       clearTimeout(catT);
       catT = setTimeout(function () {
@@ -292,6 +295,10 @@
     } else if (a === 'item') {
       var i = +el.getAttribute('data-i');
       if (i >= S.rendered - 8 && S.rendered < S.list.length) appendItems();
+      if (S.section === 'live' && !S.edit && previewMode() === 'focus' && canPreview()) {
+        clearTimeout(pvT);
+        pvT = setTimeout(function () { if (Nav.cur === el && S.list[i] && S.pv !== S.list[i]) startPreview(S.list[i]); }, 1100);
+      }
       if (S.section !== 'live' && !S.edit && !isMobile()) {
         clearTimeout(infoT);
         infoT = setTimeout(function () { if (S.list[i] && S.selected !== S.list[i]) showInfo(S.list[i]); }, 350);
@@ -306,6 +313,7 @@
 
   // ───────────────────────── screens ─────────────────────────
   function showScreen(name, focusEl) {
+    if (name !== 'browse') stopPreview();
     S.screen = name;
     ['home', 'playlists', 'add', 'browse', 'settings', 'manage'].forEach(function (n) { $('s-' + n).classList.toggle('active', n === name); });
     if (name === 'home') renderHome();
@@ -383,6 +391,7 @@
     return new Promise(function (res) {
       if (M.resolve) { var r0 = M.resolve; M.resolve = null; r0(null); }
       M.resolve = res; M.opts = o; if (!modalOpen()) M.prev = Nav.cur;
+      pvShow(false);
       $('m-title').textContent = o.title || '';
       if (o.html) $('m-text').innerHTML = o.html; else $('m-text').textContent = o.text || '';
       $('m-text').classList.toggle('hidden', !o.text && !o.html);
@@ -410,6 +419,7 @@
   function closeModal(v) {
     if (!modalOpen()) return;
     $('modal').classList.add('hidden');
+    pvShow(true);
     $('m-input').blur();
     var r = M.resolve; M.resolve = null; M.opts = null;
     if (M.prev && visible(M.prev)) Nav.focus(M.prev); else Nav.reset();
@@ -598,10 +608,10 @@
   // ───────────────────────── backup / restore (phone ⇄ TV over Wi-Fi, no account) ─────────────────────────
   // What is kept: playlists (logins), settings, favorites, recently watched, resume points, the order / names /
   // hidden / locked state of categories and channels. Channel links are NOT stored – they come back from the provider.
-  function buildBackup() {
+  function buildBackup(noSettings) {
     saveData(true); saveAll(true);
     var out = { app: 'FreeIPTV', ver: 1, created: new Date().toISOString(), appVersion: APP_VERSION,
-      settings: S.meta.settings, active: S.meta.active, playlists: [] };
+      settings: noSettings ? null : S.meta.settings, active: S.meta.active, playlists: [] };
     return S.meta.items.reduce(function (p, it) {
       return p.then(function () {
         return Promise.all([Core.store.get('st_' + it.id), Core.store.get('pl_' + it.id)]).then(function (r) {
@@ -638,12 +648,14 @@
         '</span></div></div>' });
     })['catch'](function (e) { toast(T('Error: {0}', e && e.message || e)); });
   }
-  function restoreBackup(json) {
+  function restoreBackup(json, share) {
     var b;
     try { b = typeof json === 'string' ? JSON.parse(json) : json; if (b && b.data) b = typeof b.data === 'string' ? JSON.parse(b.data) : b.data; } catch (e) { b = null; }
     if (!b || b.app !== 'FreeIPTV' || !b.playlists) { toast(T('This is not a Free IPTV Player backup file.')); return; }
     var when = (b.created || '').slice(0, 10);
-    confirmBox(T('📱 Restore backup?'), T('Backup from {0} with {1} playlist(s). Playlists with the same login are replaced, the others stay.', when, b.playlists.length), T('Restore'))
+    (share ? confirmBox(T('📥 Lists from {0}', b.from || T('another device')),
+        T('{0} playlist(s) with their categories, order and favorites. Accept? Playlists with the same login are replaced, the others stay.', b.playlists.length), T('Accept'))
+      : confirmBox(T('📱 Restore backup?'), T('Backup from {0} with {1} playlist(s). Playlists with the same login are replaced, the others stay.', when, b.playlists.length), T('Restore')))
       .then(function (ok) {
         if (!ok) return;
         flushPending();
@@ -670,18 +682,88 @@
           ps.push(Core.store.set('pl_' + id, { groups: groups }));
           ps.push(Core.store.set('st_' + id, p.state || {}));
         });
-        if (b.settings) Object.keys(b.settings).forEach(function (k) { S.meta.settings[k] = b.settings[k]; });
+        if (b.settings && !share) Object.keys(b.settings).forEach(function (k) { S.meta.settings[k] = b.settings[k]; });
         I18N.set(S.meta.settings.lang);
         return Promise.all(ps).then(function () {
           S.data = null;
           S.meta.active = activeId || (S.meta.items[0] && S.meta.items[0].id) || null;
           saveMeta();
           closeModal();
-          toast(T('✔ Backup restored – loading the channels…'));
+          toast(share ? T('✔ Lists received – loading the channels…') : T('✔ Backup restored – loading the channels…'));
           if (S.meta.active) activatePlaylist(S.meta.active, true); else showScreen('playlists');
         });
       });
   }
+  // ───── send my lists to another device of the app on the same Wi-Fi (TV, box, phone, tablet, PC) ─────
+  function xhr(method, url, body, timeout) {
+    return new Promise(function (res, rej) {
+      var r = new XMLHttpRequest();
+      r.open(method, url, true);
+      r.timeout = timeout || 15000;
+      r.onload = function () { if (r.status >= 200 && r.status < 300) { try { res(JSON.parse(r.responseText)); } catch (e) { res({}); } } else rej(new Error('HTTP ' + r.status)); };
+      r.onerror = r.ontimeout = function () { rej(new Error('no answer')); };
+      if (body != null) { r.setRequestHeader('Content-Type', 'application/json'); r.send(body); } else r.send();
+    });
+  }
+  function findDevices(progress) {
+    var me = /^http:\/\/([\d.]+):(\d+)/.exec((LAN && LAN.url) || '');
+    if (!me) return Promise.resolve([]);
+    var parts = me[1].split('.'), base = parts.slice(0, 3).join('.') + '.', mine = me[1];
+    var targets = [], found = [], done = 0;
+    for (var h = 1; h < 255; h++) [8099, 8100].forEach(function (p) { if (base + h !== mine || String(p) !== me[2]) targets.push(base + h + ':' + p); });
+    return new Promise(function (res) {
+      var next = 0, running = 0;
+      var pump = function () {
+        while (running < 48 && next < targets.length) {
+          var t = targets[next++]; running++;
+          (function (t) {
+            xhr('GET', 'http://' + t + '/api/hello', null, 1500).then(function (d) {
+              if (d && d.app === 'FreeIPTV' && t.split(':')[0] !== mine) found.push({ addr: t, name: d.name || t });
+            }, function () { /* nobody there */ }).then(function () {
+              running--; done++;
+              if (progress) progress(done, targets.length, found.length);
+              if (done === targets.length) res(found); else pump();
+            });
+          })(t);
+        }
+      };
+      pump();
+    });
+  }
+  function sendToDevice() {
+    LAN = lanInfo();
+    if (!LAN) { modal({ title: T('📤 Send my lists'), text: T('This works in the Android app and the PC app, with both devices on the same Wi-Fi.') }); return; }
+    modal({ title: T('📤 Send my lists'), text: T('Searching the Wi-Fi for TVs and phones with the app open…') });
+    var myName = '';
+    xhr('GET', LAN.url + '/api/hello', null, 2000).then(function (d) { myName = d.name || ''; }, function () { /* */ });
+    findDevices(function (d, all, n) {
+      if (modalOpen() && M.opts && !M.opts.list) $('m-text').textContent = T('Searching the Wi-Fi for TVs and phones with the app open…') + '  ' + Math.round(d * 100 / all) + '%  ·  ' + T('{0} found', n);
+    }).then(function (list) {
+      if (!modalOpen()) return;                                // the user cancelled
+      var opts = list.map(function (d) { return { label: '📺 ' + d.name + '   (' + d.addr.split(':')[0] + ')', value: d.addr }; });
+      opts.push({ label: T('✍ Type the address shown on the other device'), value: '__type' });
+      modal({ title: T('📤 Send my lists to…'), text: list.length ? T('The app must be open on the other device.') : T('No device found. Open the app on the other device (same Wi-Fi) and try again.'), list: opts })
+        .then(function (addr) {
+          if (!addr) return;
+          if (addr === '__type') {
+            askText(T('Address on the other device (Playlists screen), e.g. 192.168.1.20:8099'), '').then(function (a) {
+              a = String(a || '').replace(/^https?:\/\//, '').replace(/\/.*$/, '').trim();
+              if (a) { if (a.indexOf(':') < 0) a += ':8099'; doSend(a, myName); }
+            });
+          } else doSend(addr, myName);
+        });
+    });
+  }
+  function doSend(addr, myName) {
+    toast(T('📤 Sending…'));
+    buildBackup(true).then(function (json) {
+      var b = JSON.parse(json); b.from = myName || T('another device');
+      return xhr('POST', 'http://' + addr + '/api/share', JSON.stringify(b), 60000);
+    }).then(function () {
+      modal({ title: T('✔ Sent'), text: T('Now press «Accept» on the other device.') });
+    }, function (e) { modal({ title: T('📤 Not sent'), text: T('The other device did not answer ({0}). Is the app open there and on the same Wi-Fi?', e && e.message || e) }); });
+  }
+
   function flushPending() { if (S.data && S.meta.active) { saveData(true); saveAll(true); } }
 
   // ───────────────────────── settings ─────────────────────────
@@ -729,6 +811,25 @@
     AndroidApp.installUpdate(UPD.url);
   }
 
+  function osSettings() {
+    var st = settings();
+    modal({ title: T('🌐 Online subtitles (OpenSubtitles)'),
+      text: T('Subtitles are searched on OpenSubtitles.com. The app needs a free API key (opensubtitles.com → API consumers). An account is optional: without it 5 downloads per day, with it 20.'),
+      list: [{ label: T('🔑 API key') + ': ' + (osKey() ? '••••' + osKey().slice(-4) : T('not set')), value: 'key' },
+        { label: T('👤 Account (optional)') + ': ' + (st.osUser || T('none')), value: 'acc' },
+        { label: T('Languages') + ': ' + langsForSubs() + '  (' + T('from «Preferred subtitles»') + ')', value: 'lang' }] })
+      .then(function (v) {
+        if (v === 'key') askText(T('OpenSubtitles API key'), st.osKey || '').then(function (k) { if (k != null) { st.osKey = String(k).trim(); saveMeta(); renderSettings(); } });
+        else if (v === 'acc') askText(T('OpenSubtitles username (empty = none)'), st.osUser || '').then(function (u) {
+          if (u == null) return;
+          st.osUser = String(u).trim(); osToken = null;
+          if (!st.osUser) { st.osPass = ''; saveMeta(); renderSettings(); return; }
+          askText(T('OpenSubtitles password'), '').then(function (p) { st.osPass = p || ''; saveMeta(); renderSettings(); });
+        });
+        else if (v === 'lang') settingAction('set-slang');
+      });
+  }
+
   function guardKids(fn) { if (!kidsMode()) { fn(); return; } askPin().then(function (ok) { if (ok) fn(); }); }
 
   function renderSettings() {
@@ -751,6 +852,8 @@
     $('v-slang').textContent = sl === 'off' ? T('Off') : sl ? langName(sl) : T('Automatic');
     $('v-epg').textContent = settings().listEpg === 'off' ? T('Off') : T('On');
     $('v-next').textContent = settings().autoNext === 'off' ? T('Off') : T('On');
+    $('v-os').textContent = osKey() ? T('Ready') : T('API key needed');
+    $('v-preview').textContent = { focus: T('On stop'), ok: T('On OK'), off: T('Off') }[previewMode()];
     $('v-buffer').textContent = { normal: T('Normal'), large: T('Large'), max: T('Maximum') }[settings().buffer || 'normal'];
     $('v-sleep').textContent = S.sleepAt ? sleepLeft() : T('Off');
   }
@@ -806,6 +909,10 @@
       modal({ title: T('⏳ Buffer (against stuttering)'), text: T('More buffer = fewer stops, but the start takes a few seconds longer.'),
         list: bl.map(function (x) { return { label: (x[0] === cb ? '✓ ' : '') + x[1], value: x[0] }; }) })
         .then(function (v) { if (v) { settings().buffer = v; saveMeta(); renderSettings(); } });
+    } else if (a === 'set-preview') {
+      var cpv = previewMode(), pl = [['focus', T('When I stop on a channel (1 s)')], ['ok', T('When I press OK (OK again = full screen)')], ['off', T('Off – OK opens full screen')]];
+      modal({ title: T('📺 Live TV preview on the right'), list: pl.map(function (x) { return { label: (x[0] === cpv ? '✓ ' : '') + x[1], value: x[0] }; }) })
+        .then(function (v) { if (v) { settings().preview = v; saveMeta(); renderSettings(); } });
     } else if (a === 'set-next') {
       settings().autoNext = settings().autoNext === 'off' ? 'on' : 'off'; saveMeta(); renderSettings();
     } else if (a === 'set-epg') {
@@ -918,6 +1025,7 @@
 
   function openSection(sec) {
     if (!S.data || !S.data.groups.length) { toast(T('Add or load a playlist first')); showScreen('playlists'); return; }
+    if (sec !== 'live') stopPreview();
     S.section = sec; S.edit = false; S.cur = null; S.selected = null; S.move = null;
     $('b-title').textContent = SECTIONS[sec][0] + '  ' + T(SECTIONS[sec][1]);
     $('s-browse').classList.toggle('vod', sec !== 'live');
@@ -1199,7 +1307,8 @@
     if (!c) return;
     if (S.edit) { itemMenu(c); return; }
     if (S.section === 'live') {
-      if (S.playing === c && S.kind === 'live' && !android) goFull();
+      if (android && canPreview() && previewMode() !== 'off' && S.pv !== c) { clearTimeout(pvT); startPreview(c); }
+      else if (S.playing === c && S.kind === 'live' && !android) goFull();
       else playLive(c);
     } else if (c.series_id && !c.url) {
       S.wantDetail = true; S.epIdx = 0;
@@ -1320,7 +1429,7 @@
     $('i-title').textContent = T('Choose a title');
     $('i-meta').textContent = ''; $('i-plot').textContent = '';
     $('i-poster').removeAttribute('src');
-    ['i-play', 'i-resume', 'i-fav'].forEach(function (id) { $(id).classList.add('hidden'); });
+    ['i-play', 'i-resume', 'i-fav', 'i-subs'].forEach(function (id) { $(id).classList.add('hidden'); });
     $('i-seasons').innerHTML = ''; $('i-eps').innerHTML = '';
   }
 
@@ -1349,6 +1458,7 @@
     $('i-meta').textContent = ''; $('i-plot').textContent = '';
     setPoster(c.logo);
     $('i-play').classList.toggle('hidden', series);
+    $('i-subs').classList.remove('hidden');          // 💬 subtitles online: movies and series
     $('i-fav').classList.remove('hidden');
     var pos = S.data.positions[c.key];
     $('i-resume').classList.toggle('hidden', series || !pos);
@@ -1368,6 +1478,7 @@
 
   function fillInfo(c, res, series) {
     var info = res.info || {}, meta = [];
+    S.info = info;
     [['releasedate', ''], ['releaseDate', ''], ['genre', ''], ['duration', '⏱ '], ['rating', '★ ']].forEach(function (k) {
       var v = info[k[0]];
       if (v && String(v) !== '0' && meta.indexOf(k[1] + v) < 0) meta.push(k[1] + v);
@@ -1418,6 +1529,39 @@
       return b.base + '/live/' + b.u + '/' + b.p + '/' + c.stream_id + '.' + f;
     }
     return c.url;
+  }
+
+  // ───── live preview on the right (Android: a small built-in VLC on top of the box; other devices: the mini player) ─────
+  var pvT = null;
+  function previewMode() { return settings().preview || 'focus'; }
+  function canPreview() {
+    if (isMobile()) return false;
+    return android ? !!(window.AndroidApp && AndroidApp.preview) : true;
+  }
+  function startPreview(c) {
+    if (!c || S.section !== 'live' || S.screen !== 'browse' || S.edit) return;
+    if (!android) { if (S.playing !== c || S.kind !== 'live') playLive(c); S.pv = c; return; }
+    var box = $('preview'), r = box.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    var d = AndroidApp.pc ? 1 : (window.devicePixelRatio || 1);
+    S.pv = c;
+    S.playing = c; markPlaying();
+    $('pv-title').textContent = (S.list.indexOf(c) + 1) + '. ' + c.name;
+    $('pv-epg').textContent = '';
+    loadEpg(c);
+    box.classList.add('pv-on'); box.classList.remove('pv-err');
+    try { AndroidApp.preview(streamUrl(c), Math.round(r.left * d), Math.round(r.top * d), Math.round(r.width * d), Math.round(r.height * d)); } catch (e) { /* old APK */ }
+  }
+  function stopPreview() {
+    clearTimeout(pvT);
+    if (!S.pv) return;
+    S.pv = null;
+    $('preview').classList.remove('pv-on');
+    if (android) { try { AndroidApp.previewStop(); } catch (e) { /* */ } }
+  }
+  function pvShow(on) {
+    if (!S.pv || !android) return;
+    try { AndroidApp.previewShow(!!on && S.screen === 'browse' && S.section === 'live'); } catch (e) { /* */ }
   }
 
   function placeMini() {
@@ -1523,12 +1667,14 @@
       S.vodTitle = ep ? c.name + ' · S' + S.seasons[S.season].season + ' ' + ep.label : c.name;
       addRecent(c);
       if (android) {
-        Player.nativePlay(playPrefs({ live: false, index: 0, startMs: st, items: [{ url: url, title: S.vodTitle, key: pk }] }));
+        Player.nativePlay(playPrefs({ live: false, index: 0, startMs: st, items: [{ url: url, title: S.vodTitle, key: pk }],
+          subs: S.subFor && S.subFor[pk] ? [S.subFor[pk]] : [] }));
         return;
       }
       openPlayer('full');
       $('o-msg').textContent = T('Loading…'); $('o-epg').textContent = '';
       Player.play(url, { live: false, startMs: st });
+      attachWebSubs(pk);
       updateOsd();
     };
     if (how === 'start' || !start) go(0);
@@ -1551,6 +1697,75 @@
   function nearEnd(pos, dur) { return dur > 0 && pos >= dur - Math.max(120000, dur * 0.05); }
 
   // ⏭ series: when an episode ends, the next one starts by itself (10 s countdown, can be cancelled)
+  // ───── 💬 online subtitles (OpenSubtitles.com) ─────
+  function osKey() { return settings().osKey || OS_API_KEY; }
+  var osToken = null;
+  function cleanTitle(n) {
+    return String(n || '').replace(/^[A-Z0-9]{2,5}\s*[-|:]\s*/, '').replace(/\[[^\]]*\]/g, '').replace(/\((19|20)\d\d\)/g, '')
+      .replace(/\b(4K|UHD|FHD|HD|SD|HEVC|H\.?26[45]|MULTI|SUB|DUAL|NF|AMZN)\b/gi, '').replace(/\s{2,}/g, ' ').trim();
+  }
+  function subsTarget() {
+    var c = S.selected;
+    if (!c) return null;
+    var info = S.info || {}, yr = /\b(19|20)\d\d\b/.exec(c.name + ' ' + (info.releasedate || info.releaseDate || ''));
+    if (c.series_id && !c.url) {
+      var se = S.seasons[S.season || 0], ep = se && se.episodes[S.epIdx || 0];
+      if (!ep) return null;
+      return { c: c, ep: ep, pk: c.key + '|' + ep.id, title: c.name + ' · S' + se.season + ' ' + ep.label,
+        q: { query: cleanTitle(info.name || c.name), parentTmdb: info.tmdb || info.tmdb_id || '', season: parseInt(se.season, 10) || 1, episode: ep.num || (S.epIdx || 0) + 1 } };
+    }
+    return { c: c, ep: null, pk: c.key, title: c.name,
+      q: { query: cleanTitle(info.name || info.o_name || c.name), tmdb: info.tmdb_id || info.tmdb || '', year: yr ? yr[0] : '' } };
+  }
+  function langsForSubs() {
+    var sl = settings().subLang;
+    var l = sl && sl !== 'off' ? sl : (I18N.lang() === 'en' ? 'en' : I18N.lang() + ',en');
+    return l.indexOf('en') < 0 ? l + ',en' : l;
+  }
+  var FLAG = { el: '🇬🇷', en: '🇬🇧', de: '🇩🇪', fr: '🇫🇷', it: '🇮🇹', es: '🇪🇸', tr: '🇹🇷' };
+  function onlineSubs() {
+    var tg = subsTarget();
+    if (!tg) return;
+    if (!osKey()) {
+      modal({ title: T('💬 Subtitles online'), text: T('An OpenSubtitles API key is needed once (free). Settings → 🌐 Online subtitles.') });
+      return;
+    }
+    modal({ title: T('💬 Subtitles online'), text: T('Searching subtitles for «{0}»…', tg.title) });
+    Core.osSearch(osKey(), Object.assign ? Object.assign({ langs: langsForSubs() }, tg.q) : (function () { var o = tg.q; o.langs = langsForSubs(); return o; })())
+      .then(function (list) {
+        if (!modalOpen()) return;
+        if (!list.length) { modal({ title: T('💬 Subtitles online'), text: T('No subtitles found for «{0}».', tg.title) }); return; }
+        modal({ title: T('💬 Subtitles – {0}', tg.title), list: list.slice(0, 30).map(function (x, i) {
+          return { label: (FLAG[x.lang] || '🌐') + ' ' + x.lang.toUpperCase() + '  ·  ' + (x.release || x.name).slice(0, 70) + (x.hi ? '  ♿' : '') + '   ⬇' + x.dl, value: String(i) };
+        }) }).then(function (v) {
+          if (v == null) return;
+          var x = list[+v];
+          toast(T('⬇ Downloading subtitles…'));
+          var login = settings().osUser && settings().osPass && !osToken
+            ? Core.osLogin(osKey(), settings().osUser, settings().osPass).then(function (t) { osToken = t; }, function () { /* without account */ })
+            : Promise.resolve();
+          login.then(function () { return Core.osDownload(osKey(), osToken, x.fileId); }).then(function (d) {
+            if (!S.subFor) S.subFor = {};
+            S.subFor[tg.pk] = { url: d.link, name: (x.release || x.name), lang: x.lang };
+            toast(T('✔ Subtitles ready ({0} downloads left today)', d.remaining != null ? d.remaining : '?'));
+            playVod(tg.c, tg.ep, 'ask');
+          }, function (e) {
+            modal({ title: T('💬 Subtitles online'), text: T('Could not download: {0}', e && e.message || e) + '\n\n' +
+              T('Without an account OpenSubtitles allows 5 downloads per day. With a free account (Settings → 🌐 Online subtitles) 20.') });
+          });
+        });
+      }, function (e) { modal({ title: T('💬 Subtitles online'), text: T('Could not search: {0}', e && e.message || e) }); });
+  }
+  // html5 / Samsung / LG player: put the downloaded subtitles on the video
+  function attachWebSubs(pk) {
+    var s = S.subFor && S.subFor[pk];
+    if (!s || android) return;
+    var r = new XMLHttpRequest();
+    r.open('GET', s.url, true);
+    r.onload = function () { if (r.status === 200) Player.addSubtitle(Core.srtToVtt(r.responseText), s.lang); };
+    r.send();
+  }
+
   function nextEpisode() {
     var x = S.epCtx;
     if (!x || !x.seasons || !x.seasons[x.si]) return null;
@@ -2009,12 +2224,15 @@
       case 'unlock': unlock(); break;
       case 'more': onFocus(el); break;
       case 'i-play': playVod(S.selected, null, 'start'); break;
+      case 'i-subs': onlineSubs(); break;
+      case 'set-os': osSettings(); break;
       case 'i-resume': playVod(S.selected, null, 'resume'); break;
       case 'i-fav': toggleFav(S.selected); break;
       case 'season': renderEpisodes(i); break;
       case 'ep': S.epIdx = i; playVod(S.selected, S.seasons[S.season].episodes[i], 'ask'); break;
       case 'set-pin': case 'set-format': case 'set-reset': case 'set-code': case 'set-backup':
-      case 'set-alang': case 'set-slang': case 'set-epg': case 'set-sleep': case 'set-buffer': case 'set-next': settingAction(a); break;
+      case 'set-alang': case 'set-slang': case 'set-epg': case 'set-sleep': case 'set-buffer': case 'set-next': case 'set-preview': settingAction(a); break;
+      case 'set-send': sendToDevice(); break;
       case 'update': startUpdate(); break;
       case 'set-update': checkUpdate(true); break;
       case 'move-up': moveStep(-1); break;
@@ -2117,6 +2335,9 @@
   window.app = {
     onBack: function () { back(); return 'ok'; },
     onPhoneRestore: function (json) { restoreBackup(json); },
+    onShare: function (json) { restoreBackup(json, true); },
+    onPreviewError: function () { $('preview').classList.add('pv-err'); $('pv-epg').textContent = T('⚠ This channel does not play right now'); },
+    onPreviewPlaying: function () { $('preview').classList.remove('pv-err'); },
     onUpdateProgress: function (p) {
       if (p >= 100) toast(T('📦 Opening the installer – press Install'));
       else if (p >= 0) toast(T('⬇ Downloading the update… {0}%', p));
@@ -2146,6 +2367,10 @@
         }
         S.kind = null;
         var el = itemEl(c); if (el) Nav.focus(el);
+        S.pv = null;
+        if (c && canPreview() && previewMode() !== 'off' && S.screen === 'browse' && S.section === 'live') {
+          setTimeout(function () { if (S.screen === 'browse' && !S.pv) startPreview(c); }, 500);
+        }
       } else {
         var p = S.data.positions;
         if (r.key && nearEnd(r.pos, r.dur)) markWatched(r.key);
