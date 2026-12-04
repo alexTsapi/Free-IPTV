@@ -10,7 +10,7 @@
   var CHUNK = /Android|Tizen|Web0S|webOS/i.test(navigator.userAgent) ? 60 : 120, RECENT_LIMIT = 60, SEARCH_LIMIT = 1000;
   var BACK_KEYS = [8, 27, 10009, 461], CH_UP = [33, 427], CH_DOWN = [34, 428];
   // ⚠ raise this with every new APK (same as versionName in android/app/build.gradle) – shown top right
-  var APP_VERSION = '1.21';
+  var APP_VERSION = '1.22';
   var ZAP_WINDOW = 200;
   // in-app update: GitHub releases of this repository (the build publishes the APK there)
   var UPDATE_REPO = 'alexTsapi/Free-IPTV';
@@ -1017,21 +1017,35 @@
   function checkUpdate(manual) {
     if (!canUpdate() && !(manual && window.AndroidApp && AndroidApp.pc)) { if (manual) toast(T('Updates are installed from the app on Android devices.')); return; }
     if (manual) toast(T('Checking…'));
-    Core.httpJson('https://api.github.com/repos/' + UPDATE_REPO + '/releases/latest').then(function (r) {
+    // every 5 minutes only a tiny file is read (no GitHub limits); the release list is asked only when it shows a newer version
+    var pre = manual ? Promise.resolve(true) : netText('GET', 'https://raw.githubusercontent.com/' + UPDATE_REPO + '/main/android/app/build.gradle?t=' + Date.now(), null, 15000)
+      .then(function (t) { var m = /versionName\s+"([^"]+)"/.exec(t || ''); return !m || newer(m[1], APP_VERSION); }, function () { return true; });
+    pre.then(function (maybe) {
+      if (!maybe) { UPD = null; renderUpdateBtn(); return null; }
+      return Core.httpJson('https://api.github.com/repos/' + UPDATE_REPO + '/releases/latest');
+    }).then(function (r) {
+      if (r === null) return;
       var tag = r && r.tag_name, apk = ((r && r.assets) || []).filter(function (a) { return /\.apk$/i.test(a.name); })[0];
       if (!tag || !newer(tag, APP_VERSION)) { UPD = null; renderUpdateBtn(); if (manual) toast(T('✔ You have the newest version (v{0})', APP_VERSION)); return; }
       if (AndroidApp.pc) { modal({ title: T('⬆ New version {0}', tag), text: T('Download the new files from GitHub and replace the program folder.') }); return; }
       if (!apk) return;
       UPD = { tag: tag, url: apk.browser_download_url };
       renderUpdateBtn();                                    // stays on the home screen until installed
-      if (manual || !updAsked[tag]) askUpdate();            // pops up by itself once per version and start
+      if (manual) askUpdate(true);                          // pressed «Check for a new version»: right here, right now
+      else if (Date.now() - (updAsked[tag] || 0) > 3600000) askUpdate();   // by itself: once, again after 1 h if «Later»
     }, function (e) { if (manual) toast(T('Could not check: {0}', e && e.message || e)); });
   }
-  function askUpdate() {
+  var askT = null;
+  function askUpdate(now) {
     if (!UPD) return;
-    // only on the home screen, and only when nobody is pressing keys (an OK meant for something else must not install)
-    if (modalOpen() || S.full || S.move || S.screen !== 'home' || Date.now() - (S.lastKeyAt || 0) < 5000) { setTimeout(askUpdate, 10000); return; }
-    updAsked[UPD.tag] = 1;
+    clearTimeout(askT);
+    // on any screen, but not while watching, and only when nobody is pressing keys (an OK meant for something else must not install)
+    var saver = $('saver') && !$('saver').classList.contains('hidden');
+    if (!now && (modalOpen() || S.full || S.nativeOn || S.move || saver || S.screen === 'manage' || Date.now() - (S.lastKeyAt || 0) < 4000)) {
+      askT = setTimeout(askUpdate, 5000); return;
+    }
+    if (now && modalOpen()) closeModal(null);
+    updAsked[UPD.tag] = Date.now();
     modal({ title: T('⬆ New version {0}', UPD.tag.replace(/^v/i, '')), text: T('You have v{0}. Install the new version now? Your playlists and settings stay.', APP_VERSION),
       buttons: [{ label: T('⬇ Install'), value: 'go', primary: true }, { label: T('Later'), value: 'later' }] })
       .then(function (v) { if (v === 'go') startUpdate(); });
@@ -3400,6 +3414,7 @@
     onNativeResult: function (json) {
       var r; try { r = JSON.parse(json); } catch (e) { return; }
       S.nativeOn = false; S.lastKeyAt = Date.now(); kidsStopTrack();
+      if (UPD && Date.now() - (updAsked[UPD.tag] || 0) > 3600000) setTimeout(askUpdate, 1500);   // a new version came out while watching
       if (r.live) {
         var e = r.key && S.by[r.key], c = e ? e.c : S.zap[r.index + (S.zapOff || 0)];
         if (c) {
@@ -3460,7 +3475,7 @@
       if (S.meta.items.length) { showScreen('home'); setTimeout(function () { refreshAccount(false); }, 3000); }
       else { showScreen('playlists'); toast(T('Welcome! Add your first playlist.')); }
       setTimeout(function () { if (canUpdate()) checkUpdate(false); }, 8000);
-      setInterval(function () { if (canUpdate()) checkUpdate(false); }, 6 * 3600 * 1000);   // TV boxes stay on for days
+      setInterval(function () { if (canUpdate()) checkUpdate(false); }, 5 * 60 * 1000);     // every 5 minutes – a new version shows up by itself
     })['catch'](function (e) { document.body.innerHTML = '<pre style="color:#fff;padding:2em">Start error: ' + esc(e && e.stack || e) + '</pre>'; });
   }
   start();
