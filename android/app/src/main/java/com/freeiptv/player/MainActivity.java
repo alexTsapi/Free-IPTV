@@ -333,6 +333,68 @@ public class MainActivity extends Activity {
     /** Methods callable from JavaScript as window.AndroidApp.* */
     private class Bridge {
         // ───── 📺 Google Cast ─────
+        /** 📅 XMLTV TV guide for M3U lists – downloaded and read in the background, answer: app.onXmltv(id, code, json) */
+        @JavascriptInterface
+        public void xmltv(String id, String url, String idsJson, String namesJson, double from, double to) {
+            new Thread(() -> {
+                int code = 200;
+                String text;
+                try {
+                    text = XmltvLoader.load(url, new org.json.JSONArray(idsJson), new org.json.JSONArray(namesJson), (long) from, (long) to);
+                } catch (Throwable t) {
+                    code = -4;
+                    text = String.valueOf(t.getMessage() != null ? t.getMessage() : t);
+                }
+                final String js = "window.app && app.onXmltv(" + org.json.JSONObject.quote(id) + "," + code + "," + org.json.JSONObject.quote(text) + ")";
+                runOnUiThread(() -> js(js));
+            }, "xmltv").start();
+        }
+
+        /** 🧾 for the help log: device, Android, system web view, memory */
+        @JavascriptInterface
+        public String deviceInfo() {
+            StringBuilder b = new StringBuilder();
+            b.append(Build.MANUFACTURER).append(' ').append(Build.MODEL).append(" · Android ").append(Build.VERSION.RELEASE).append(" (SDK ").append(Build.VERSION.SDK_INT).append(')');
+            try { b.append(" · app ").append(getPackageManager().getPackageInfo(getPackageName(), 0).versionName); } catch (Throwable ignored) { }
+            try {
+                if (Build.VERSION.SDK_INT >= 26) {
+                    android.content.pm.PackageInfo w = WebView.getCurrentWebViewPackage();
+                    if (w != null) b.append(" · WebView ").append(w.packageName).append(' ').append(w.versionName);
+                }
+            } catch (Throwable ignored) { }
+            try {
+                android.app.ActivityManager am = (android.app.ActivityManager) getSystemService(ACTIVITY_SERVICE);
+                android.app.ActivityManager.MemoryInfo mi = new android.app.ActivityManager.MemoryInfo();
+                am.getMemoryInfo(mi);
+                b.append(" · RAM free ").append(mi.availMem / 1048576).append('/').append(mi.totalMem / 1048576).append(" MB").append(mi.lowMemory ? " (LOW)" : "");
+            } catch (Throwable ignored) { }
+            b.append(" · TV=").append(CastHelper.isTv(MainActivity.this));
+            return b.toString();
+        }
+
+        /** 🧾 the last lines of this app's own system log (player errors etc.) */
+        @JavascriptInterface
+        public String nativeLog() {
+            try {
+                String[] cmd = Build.VERSION.SDK_INT >= 24
+                        ? new String[]{"logcat", "-d", "-t", "300", "-v", "time", "--pid=" + android.os.Process.myPid()}
+                        : new String[]{"logcat", "-d", "-t", "300", "-v", "time"};
+                java.lang.Process p = Runtime.getRuntime().exec(cmd);
+                java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(p.getInputStream()));
+                StringBuilder b = new StringBuilder();
+                String l;
+                while ((l = r.readLine()) != null && b.length() < 120000) {
+                    if (l.contains("chromium") && l.contains("Console")) continue;   // the web page log is already in the app log
+                    b.append(l).append('\n');
+                }
+                r.close();
+                p.destroy();
+                return b.toString();
+            } catch (Throwable t) {
+                return "";
+            }
+        }
+
         /** 🎞 opens a web address (trailers: straight in the YouTube app when there is one). false = nothing could open it */
         @JavascriptInterface
         public boolean openUrl(String url) {

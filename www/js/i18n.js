@@ -309,6 +309,30 @@ var I18N = (function () {
   add('No matches of your teams in the TV guide of the next days. Look at «📋 Everything on the sports channels» to see how the guide writes the matches – and tell me.', 'Δεν βρήκα αγώνες των ομάδων σου στον Οδηγό των επόμενων ημερών. Δες το «📋 Όλα όσα παίζουν τα αθλητικά κανάλια» για να δεις πώς γράφει ο Οδηγός τους αγώνες – και πες μου.', 'Keine Spiele deiner Teams im TV-Guide der nächsten Tage. Schau in «📋 Alles auf den Sportsendern», wie der Guide die Spiele nennt – und sag es mir.');
   add('📋 Sports – next 24 hours', '📋 Αθλητικά – επόμενες 24 ώρες', '📋 Sport – nächste 24 Stunden');
   add('The sports channels of your list have no TV guide right now.', 'Τα αθλητικά κανάλια της λίστας σου δεν έχουν Οδηγό αυτή τη στιγμή.', 'Die Sportsender deiner Liste haben gerade keinen TV-Guide.');
+  // ── 🧾 log ──
+  add('🧾 Send the log (for help)', '🧾 Αποστολή log (για βοήθεια)', '🧾 Log senden (für Hilfe)');
+  add('🧾 The log was sent', '🧾 Το log στάλθηκε', '🧾 Das Log wurde gesendet');
+  add('The log has the technical details and the last errors of this device – without your passwords. It is sent encrypted; only who has the code can read it.', 'Το log έχει τα τεχνικά στοιχεία και τα τελευταία λάθη αυτής της συσκευής – χωρίς τους κωδικούς σου. Στέλνεται κρυπτογραφημένο· το διαβάζει μόνο όποιος έχει τον κωδικό.', 'Das Log enthält die technischen Daten und letzten Fehler dieses Geräts – ohne deine Passwörter. Es wird verschlüsselt gesendet; nur wer den Code hat, kann es lesen.');
+  add('📤 Send – I get a code', '📤 Αποστολή – παίρνω κωδικό', '📤 Senden – ich bekomme einen Code');
+  add('📄 Show it here', '📄 Δείξ\' το εδώ', '📄 Hier anzeigen');
+  add('🧾 Log', '🧾 Log', '🧾 Log');
+  add('🧾 Log sent', '🧾 Το log στάλθηκε', '🧾 Log gesendet');
+  add('On the phone: scan the QR, or open {0} and type the code. Then copy the text and send it. It works for 12 hours.', 'Στο κινητό: σκάναρε το QR ή άνοιξε το {0} και γράψε τον κωδικό. Μετά αντέγραψε το κείμενο και στείλ\' το. Ισχύει για 12 ώρες.', 'Am Handy: QR scannen oder {0} öffnen und den Code eingeben. Dann den Text kopieren und schicken. Gilt 12 Stunden.');
+  // ── ⚡ fast start · 📅 XMLTV ──
+  add('The TV guide is being downloaded – try again in a minute.', 'Ο Οδηγός κατεβαίνει – δοκίμασε ξανά σε ένα λεπτό.', 'Der TV-Guide wird geladen – in einer Minute nochmal versuchen.');
+  add('The TV guide needs an Xtream login, or an M3U list with a guide link (XMLTV) – you can add one in ⚙ Settings.', 'Ο Οδηγός θέλει λίστα Xtream ή λίστα M3U με σύνδεσμο Οδηγού (XMLTV) – μπορείς να βάλεις έναν στις ⚙ Ρυθμίσεις.', 'Der TV-Guide braucht einen Xtream-Zugang oder eine M3U-Liste mit Guide-Link (XMLTV) – einen kannst du in ⚙ Einstellungen eintragen.');
+  add('This needs the TV guide: an Xtream login, or an M3U list with a guide link (XMLTV) – you can add one in ⚙ Settings.', 'Χρειάζεται Οδηγό προγράμματος: λίστα Xtream ή λίστα M3U με σύνδεσμο Οδηγού (XMLTV) – μπορείς να βάλεις έναν στις ⚙ Ρυθμίσεις.', 'Dafür braucht es den TV-Guide: Xtream-Zugang oder M3U-Liste mit Guide-Link (XMLTV) – einen kannst du in ⚙ Einstellungen eintragen.');
+  add('from the Xtream account', 'από τον λογαριασμό Xtream', 'vom Xtream-Zugang');
+  add('downloading…', 'κατεβαίνει…', 'wird geladen…');
+  add('{0} channels', '{0} κανάλια', '{0} Sender');
+  add('📅 TV guide link (XMLTV, .xml or .xml.gz) – empty = the one in the playlist', '📅 Σύνδεσμος Οδηγού (XMLTV, .xml ή .xml.gz) – κενό = αυτός της λίστας', '📅 Guide-Link (XMLTV, .xml oder .xml.gz) – leer = der aus der Liste');
+  add('📅 Downloading the TV guide…', '📅 Κατεβάζω τον Οδηγό…', '📅 Lade den TV-Guide…');
+  add('📅 Using the guide of the playlist', '📅 Χρησιμοποιώ τον Οδηγό της λίστας', '📅 Nehme den Guide aus der Liste');
+  add('📅 No TV guide for this list', '📅 Χωρίς Οδηγό για αυτή τη λίστα', '📅 Kein TV-Guide für diese Liste');
+  add('📅 TV guide link (XMLTV) for M3U', '📅 Οδηγός (XMLTV) για λίστες M3U', '📅 TV-Guide (XMLTV) für M3U');
+  add('⏳ One moment – reading the playlist…', '⏳ Μια στιγμή – διαβάζω τη λίστα…', '⏳ Einen Moment – lese die Liste…');
+  add('✔ Playlist updated · new: {0}', '✔ Η λίστα ενημερώθηκε · νέα: {0}', '✔ Liste aktualisiert · neu: {0}');
+  add('Reading the playlist…', 'Διαβάζω τη λίστα…', 'Lese die Liste…');
   // ── 📺 Google Cast ──
   add('TV', 'Τηλεόραση', 'Fernseher');
   add('the TV', 'την τηλεόραση', 'dem Fernseher');

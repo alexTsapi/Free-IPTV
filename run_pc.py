@@ -1378,6 +1378,67 @@ class PlayerWindow(QWidget):
 # ════════════════════════════════════════════════════════════════════
 #  Main window: hosts www/index.html and offers the same bridge as the Android app
 # ════════════════════════════════════════════════════════════════════
+
+# ───── 📅 XMLTV TV guide for M3U lists (url-tvg) – read piece by piece, keeps only the channels of the list ─────
+XQ = {"hd", "fhd", "uhd", "sd", "4k", "hevc", "h265", "raw", "backup", "hq", "lq"}
+
+
+def epg_norm(name):
+    """the same in app.js / XmltvLoader.java: 'GR: ERT 1 HD' → 'ert1'"""
+    t = re.sub(r"^[A-Za-z]{2,3}\s*[:|]\s*", "", str(name or "")).lower().replace("ς", "σ")
+    words = [w for w in re.split(r"[^0-9a-zA-ZÀ-ɏͰ-ϿЀ-ӿ]+", t) if w and w not in XQ]
+    return "".join(words)
+
+
+def _xmltv_time(v):
+    m = re.match(r"(\d{14})\s*([+-]\d{4})?", v or "")
+    if not m:
+        return 0
+    import calendar
+    st = time.strptime(m.group(1), "%Y%m%d%H%M%S")
+    sec = calendar.timegm(st)
+    if m.group(2):
+        o = m.group(2)
+        sec -= (1 if o[0] == "+" else -1) * (int(o[1:3]) * 3600 + int(o[3:5]) * 60)
+    return sec
+
+
+def xmltv_load(url, ids, names, frm, to):
+    import gzip, io, urllib.request
+    import xml.etree.ElementTree as ET
+    req = urllib.request.Request(url, headers={"User-Agent": "VLC/3.0.20 LibVLC/3.0.20"})
+    raw = urllib.request.build_opener(urllib.request.ProxyHandler({})).open(req, timeout=60)
+    head = raw.read(2)
+    stream = io.BytesIO(head + raw.read())
+    if head == b"\x1f\x8b":
+        stream = gzip.GzipFile(fileobj=stream)
+    ids, names = set(ids), set(names)
+    keep, mp, out, total, n = set(), {}, {}, 0, 0
+    for ev, el in ET.iterparse(stream, events=("end",)):
+        if el.tag == "channel":
+            total += 1
+            cid = el.get("id") or ""
+            if cid in ids:
+                keep.add(cid)
+            for dn in el.findall("display-name"):
+                k = epg_norm(dn.text)
+                if k and k in names:
+                    keep.add(cid)
+                    mp.setdefault(k, cid)
+            el.clear()
+        elif el.tag == "programme":
+            cid = el.get("channel") or ""
+            if cid in keep or cid in ids:
+                st, en = _xmltv_time(el.get("start")), _xmltv_time(el.get("stop"))
+                if en > frm and st < to and n < 150000:
+                    t = el.findtext("title") or ""
+                    d = (el.findtext("desc") or "")[:200]
+                    out.setdefault(cid, []).append([st, en, t, d])
+                    n += 1
+            el.clear()
+    return {"ch": out, "map": mp, "n": n, "chans": total}
+
+
 class Bridge(QObject):
     net_done = Signal(str)
 
@@ -1425,6 +1486,17 @@ class Bridge(QObject):
                 reason = getattr(e, "reason", e)
                 code = -2 if isinstance(reason, (socket.timeout, TimeoutError)) else -1
             self.net_done.emit("window.app && app.onNet(%s,%d,%s)" % (json.dumps(rid), code, json.dumps(str(got))))
+        threading.Thread(target=work, daemon=True).start()
+
+    @Slot(str, str, str, str, float, float)
+    def xmltv(self, rid, url, ids, names, frm, to):
+        """📅 TV guide (XMLTV) for M3U lists"""
+        def work():
+            try:
+                res = xmltv_load(url, json.loads(ids or "[]"), json.loads(names or "[]"), frm, to)
+                self.net_done.emit("window.app && app.onXmltv(%s,%d,%s)" % (json.dumps(rid), 200, json.dumps(json.dumps(res))))
+            except Exception as e:
+                self.net_done.emit("window.app && app.onXmltv(%s,%d,%s)" % (json.dumps(rid), -4, json.dumps(str(e))))
         threading.Thread(target=work, daemon=True).start()
 
     @Slot(str, str, str, str, int)
@@ -1556,6 +1628,7 @@ class MainWindow(QMainWindow):
     notify: function (t) { if (window.__pc) window.__pc.notify(String(t)); },
     prefetchSubs: function (j) { if (window.__pc) window.__pc.prefetchSubs(String(j)); },
     probe: function (id, u, t) { if (window.__pc) window.__pc.probe(id, u, t | 0); else setTimeout(function () { window.app && app.onNet(id, -4, '0'); }, 300); },
+    xmltv: function (id, u, ids, names, f, t) { if (window.__pc) window.__pc.xmltv(id, u, ids, names, f, t); else setTimeout(function () { window.app && app.onXmltv(id, -4, 'not ready'); }, 300); },
     net: function (id, m, u, b, t) { if (window.__pc) window.__pc.net(id, m, u, b || '', t | 0); else setTimeout(function () { window.app && app.onNet(id, -4, 'not ready'); }, 300); },
     versionCode: function () { return 0; }
   };

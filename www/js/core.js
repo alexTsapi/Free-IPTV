@@ -92,15 +92,19 @@ var Core = (function () {
     return [line, ''];
   }
 
-  function parseM3U(text) {
+  // M3U → groups. parseM3UAsync works in slices (a few thousand lines at a time) so the screen never freezes,
+  // e.g. while the playlist is refreshed in the background. The guide address (url-tvg / x-tvg-url) is kept in groups.tvgUrl.
+  function m3uParser() {
     var groups = [], byKey = {}, seen = {};
     var info = null, extgrp = null, opts = [];
-    var lines = text.split(/\r?\n/);
-    for (var i = 0; i < lines.length; i++) {
-      var line = lines[i].replace(/^﻿/, '').trim();
-      if (!line) continue;
+    var line1 = function (raw) {
+      var line = raw.replace(/^﻿/, '').trim();
+      if (!line) return;
       var up = line.slice(0, 11).toUpperCase();
-      if (up.indexOf('#EXTINF') === 0) {
+      if (up.indexOf('#EXTM3U') === 0) {
+        var hm = /(?:url-tvg|x-tvg-url|tvg-url)="([^"]+)"/i.exec(line);
+        if (hm && !groups.tvgUrl) groups.tvgUrl = hm[1].split(',')[0].trim();
+      } else if (up.indexOf('#EXTINF') === 0) {
         var parts = splitExtinf(line), attrs = {}, m;
         ATTR_RE.lastIndex = 0;
         while ((m = ATTR_RE.exec(parts[0]))) attrs[m[1].toLowerCase()] = m[2];
@@ -112,7 +116,7 @@ var Core = (function () {
       } else if (up.indexOf('#EXTVLCOPT:') === 0) {
         opts.push(line.slice(11).trim());
       } else if (line.charAt(0) === '#') {
-        continue;
+        return;
       } else {
         if (!info) info = { name: line.replace(/\/$/, '').split('/').pop() || line, logo: '', tvg_id: '', tvg_name: '', group: '' };
         var section = urlSection(line);
@@ -125,8 +129,27 @@ var Core = (function () {
           { tvg_id: info.tvg_id, tvg_name: info.tvg_name, opts: opts.slice() }));
         info = null; extgrp = null; opts = [];
       }
-    }
-    return groups;
+    };
+    return { line: line1, groups: groups };
+  }
+  function parseM3U(text) {
+    var p = m3uParser(), lines = text.split(/\r?\n/);
+    for (var i = 0; i < lines.length; i++) p.line(lines[i]);
+    return p.groups;
+  }
+  function parseM3UAsync(text) {
+    return new Promise(function (res, rej) {
+      var p = m3uParser(), lines = text.split(/\r?\n/), i = 0;
+      text = null;
+      var step = function () {
+        try {
+          var end = Math.min(lines.length, i + 4000);
+          for (; i < end; i++) p.line(lines[i]);
+          if (i < lines.length) setTimeout(step, 0); else res(p.groups);
+        } catch (e) { rej(e); }
+      };
+      step();
+    });
   }
 
   function checkM3U(text) {
@@ -426,7 +449,7 @@ var Core = (function () {
         if (apiErr.auth) throw apiErr;
         progress(tr('Xtream API failed, trying the M3U link…'));
         return httpGet(xtM3U(src), progress, 180000).then(function (t) {
-          return { groups: parseM3U(checkM3U(t)), msg: tr('Loaded via M3U link') };
+          return parseM3UAsync(checkM3U(t)).then(function (g) { return { groups: g, msg: tr('Loaded via M3U link') }; });
         }).catch(function (m3uErr) {
           throw new Error('Xtream API: ' + apiErr.message + '\n\nM3U link: ' + m3uErr.message);
         });
@@ -434,7 +457,8 @@ var Core = (function () {
     }
     progress(tr('Loading playlist…'));
     return httpGet(src.location, progress, 180000).then(function (t) {
-      return { groups: parseM3U(checkM3U(t)), msg: tr('Playlist loaded') };
+      progress(tr('Reading the playlist…'));
+      return parseM3UAsync(checkM3U(t)).then(function (g) { return { groups: g, msg: tr('Playlist loaded'), tvg: g.tvgUrl || '' }; });
     });
   }
 
@@ -526,7 +550,7 @@ var Core = (function () {
     }
   };
 
-  return { httpGet: httpGet, httpJson: httpJson, parseM3U: parseM3U, exportM3U: exportM3U, parseXtreamUrl: parseXtreamUrl,
+  return { httpGet: httpGet, httpJson: httpJson, parseM3U: parseM3U, parseM3UAsync: parseM3UAsync, exportM3U: exportM3U, parseXtreamUrl: parseXtreamUrl,
     xtBase: xtBase, xtCategory: xtCategory, xtAccount: xtAccount, xtVodInfo: xtVodInfo, xtSeriesInfo: xtSeriesInfo, xtShortEpg: xtShortEpg, xtGuide: xtGuide, xtGuideAll: xtGuideAll, xtNowNext: xtNowNext, srtToVtt: srtToVtt, pnSearch: pnSearch, pnDownloadUrl: pnDownloadUrl, xtArchive: xtArchive, xtCatchupUrl: xtCatchupUrl, loadSource: loadSource,
     mergeLibrary: mergeLibrary, newGroup: newGroup, describeSource: describeSource, fmtMs: fmtMs, store: store };
 })();

@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Log – Free IPTV Player</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Roboto,"Segoe UI",Arial,sans-serif;background:#0e1016;color:#e8e8e8}
+main{max-width:720px;margin:0 auto;padding:22px 18px 40px}
+h1{font-size:22px;margin:4px 0 4px}p.s{color:#9aa3b5;margin:0 0 10px;font-size:14px}
+label{display:block;color:#9aa3b5;font-size:14px;margin:14px 0 6px}
+input{width:100%;font-size:22px;padding:12px;border-radius:10px;border:2px solid #2a2f3b;background:#171a22;color:#fff;outline:none;letter-spacing:4px;font-weight:700;text-align:center}
+input:focus{border-color:#2f6fed}
+.seg{display:flex;gap:8px;margin-top:16px}.seg button{flex:1;padding:12px 6px;border-radius:10px;border:2px solid #2a2f3b;background:#1f232d;color:#e8e8e8;font-size:14px}
+.seg button.on{background:#2f6fed;border-color:#2f6fed;color:#fff;font-weight:700}
+.big{width:100%;margin-top:18px;padding:15px;border:0;border-radius:12px;background:#2f6fed;color:#fff;font-size:18px;font-weight:700}
+.big:disabled{opacity:.6}.msg{margin-top:16px;padding:12px;border-radius:10px;display:none;font-size:15px;white-space:pre-line}
+.ok{display:block;background:#123a22;color:#8ee6a8}.err{display:block;background:#3a1717;color:#ff9c9c}.wait{display:block;background:#1c2740;color:#b9cdf5}
+.hide{display:none}.f{color:#6f7889;font-size:12px;margin-top:22px;text-align:center;line-height:1.5}
+pre{white-space:pre-wrap;word-break:break-all;background:#0a0c11;border:1px solid #2a2f3b;border-radius:10px;padding:12px;font-size:12px;line-height:1.4;max-height:60vh;overflow:auto}
+.row{display:flex;gap:8px}.row button{flex:1;padding:12px;border-radius:10px;border:0;background:#1f6f43;color:#fff;font-size:15px;font-weight:700}
+.row button.sec{background:#2a2f3b}
+</style></head><body><main>
+<h1 data-t="h">🧾 Log of Free IPTV Player</h1>
+<p class="s" data-t="s">Technical details and errors of a TV / box – without passwords. Encrypted: only the code opens it.</p>
+<div class="seg"><button type="button" id="b-have" class="on" data-t="have">I have a log code</button><button type="button" id="b-ask" data-t="ask">Ask a TV far away</button></div>
+<div id="g-have"><label for="lcode" data-t="lcode">Log code (10 letters / numbers, shown on the TV)</label><input id="lcode" maxlength="11" placeholder="ABCDE-FGHIJ" autocomplete="off" autocapitalize="characters"></div>
+<div id="g-ask" class="hide"><label for="tcode" data-t="tcode">Code of the TV (on the TV: 📋 Playlists – 8 letters / numbers)</label><input id="tcode" maxlength="9" placeholder="ABCD-EFGH" autocomplete="off" autocapitalize="characters">
+<p class="s" data-t="askhint">The app must be open on the TV. It sends its log by itself – nobody has to press anything there.</p></div>
+<button id="go" class="big" data-t="go">📥 Get the log</button>
+<div id="msg" class="msg"></div>
+<div id="out" class="hide"><div class="row" style="margin-top:16px"><button id="copy" data-t="copy">📋 Copy</button><button id="dl" class="sec" data-t="dl">💾 Save as file</button></div><pre id="log"></pre></div>
+<p class="f" data-t="f">Passed through ntfy.sh (free, open relay, no account) – the relay sees only scrambled text. Kept there for about 12 hours.</p>
+</main>
+<script>
+(function(){
+var $=function(i){return document.getElementById(i)},RELAY='https://ntfy.sh/',mode='have',TEXT='';
+var EN={h:'🧾 Log of Free IPTV Player',s:'Technical details and errors of a TV / box – without passwords. Encrypted: only the code opens it.',have:'I have a log code',ask:'Ask a TV far away',lcode:'Log code (10 letters / numbers, shown on the TV)',tcode:'Code of the TV (on the TV: 📋 Playlists – 8 letters / numbers)',askhint:'The app must be open on the TV. It sends its log by itself – nobody has to press anything there.',go:'📥 Get the log',copy:'📋 Copy',dl:'💾 Save as file',f:'Passed through ntfy.sh (free, open relay, no account) – the relay sees only scrambled text. Kept there for about 12 hours.',
+ e10:'The log code has 10 characters.',e8:'The TV code has 8 characters.',wait:'Looking for the log…',asking:'Asking the TV… (up to 2 minutes – the app on the TV checks every 30 seconds)',none:'No log found with this code. Check the code – or send it again from the TV.',noanswer:'The TV did not answer. Is the app open on the TV and the TV online?',ok:'✔ Log received – copy it and send it.',copied:'✔ Copied',net:'No connection to the relay. Is there internet?',crypto:'This browser cannot decrypt – use Chrome or Safari.'};
+var L={el:{h:'🧾 Log του Free IPTV Player',s:'Τεχνικά στοιχεία και λάθη μιας τηλεόρασης / κουτιού – χωρίς κωδικούς. Κρυπτογραφημένο: ανοίγει μόνο με τον κωδικό.',have:'Έχω κωδικό log',ask:'Ζήτα από τηλεόραση μακριά',lcode:'Κωδικός log (10 γράμματα / αριθμοί, φαίνεται στην τηλεόραση)',tcode:'Κωδικός της τηλεόρασης (στην τηλεόραση: 📋 Λίστες – 8 γράμματα / αριθμοί)',askhint:'Η εφαρμογή πρέπει να είναι ανοιχτή στην τηλεόραση. Στέλνει μόνη της το log – δεν χρειάζεται να πατήσει κανείς τίποτα εκεί.',go:'📥 Φέρε το log',copy:'📋 Αντιγραφή',dl:'💾 Αποθήκευση σε αρχείο',f:'Περνάει από το ntfy.sh (δωρεάν, ανοιχτό, χωρίς λογαριασμό) – βλέπει μόνο ανακατεμένο κείμενο. Μένει εκεί περίπου 12 ώρες.',
+ e10:'Ο κωδικός log έχει 10 χαρακτήρες.',e8:'Ο κωδικός της τηλεόρασης έχει 8 χαρακτήρες.',wait:'Ψάχνω το log…',asking:'Ρωτάω την τηλεόραση… (έως 2 λεπτά – η εφαρμογή στην τηλεόραση κοιτάει κάθε 30 δευτερόλεπτα)',none:'Δεν βρέθηκε log με αυτόν τον κωδικό. Έλεγξε τον κωδικό – ή στείλε το ξανά από την τηλεόραση.',noanswer:'Η τηλεόραση δεν απάντησε. Είναι ανοιχτή η εφαρμογή και έχει ίντερνετ;',ok:'✔ Ήρθε το log – αντέγραψέ το και στείλ\' το.',copied:'✔ Αντιγράφηκε',net:'Δεν υπάρχει σύνδεση με τον αναμεταδότη. Έχεις ίντερνετ;',crypto:'Αυτός ο browser δεν μπορεί να αποκρυπτογραφήσει – άνοιξε με Chrome ή Safari.'},
+de:{h:'🧾 Log vom Free IPTV Player',s:'Technische Daten und Fehler eines Fernsehers / einer Box – ohne Passwörter. Verschlüsselt: nur der Code öffnet es.',have:'Ich habe einen Log-Code',ask:'Fernseher in der Ferne fragen',lcode:'Log-Code (10 Zeichen, steht am Fernseher)',tcode:'Code des Fernsehers (am Fernseher: 📋 Listen – 8 Zeichen)',askhint:'Die App muss am Fernseher offen sein. Sie schickt das Log von selbst – dort muss niemand etwas drücken.',go:'📥 Log holen',copy:'📋 Kopieren',dl:'💾 Als Datei speichern',f:'Läuft über ntfy.sh (kostenlos, offen, ohne Konto) – sieht nur verschlüsselten Text. Bleibt dort ca. 12 Stunden.',
+ e10:'Der Log-Code hat 10 Zeichen.',e8:'Der Fernseher-Code hat 8 Zeichen.',wait:'Suche das Log…',asking:'Frage den Fernseher… (bis 2 Minuten – die App schaut alle 30 Sekunden nach)',none:'Kein Log mit diesem Code gefunden. Code prüfen – oder am Fernseher neu senden.',noanswer:'Der Fernseher hat nicht geantwortet. Ist die App offen und online?',ok:'✔ Log da – kopieren und schicken.',copied:'✔ Kopiert',net:'Keine Verbindung zum Relay. Gibt es Internet?',crypto:'Dieser Browser kann nicht entschlüsseln – Chrome oder Safari nehmen.'}};
+var lang=(navigator.language||'en').slice(0,2).toLowerCase(),D=L[lang]||null;function tt(k){return (D&&D[k])||EN[k]||k}
+document.documentElement.lang=D?lang:'en';
+[].forEach.call(document.querySelectorAll('[data-t]'),function(e){e.textContent=tt(e.getAttribute('data-t'))});
+function b64u(u){var s='';for(var i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
+function unb64u(t){t=t.replace(/-/g,'+').replace(/_/g,'/');while(t.length%4)t+='=';var s=atob(t),u=new Uint8Array(s.length);for(var i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u}
+function clean(c){return String(c||'').toUpperCase().replace(/[^0-9A-Z]/g,'').replace(/O/g,'0').replace(/I/g,'1')}
+function parts(c,kind){return crypto.subtle.digest('SHA-256',new TextEncoder().encode((kind==='tv'?'freeiptv-tv:':'freeiptv-log:')+c)).then(function(h){var u=new Uint8Array(h);return {topic:(kind==='tv'?'fiptvt_':'fiptvl_')+b64u(u.subarray(0,15)),key:u.slice(16,32)}})}
+function gz(bytes,Kind){return new Response(new Blob([bytes]).stream().pipeThrough(new Kind('gzip'))).arrayBuffer()}
+function lock(KEY,obj){var raw=new TextEncoder().encode(JSON.stringify(obj)),iv=crypto.getRandomValues(new Uint8Array(12));
+ return crypto.subtle.importKey('raw',KEY,'AES-GCM',false,['encrypt']).then(function(k){return crypto.subtle.encrypt({name:'AES-GCM',iv:iv},k,raw)})
+ .then(function(ct){var a=new Uint8Array(12+ct.byteLength);a.set(iv,0);a.set(new Uint8Array(ct),12);return 'fv1.p.'+b64u(a)})}
+function unlock(KEY,text){var m=/^fv1\.([zp])\.([A-Za-z0-9_-]+)$/.exec(String(text).trim());if(!m)return Promise.reject();var a=unb64u(m[2]);
+ return crypto.subtle.importKey('raw',KEY,'AES-GCM',false,['decrypt']).then(function(k){return crypto.subtle.decrypt({name:'AES-GCM',iv:a.subarray(0,12)},k,a.subarray(12))})
+ .then(function(d){return m[1]==='z'?gz(d,DecompressionStream):d}).then(function(d){return JSON.parse(new TextDecoder().decode(d))})}
+function show(t,cls){var e=$('msg');e.textContent=t;e.className='msg '+cls}
+function setMode(m){mode=m;$('b-have').className=m==='have'?'on':'';$('b-ask').className=m==='ask'?'on':'';$('g-have').className=m==='have'?'':'hide';$('g-ask').className=m==='ask'?'':'hide';$('msg').className='msg'}
+$('b-have').onclick=function(){setMode('have')};$('b-ask').onclick=function(){setMode('ask')};
+/** newest log on the topic, or null */
+function fetchLog(p){
+ return fetch(RELAY+p.topic+'/json?poll=1&since=12h').then(function(r){if(!r.ok)throw new Error('net');return r.text()}).then(function(t){
+  var ms=t.split('\n').map(function(l){try{return JSON.parse(l)}catch(e){return null}}).filter(function(m){return m&&m.event==='message'}).reverse();
+  return ms.reduce(function(pr,m){return pr.then(function(found){if(found)return found;
+   var body=m.attachment&&m.attachment.url?fetch(m.attachment.url).then(function(r){return r.text()}):Promise.resolve(m.message||'');
+   return body.then(function(b){return unlock(p.key,b)}).then(function(o){return o&&o.type==='log'?o:null},function(){return null})})},Promise.resolve(null));
+ })}
+function done(o){TEXT=o.text||'';$('log').textContent=TEXT;$('out').className='';show(tt('ok'),'ok');$('go').disabled=false}
+function fail(e){$('go').disabled=false;show(e&&e.message==='net'?tt('net'):(e&&e.message)||String(e),'err')}
+$('go').onclick=function(){
+ if(!(window.crypto&&crypto.subtle)){show(tt('crypto'),'err');return}
+ $('out').className='hide';
+ if(mode==='have'){
+  var c=clean($('lcode').value);if(c.length!==10){show(tt('e10'),'err');return}
+  $('go').disabled=true;show(tt('wait'),'wait');
+  parts(c,'log').then(fetchLog).then(function(o){if(o)done(o);else{$('go').disabled=false;show(tt('none'),'err')}},fail);
+  return;
+ }
+ var tc=clean($('tcode').value);if(tc.length!==8){show(tt('e8'),'err');return}
+ var abc='0123456789ABCDEFGHJKLMNPQRSTUVWXYZ'.replace(/[IO]/g,''),r=crypto.getRandomValues(new Uint8Array(10)),lc='';for(var i=0;i<10;i++)lc+=abc[r[i]%abc.length];
+ $('go').disabled=true;show(tt('asking'),'wait');
+ Promise.all([parts(tc,'tv'),parts(lc,'log')]).then(function(pp){
+  return lock(pp[0].key,{type:'logreq',code:lc,at:Date.now()}).then(function(t){return fetch(RELAY+pp[0].topic,{method:'POST',body:t})}).then(function(rs){if(!rs.ok)throw new Error('net');
+   var tries=0;(function poll(){fetchLog(pp[1]).then(function(o){if(o){done(o);return}if(++tries>40){$('go').disabled=false;show(tt('noanswer'),'err');return}setTimeout(poll,3000)},function(){if(++tries>40){fail(new Error('net'));return}setTimeout(poll,3000)})})();
+  });
+ })['catch'](fail);
+};
+$('copy').onclick=function(){var ok=function(){show(tt('copied'),'ok')};
+ if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(TEXT).then(ok,function(){sel()});else sel();
+ function sel(){var rg=document.createRange();rg.selectNodeContents($('log'));var s=getSelection();s.removeAllRanges();s.addRange(rg);try{document.execCommand('copy');ok()}catch(e){}}};
+$('dl').onclick=function(){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([TEXT],{type:'text/plain'}));a.download='free-iptv-log.txt';document.body.appendChild(a);a.click();a.remove()};
+var h=/[#&]c=([0-9A-Za-z-]+)/.exec(location.hash);if(h){$('lcode').value=clean(h[1]).replace(/^(.{5})/,'$1-');setMode('have');$('go').click()}
+})();
+</script>
+</body></html>
