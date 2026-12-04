@@ -341,3 +341,7 @@ body.has-cw .ti { font-size: 2.6rem; }
 /* ───────── 🩺 channel check progress ───────── */
 #chk-badge { position: fixed; left: 1.2rem; bottom: 1.2rem; z-index: 50; background: #151821; border: 1px solid #2c3447; color: #cfd5e2;
   padding: 0.4rem 0.9rem; border-radius: 999px; font-size: 0.9rem; }
+
+/* 🌍 transfer code */
+.xcode { font-size: 2.4rem; font-weight: 800; letter-spacing: 0.35rem; color: #5b9bff; text-align: center; margin: 0.4rem 0 1rem; font-family: monospace; }
+.far { margin-top: 0.5rem; padding: 0.5rem 0.7rem; border-radius: 0.6rem; background: #151c2c; line-height: 1.7; }

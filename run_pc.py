@@ -1096,7 +1096,7 @@ class Bridge(QObject):
                 req = urllib.request.Request(url, data=body.encode("utf-8") if body and method != "GET" else None, method=method,
                                              headers={"Content-Type": "application/json; charset=utf-8"})
                 with op.open(req, timeout=max(1.5, timeout / 1000.0)) as r:
-                    code, text = r.status, r.read(1024 * 1024).decode("utf-8", "replace")
+                    code, text = r.status, r.read(32 * 1024 * 1024).decode("utf-8", "replace")
             except urllib.error.HTTPError as e:
                 code, text = e.code, ""
             except ConnectionRefusedError:

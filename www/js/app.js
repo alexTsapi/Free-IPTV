@@ -10,7 +10,7 @@
   var CHUNK = /Android|Tizen|Web0S|webOS/i.test(navigator.userAgent) ? 60 : 120, RECENT_LIMIT = 60, SEARCH_LIMIT = 1000;
   var BACK_KEYS = [8, 27, 10009, 461], CH_UP = [33, 427], CH_DOWN = [34, 428];
   // ⚠ raise this with every new APK (same as versionName in android/app/build.gradle) – shown top right
-  var APP_VERSION = '1.15';
+  var APP_VERSION = '1.16';
   var ZAP_WINDOW = 200;
   // in-app update: GitHub releases of this repository (the build publishes the APK there)
   var UPDATE_REPO = 'alexTsapi/Free-IPTV';
@@ -573,22 +573,25 @@
   }
   function renderPair() {
     LAN = lanInfo();
-    $('pair').classList.toggle('hidden', !LAN);
-    if (!LAN) {
-      if (window.AndroidApp && pairRetry++ < 5) setTimeout(function () { if (S.screen === 'playlists') renderPair(); }, 1500);
-      return;
-    }
-    pairRetry = 0;
-    var link = LAN.url + '/?k=' + LAN.key + '&l=' + I18N.lang();
-    $('pair-url').textContent = LAN.url.replace(/^https?:\/\//, '');
-    $('pair-code').textContent = LAN.key;
+    var anywhere = cryptoOK();
+    $('pair').classList.toggle('hidden', !LAN && !anywhere);
+    $('pair-lan').classList.toggle('hidden', !LAN);
+    if (!LAN && !anywhere) return;
+    if (LAN) {
+      $('pair-url').textContent = LAN.url.replace(/^https?:\/\//, '');
+      $('pair-code').textContent = LAN.key;
+    } else if (window.AndroidApp && pairRetry++ < 5) setTimeout(function () { if (S.screen === 'playlists') renderPair(); }, 1500);
     $('pair-status').textContent = T('Waiting… the TV loads it automatically.');
+    $('pair-far').classList.toggle('hidden', !anywhere);
+    if (anywhere) { $('pair-tvcode').textContent = tvCode(); $('pair-page').textContent = SEND_PAGE.replace(/^https:\/\//, ''); }
+    var link = anywhere ? rxLink() : LAN.url + '/?k=' + LAN.key + '&l=' + I18N.lang();
     try {
       var qr = qrcode(0, 'M');
       qr.addData(link);
       qr.make();
       $('pair-qr').innerHTML = qr.createSvgTag({ cellSize: 4, margin: 1, scalable: true });
     } catch (e) { $('pair-qr').innerHTML = ''; }
+    rxRun(anywhere);
   }
   function receivePlaylists(items) {
     if (modalOpen() && M.opts && M.opts.noClose) { setTimeout(function () { receivePlaylists(items); }, 1500); return; }
@@ -711,13 +714,11 @@
     e.code = code;
     return e;
   }
-  function xhr(method, url, body, timeout) {
+  function netText(method, url, body, timeout) {
     if (window.AndroidApp && AndroidApp.net) {
       return new Promise(function (res, rej) {
         var id = 'n' + (++netSeq);
-        NET[id] = function (code, text) {
-          if (code >= 200 && code < 300) { try { res(JSON.parse(text)); } catch (e) { res({}); } } else rej(netError(code));
-        };
+        NET[id] = function (code, text) { if (code >= 200 && code < 300) res(text); else rej(netError(code)); };
         try { AndroidApp.net(id, method, url, body == null ? '' : body, timeout || 15000); }
         catch (e) { delete NET[id]; rej(netError(-4)); }
       });
@@ -726,12 +727,193 @@
       var r = new XMLHttpRequest();
       r.open(method, url, true);
       r.timeout = timeout || 15000;
-      r.onload = function () { if (r.status >= 200 && r.status < 300) { try { res(JSON.parse(r.responseText)); } catch (e) { res({}); } } else rej(netError(r.status)); };
+      r.onload = function () { if (r.status >= 200 && r.status < 300) res(r.responseText); else rej(netError(r.status)); };
       r.onerror = function () { rej(netError(-1)); };
       r.ontimeout = function () { rej(netError(-2)); };
-      if (body != null) { r.setRequestHeader('Content-Type', 'application/json'); r.send(body); } else r.send();
+      if (body != null) { r.setRequestHeader('Content-Type', 'text/plain'); r.send(body); } else r.send();
     });
   }
+  function xhr(method, url, body, timeout) {
+    return netText(method, url, body, timeout).then(function (t) { try { return JSON.parse(t); } catch (e) { return {}; } });
+  }
+
+  // ───────────────────────── 🌍 lists from anywhere (other networks) ─────────────────────────
+  // The phone page (GitHub Pages) or another device locks the data with AES-GCM and hands it to ntfy.sh, a free open
+  // relay (no account). The key never leaves the QR code / the transfer code, so the relay only sees scrambled text.
+  var RELAY = 'https://ntfy.sh/', SEND_PAGE = 'https://alextsapi.github.io/Free-IPTV/send.html';
+  var CODE_ABC = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+  function b64u(bytes) {
+    var s = '', u = new Uint8Array(bytes);
+    for (var i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
+    return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  function unb64u(t) {
+    t = String(t).replace(/-/g, '+').replace(/_/g, '/');
+    while (t.length % 4) t += '=';
+    var s = atob(t), u = new Uint8Array(s.length);
+    for (var i = 0; i < s.length; i++) u[i] = s.charCodeAt(i);
+    return u;
+  }
+  function randBytes(n) { var u = new Uint8Array(n); crypto.getRandomValues(u); return u; }
+  function cryptoOK() { return !!(window.crypto && crypto.subtle && window.TextEncoder); }
+  function streamBytes(bytes, Kind, mode) {
+    return new Response(new Blob([bytes]).stream().pipeThrough(new Kind(mode))).arrayBuffer();
+  }
+  function lockData(keyBytes, obj) {
+    var raw = new TextEncoder().encode(JSON.stringify(obj)), iv = randBytes(12);
+    var zip = typeof CompressionStream === 'function' && raw.length > 600;
+    return (zip ? streamBytes(raw, CompressionStream, 'gzip') : Promise.resolve(raw)).then(function (data) {
+      return crypto.subtle.importKey('raw', keyBytes, 'AES-GCM', false, ['encrypt']).then(function (k) {
+        return crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, k, data);
+      }).then(function (ct) {
+        var all = new Uint8Array(12 + ct.byteLength); all.set(iv, 0); all.set(new Uint8Array(ct), 12);
+        return 'fv1.' + (zip ? 'z' : 'p') + '.' + b64u(all);
+      });
+    });
+  }
+  function unlockData(keyBytes, text) {
+    var m = /^fv1\.([zp])\.([A-Za-z0-9_-]+)$/.exec(String(text).trim());
+    if (!m) return Promise.reject(new Error('not ours'));
+    var all = unb64u(m[2]);
+    return crypto.subtle.importKey('raw', keyBytes, 'AES-GCM', false, ['decrypt']).then(function (k) {
+      return crypto.subtle.decrypt({ name: 'AES-GCM', iv: all.subarray(0, 12) }, k, all.subarray(12));
+    }).then(function (data) {
+      return m[1] === 'z' ? streamBytes(data, DecompressionStream, 'gzip') : data;
+    }).then(function (data) { return JSON.parse(new TextDecoder().decode(data)); });
+  }
+  function relayPost(topic, text) { return netText('POST', RELAY + topic, text, 120000).then(function (t) { try { return JSON.parse(t); } catch (e) { return {}; } }); }
+  /** messages on a topic, oldest first; big ones were turned into a file by the relay and are downloaded */
+  function relayPoll(topic, since) {
+    return netText('GET', RELAY + topic + '/json?poll=1&since=' + encodeURIComponent(since || 'all'), null, 20000).then(function (t) {
+      return String(t || '').split('\n').map(function (l) { try { return JSON.parse(l); } catch (e) { return null; } })
+        .filter(function (m) { return m && m.event === 'message'; });
+    });
+  }
+  function relayBody(m) {
+    if (m.attachment && m.attachment.url) return netText('GET', m.attachment.url, null, 120000);
+    return Promise.resolve(m.message || '');
+  }
+
+  // ── QR on this device: the phone page sends a playlist or a backup file to it, from any network ──
+  var RX = null;
+  function rxInit() {
+    if (RX && Date.now() - RX.made < 6 * 3600000) return RX;
+    var key = randBytes(16);
+    RX = { topic: 'fiptv_' + b64u(randBytes(15)), key: key, k64: b64u(key), made: Date.now(), since: Math.floor(Date.now() / 1000) - 60, seen: {}, busy: false };
+    return RX;
+  }
+  function rxLink() {
+    var r = rxInit();
+    return SEND_PAGE + '#t=' + r.topic + '&k=' + r.k64 + '&l=' + I18N.lang();
+  }
+  function rxPoll() {
+    var r = RX;
+    if (!r || r.busy || !cryptoOK()) return;
+    r.busy = true;
+    relayPoll(r.topic, r.since).then(function (list) {
+      return list.reduce(function (p, m) {
+        return p.then(function () {
+          if (r.seen[m.id]) return;
+          r.seen[m.id] = 1;
+          return relayBody(m).then(function (body) { return unlockData(r.key, body); }).then(function (o) { rxHandle(o, r); }, function () { /* not for us */ });
+        });
+      }, Promise.resolve());
+    }).then(function () { r.busy = false; }, function () { r.busy = false; });
+  }
+  function rxHandle(o, r) {
+    if (!o || !o.type) return;
+    if (o.type === 'ack') return;
+    lockData(r.key, { type: 'ack', at: Date.now() }).then(function (t) { return relayPost(r.topic, t); })['catch'](function () { /* */ });
+    if (o.type === 'playlist' && o.source) app.onPhonePlaylist(JSON.stringify({ name: o.name || '', source: o.source }));
+    else if (o.type === 'backup' && o.data) {
+      if (S.screen === 'playlists') showScreen('home');
+      restoreBackup(o.data, !o.full);
+    }
+  }
+  var rxT = null;
+  function rxRun(on) {
+    clearInterval(rxT); rxT = null;
+    if (on && cryptoOK()) { rxPoll(); tvCodePoll(); rxT = setInterval(function () {
+      if (S.screen !== 'playlists' && !(modalOpen() && M.opts && M.opts.rx)) { clearInterval(rxT); rxT = null; return; }
+      rxPoll(); tvCodePoll();
+    }, 3000); }
+  }
+
+  // ── transfer code: this device sends all its lists, the other one types the code (any network) ──
+  function cleanCode(code) { return String(code || '').toUpperCase().replace(/[^0-9A-Z]/g, '').replace(/O/g, '0').replace(/I/g, '1'); }
+  /** a short code → relay topic + AES key (the same on every device and on the phone page) */
+  function codeParts(code, kind) {
+    var c = cleanCode(code), tv = kind === 'tv';
+    return crypto.subtle.digest('SHA-256', new TextEncoder().encode((tv ? 'freeiptv-tv:' : 'freeiptv-transfer:') + c)).then(function (h) {
+      var u = new Uint8Array(h);
+      return { clean: c, topic: (tv ? 'fiptvt_' : 'fiptvc_') + b64u(u.subarray(0, 15)), key: u.slice(16, 32) };
+    });
+  }
+  // ── this TV's own code (stays the same): somebody far away types it on the phone page and sends a list ──
+  var TVC = null;
+  function tvCode() {
+    var st = settings();
+    if (!st.rxCode) { var c = newCode().replace('-', ''); st.rxCode = c.slice(0, 4) + '-' + c.slice(4, 8); saveMeta(); }
+    return st.rxCode;
+  }
+  function tvCodePoll() {
+    if (!cryptoOK() || !S.meta) return;
+    var code = tvCode();
+    var go = function () {
+      if (TVC.busy) return;
+      TVC.busy = true;
+      relayPoll(TVC.topic, TVC.since).then(function (list) {
+        return list.reduce(function (p, m) {
+          return p.then(function () {
+            if (TVC.seen[m.id]) return;
+            TVC.seen[m.id] = 1;
+            if (m.time && m.time > TVC.since) { TVC.since = m.time; settings().rxSince = m.time; saveMeta(); }
+            return relayBody(m).then(function (body) { return unlockData(TVC.key, body); }).then(function (o) { rxHandle(o, TVC); }, function () { /* */ });
+          });
+        }, Promise.resolve());
+      }).then(function () { TVC.busy = false; }, function () { TVC.busy = false; });
+    };
+    if (TVC && TVC.code === code) { go(); return; }
+    codeParts(code, 'tv').then(function (p) {
+      TVC = { code: code, topic: p.topic, key: p.key, since: settings().rxSince || Math.floor(Date.now() / 1000) - 600, seen: {}, busy: false };
+      go();
+    });
+  }
+  function newCode() {
+    var r = randBytes(10), c = '';
+    for (var i = 0; i < 10; i++) c += CODE_ABC[r[i] % 32];
+    return c.slice(0, 5) + '-' + c.slice(5);
+  }
+  function sendWithCode() {
+    if (!cryptoOK()) { modal({ title: T('🌍 Send with a code'), text: T('This device cannot encrypt – update the system web view, or use the same Wi-Fi.') }); return; }
+    var code = newCode();
+    toast(T('📤 Sending…'));
+    buildBackup(true).then(function (json) {
+      var b = JSON.parse(json); b.from = (lanInfo() && LAN && LAN.name) || T('another device');
+      return codeParts(code).then(function (p) { return lockData(p.key, { type: 'backup', data: b }).then(function (t) { return relayPost(p.topic, t); }); });
+    }).then(function () {
+      modal({ title: T('🌍 Code for the other device'), html: '<div class="xcode">' + esc(code) + '</div>' +
+        esc(T('On the other device (any network, any house): 📋 Playlists → 📥 Receive with a code → type this code. It works for 3 hours.')) });
+    }, function (e) { modal({ title: T('📤 Not sent'), text: T('Could not reach the relay ({0}). Is there internet?', e && e.message || e) }); });
+  }
+  function receiveWithCode() {
+    if (!cryptoOK()) { modal({ title: T('📥 Receive with a code'), text: T('This device cannot encrypt – update the system web view, or use the same Wi-Fi.') }); return; }
+    askText(T('Code from the other device (10 letters / numbers)'), '').then(function (code) {
+      if (!code) return;
+      toast(T('Checking…'));
+      codeParts(code).then(function (p) {
+        if (p.clean.length !== 10) throw new Error(T('the code has 10 characters'));
+        return relayPoll(p.topic, 'all').then(function (list) {
+          if (!list.length) throw new Error(T('nothing found – check the code (it works for 3 hours)'));
+          return relayBody(list[list.length - 1]).then(function (body) { return unlockData(p.key, body); });
+        });
+      }).then(function (o) {
+        if (!o || o.type !== 'backup') throw new Error(T('nothing found – check the code (it works for 3 hours)'));
+        restoreBackup(o.data, true);
+      })['catch'](function (e) { modal({ title: T('📥 Receive with a code'), text: T('Not received: {0}', e && e.message || e) }); });
+    });
+  }
+
   function findDevices(progress) {
     var me = /^http:\/\/([\d.]+):(\d+)/.exec((LAN && LAN.url) || '');
     if (!me) return Promise.resolve([]);
@@ -759,7 +941,7 @@
   }
   function sendToDevice() {
     LAN = lanInfo();
-    if (!LAN) { modal({ title: T('📤 Send my lists'), text: T('This works in the Android app and the PC app, with both devices on the same Wi-Fi.') }); return; }
+    if (!LAN) { if (cryptoOK()) sendWithCode(); else modal({ title: T('📤 Send my lists'), text: T('This works in the Android app and the PC app, with both devices on the same Wi-Fi.') }); return; }
     modal({ title: T('📤 Send my lists'), text: T('Searching the Wi-Fi for TVs and phones with the app open…') });
     var myName = '';
     xhr('GET', LAN.url + '/api/hello', null, 2000).then(function (d) { myName = d.name || ''; }, function () { /* */ });
@@ -769,10 +951,12 @@
       if (!modalOpen()) return;                                // the user cancelled
       var opts = list.map(function (d) { return { label: '📺 ' + d.name + '   (' + d.addr.split(':')[0] + ')', value: d.addr }; });
       opts.push({ label: T('✍ Type the address shown on the other device'), value: '__type' });
+      if (cryptoOK()) opts.push({ label: T('🌍 Other network / other house – with a code'), value: '__code' });
       var mine = T('This device: {0}', LAN.url.replace(/^http:\/\//, ''));
       modal({ title: T('📤 Send my lists to…'), text: (list.length ? T('The app must be open on the other device.') : T('No device found. Open the app on the other device (same Wi-Fi) and try again.')) + '\n' + mine, list: opts })
         .then(function (addr) {
           if (!addr) return;
+          if (addr === '__code') { sendWithCode(); return; }
           if (addr === '__type') {
             askText(T('Address on the other device (Playlists screen), e.g. 192.168.1.20:8099'), '').then(function (a) {
               a = String(a || '').replace(/^https?:\/\//, '').replace(/\/.*$/, '').trim();
@@ -2581,6 +2765,7 @@
       case 'set-pin': case 'set-format': case 'set-reset': case 'set-code': case 'set-backup':
       case 'set-alang': case 'set-slang': case 'set-epg': case 'set-sleep': case 'set-buffer': case 'set-next': case 'set-preview': settingAction(a); break;
       case 'set-send': sendToDevice(); break;
+      case 'rx-code': receiveWithCode(); break;
       case 'update': startUpdate(); break;
       case 'set-update': checkUpdate(true); break;
       case 'move-up': moveStep(-1); break;
@@ -2763,6 +2948,8 @@
       bindEvents();
       setInterval(tick, 500); tick();
       setInterval(saverTick, 5000);
+      setTimeout(tvCodePoll, 8000);
+      setInterval(function () { if (!rxT && !S.full && !S.nativeOn) tvCodePoll(); }, 30000);   // lists sent from far away
       var np = Player.nativePlay;                    // know when the native player is on top
       Player.nativePlay = function () { S.nativeOn = true; saverOff(); return np.apply(Player, arguments); };
       if (S.meta.items.length) { showScreen('home'); setTimeout(function () { refreshAccount(false); }, 3000); }

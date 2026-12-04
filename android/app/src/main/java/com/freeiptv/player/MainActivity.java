@@ -276,7 +276,7 @@ public class MainActivity extends Activity {
                 java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
                 byte[] buf = new byte[8192];
                 int r;
-                while ((r = i.read(buf)) > 0 && bo.size() < 1024 * 1024) bo.write(buf, 0, r);
+                while ((r = i.read(buf)) > 0 && bo.size() < 32 * 1024 * 1024) bo.write(buf, 0, r);   // backups via the relay can be a few MB
                 text = bo.toString("UTF-8");
             }
             c.disconnect();

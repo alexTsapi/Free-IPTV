@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Send playlist to TV – Free IPTV Player</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Roboto,"Segoe UI",Arial,sans-serif;background:#0e1016;color:#e8e8e8}
+main{max-width:480px;margin:0 auto;padding:22px 18px 40px}
+h1{font-size:22px;margin:4px 0 4px}p.s{color:#9aa3b5;margin:0 0 10px;font-size:14px}
+label{display:block;color:#9aa3b5;font-size:14px;margin:14px 0 6px}
+input{width:100%;font-size:17px;padding:12px;border-radius:10px;border:2px solid #2a2f3b;background:#171a22;color:#fff;outline:none}
+input:focus{border-color:#2f6fed}input[type=file]{font-size:15px}
+.seg{display:flex;gap:8px;margin-top:16px}.seg button{flex:1;padding:12px 6px;border-radius:10px;border:2px solid #2a2f3b;background:#1f232d;color:#e8e8e8;font-size:14px}
+.seg button.on{background:#2f6fed;border-color:#2f6fed;color:#fff;font-weight:700}
+#send{width:100%;margin-top:22px;padding:15px;border:0;border-radius:12px;background:#2f6fed;color:#fff;font-size:18px;font-weight:700}
+#send:disabled{opacity:.6}.msg{margin-top:16px;padding:12px;border-radius:10px;display:none;font-size:15px;white-space:pre-line}
+.ok{display:block;background:#123a22;color:#8ee6a8}.err{display:block;background:#3a1717;color:#ff9c9c}.wait{display:block;background:#1c2740;color:#b9cdf5}
+.hide{display:none}.f{color:#6f7889;font-size:12px;margin-top:22px;text-align:center;line-height:1.5}
+.lock{display:inline-block;background:#123a22;color:#8ee6a8;border-radius:999px;padding:3px 10px;font-size:12px;margin:6px 0 0}
+</style></head><body><main>
+<h1 data-t="h">▶ Send playlist to your TV</h1>
+<p class="s" data-t="s">Free IPTV Player – type here instead of on the remote.</p>
+<span class="lock" data-t="lock">🔒 Encrypted on this phone – only your TV can open it</span>
+<div id="form">
+<div id="g-code" class="hide"><label for="tvcode" data-t="code">Code of the TV (on the TV: 📋 Playlists)</label><input id="tvcode" maxlength="9" placeholder="ABCD-EFGH" autocomplete="off" autocapitalize="characters" style="letter-spacing:4px;font-weight:700;font-size:22px;text-align:center"></div>
+<div class="seg"><button type="button" id="b-xt" class="on" data-t="xt">Xtream account</button><button type="button" id="b-m3u" data-t="m3u">M3U link</button><button type="button" id="b-bk" data-t="bk">📦 Backup</button></div>
+<div id="g-name"><label for="name" data-t="name">Playlist name</label><input id="name" placeholder="e.g. Home TV" data-tp="eg" autocomplete="off"></div>
+<div id="g-xt"><label for="server" data-t="srv">Server URL</label><input id="server" placeholder="http://example.com:8080" autocomplete="off" autocapitalize="off" inputmode="url">
+<label for="user" data-t="user">Username</label><input id="user" autocomplete="off" autocapitalize="off">
+<label for="pass" data-t="pass">Password</label><input id="pass" autocomplete="off" autocapitalize="off"></div>
+<div id="g-m3u" class="hide"><label for="url" data-t="m3u">M3U link</label><input id="url" placeholder="http://…/get.php?username=…&amp;password=…" autocomplete="off" autocapitalize="off" inputmode="url"></div>
+<div id="g-bk" class="hide"><label for="file" data-t="file">Backup file (.json) from Free IPTV Player</label><input id="file" type="file" accept=".json,application/json">
+<p class="s" data-t="bkhint">All playlists with categories, order and favorites. Make the file in the app: ⚙ Settings → Backup.</p></div>
+<button id="send" data-t="send">📺 Send to TV</button>
+</div>
+<div id="msg" class="msg"></div>
+<p class="f" data-t="f">Locked with a key that exists only in the TV's QR code, then passed through ntfy.sh (a free, open relay – no account). The relay sees only scrambled text.</p>
+</main>
+<script>
+(function(){
+var $=function(i){return document.getElementById(i)},type='xtream',RELAY='https://ntfy.sh/';
+var L={el:{h:'▶ Στείλε λίστα στην TV σου',s:'Free IPTV Player – γράψε εδώ αντί για το τηλεκοντρόλ.',lock:'🔒 Κρυπτογραφείται σε αυτό το κινητό – μόνο η TV σου μπορεί να το ανοίξει',
+ code:'Κωδικός της TV (στην TV: 📋 Λίστες)',e8:'Γράψε τον κωδικό της TV (8 χαρακτήρες).',xt:'Λογαριασμός Xtream',m3u:'Link M3U',bk:'📦 Backup',name:'Όνομα λίστας',eg:'π.χ. TV σπιτιού',srv:'Διεύθυνση server',user:'Όνομα χρήστη',pass:'Κωδικός',
+ file:'Αρχείο backup (.json) του Free IPTV Player',bkhint:'Όλες οι λίστες με κατηγορίες, σειρά και αγαπημένα. Το αρχείο το φτιάχνεις στην εφαρμογή: ⚙ Ρυθμίσεις → Backup.',send:'📺 Αποστολή στην TV',
+ f:'Κλειδώνεται με κλειδί που υπάρχει μόνο στο QR της TV και περνάει από το ntfy.sh (δωρεάν, ανοιχτός ταχυδρόμος – χωρίς λογαριασμό). Ο ταχυδρόμος βλέπει μόνο ακατανόητα σύμβολα.',
+ e1:'Συμπλήρωσε server, όνομα χρήστη και κωδικό.',e2:'Γράψε link που ξεκινά με http:// ή https://',e5:'Διάλεξε αρχείο backup.',e6:'Αυτό δεν είναι αρχείο backup του Free IPTV Player.',
+ sending:'Αποστολή…',waiting:'✔ Στάλθηκε. Περιμένω την TV…',ok:'✔ Η TV το παρέλαβε! Η λίστα φορτώνει τώρα.',later:'✔ Στάλθηκε. Η TV το φορτώνει μόλις ανοίξει η εφαρμογή (ισχύει 12 ώρες).',
+ e3:'Δεν στάλθηκε: ',e7:'Αυτός ο browser δεν μπορεί να κρυπτογραφήσει. Δοκίμασε Chrome ή Safari.'},
+ de:{h:'▶ Playlist an den Fernseher senden',s:'Free IPTV Player – hier tippen statt mit der Fernbedienung.',lock:'🔒 Auf diesem Handy verschlüsselt – nur dein Fernseher kann es öffnen',
+ code:'Code des Fernsehers (am Fernseher: 📋 Playlists)',e8:'Gib den Code des Fernsehers ein (8 Zeichen).',xt:'Xtream-Konto',m3u:'M3U-Link',bk:'📦 Backup',name:'Name der Playlist',eg:'z. B. Wohnzimmer-TV',srv:'Server-Adresse',user:'Benutzername',pass:'Passwort',
+ file:'Backup-Datei (.json) von Free IPTV Player',bkhint:'Alle Playlists mit Kategorien, Reihenfolge und Favoriten. Die Datei erstellst du in der App: ⚙ Einstellungen → Backup.',send:'📺 An den Fernseher senden',
+ f:'Mit einem Schlüssel verschlüsselt, den nur der QR-Code des Fernsehers kennt, dann über ntfy.sh gesendet (kostenloses, offenes Relay – kein Konto). Das Relay sieht nur unlesbaren Text.',
+ e1:'Server, Benutzername und Passwort ausfüllen.',e2:'Gib einen Link ein, der mit http:// oder https:// beginnt',e5:'Backup-Datei wählen.',e6:'Das ist keine Backup-Datei von Free IPTV Player.',
+ sending:'Wird gesendet…',waiting:'✔ Gesendet. Warte auf den Fernseher…',ok:'✔ Der Fernseher hat es empfangen! Die Playlist lädt jetzt.',later:'✔ Gesendet. Der Fernseher lädt es, sobald die App geöffnet ist (gilt 12 Stunden).',
+ e3:'Nicht gesendet: ',e7:'Dieser Browser kann nicht verschlüsseln. Versuche Chrome oder Safari.'}};
+var EN={e8:'Type the code of the TV (8 characters).',e1:'Fill in server, username and password.',e2:'Enter a link starting with http:// or https://',e5:'Choose a backup file.',e6:'This is not a Free IPTV Player backup file.',
+ sending:'Sending…',waiting:'✔ Sent. Waiting for the TV…',ok:'✔ Your TV received it! The playlist is loading now.',later:'✔ Sent. The TV loads it as soon as the app is open (valid 12 hours).',
+ e3:'Not sent: ',e7:'This browser cannot encrypt. Try Chrome or Safari.'};
+var P={};location.hash.replace(/^#/,'').split('&').forEach(function(kv){var i=kv.indexOf('=');if(i>0)P[kv.slice(0,i)]=decodeURIComponent(kv.slice(i+1))});
+var D=L[P.l]||null;function tt(k){return (D&&D[k])||EN[k]||k}
+if(D){document.documentElement.lang=P.l;[].forEach.call(document.querySelectorAll('[data-t]'),function(e){var k=e.getAttribute('data-t');if(D[k])e.textContent=D[k]});
+ [].forEach.call(document.querySelectorAll('[data-tp]'),function(e){var k=e.getAttribute('data-tp');if(D[k])e.placeholder=D[k]})}
+var ok=/^fiptv_[A-Za-z0-9_-]{10,40}$/.test(P.t||'')&&/^[A-Za-z0-9_-]{22}$/.test(P.k||'');
+// no QR (far away): the TV's code is typed here instead – it gives the same kind of topic + key
+if(!ok)$('g-code').className='';
+if(location.hash)history.replaceState(null,'',location.pathname+(P.l?'?l='+P.l:''));   // the key does not stay in the address bar / history
+if(!P.l){var ql=/[?&]l=(el|de)/.exec(location.search)||/^(el|de)/.exec((navigator.language||'').toLowerCase());if(ql&&!D){P.l=ql[1];D=L[P.l];
+ document.documentElement.lang=P.l;[].forEach.call(document.querySelectorAll('[data-t]'),function(e){var k=e.getAttribute('data-t');if(D[k])e.textContent=D[k]});
+ [].forEach.call(document.querySelectorAll('[data-tp]'),function(e){var k=e.getAttribute('data-tp');if(D[k])e.placeholder=D[k]})}}
+function b64u(u){var s='';for(var i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
+function unb64u(t){t=t.replace(/-/g,'+').replace(/_/g,'/');while(t.length%4)t+='=';var s=atob(t),u=new Uint8Array(s.length);for(var i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u}
+var KEY=ok?unb64u(P.k):null,TOPIC=ok?P.t:null;
+function fromCode(){
+ if(ok)return Promise.resolve();
+ var c=$('tvcode').value.toUpperCase().replace(/[^0-9A-Z]/g,'').replace(/O/g,'0').replace(/I/g,'1');
+ if(c.length!==8)return Promise.reject(tt('e8'));
+ return crypto.subtle.digest('SHA-256',new TextEncoder().encode('freeiptv-tv:'+c)).then(function(h){var u=new Uint8Array(h);TOPIC='fiptvt_'+b64u(u.subarray(0,15));KEY=u.slice(16,32)})}
+function gz(bytes,Kind){return new Response(new Blob([bytes]).stream().pipeThrough(new Kind('gzip'))).arrayBuffer()}
+function lock(obj){var raw=new TextEncoder().encode(JSON.stringify(obj)),iv=crypto.getRandomValues(new Uint8Array(12)),zip=typeof CompressionStream==='function'&&raw.length>600;
+ return (zip?gz(raw,CompressionStream):Promise.resolve(raw)).then(function(data){return crypto.subtle.importKey('raw',KEY,'AES-GCM',false,['encrypt']).then(function(k){return crypto.subtle.encrypt({name:'AES-GCM',iv:iv},k,data)})})
+ .then(function(ct){var a=new Uint8Array(12+ct.byteLength);a.set(iv,0);a.set(new Uint8Array(ct),12);return 'fv1.'+(zip?'z':'p')+'.'+b64u(a)})}
+function unlock(text){var m=/^fv1\.([zp])\.([A-Za-z0-9_-]+)$/.exec(String(text).trim());if(!m)return Promise.reject();var a=unb64u(m[2]);
+ return crypto.subtle.importKey('raw',KEY,'AES-GCM',false,['decrypt']).then(function(k){return crypto.subtle.decrypt({name:'AES-GCM',iv:a.subarray(0,12)},k,a.subarray(12))})
+ .then(function(d){return m[1]==='z'?gz(d,DecompressionStream):d}).then(function(d){return JSON.parse(new TextDecoder().decode(d))})}
+function setType(t){type=t;$('b-xt').className=t=='xtream'?'on':'';$('b-m3u').className=t=='m3u'?'on':'';$('b-bk').className=t=='backup'?'on':'';
+ $('g-xt').className=t=='xtream'?'':'hide';$('g-m3u').className=t=='m3u'?'':'hide';$('g-bk').className=t=='backup'?'':'hide';$('g-name').className=t=='backup'?'hide':''}
+$('b-xt').onclick=function(){setType('xtream')};$('b-m3u').onclick=function(){setType('m3u')};$('b-bk').onclick=function(){setType('backup')};
+function show(t,cls){var e=$('msg');e.textContent=t;e.className='msg '+cls}
+function readFile(f){return new Promise(function(res,rej){var r=new FileReader();r.onload=function(){res(r.result)};r.onerror=rej;r.readAsText(f)})}
+function payload(){
+ if(type=='backup'){var f=$('file').files[0];if(!f)return Promise.reject(tt('e5'));
+  return readFile(f).then(function(t){var b;try{b=JSON.parse(t);if(b&&b.data)b=typeof b.data==='string'?JSON.parse(b.data):b.data}catch(e){b=null}
+   if(!b||b.app!=='FreeIPTV'||!b.playlists)throw tt('e6');return {type:'backup',full:true,data:b}})}
+ var src;
+ if(type=='xtream'){var sv=$('server').value.trim().replace(/\/+$/,'');if(sv&&!/^https?:\/\//i.test(sv))sv='http://'+sv;
+  if(!sv||!$('user').value.trim()||!$('pass').value)return Promise.reject(tt('e1'));
+  src={type:'xtream',server:sv,user:$('user').value.trim(),pass:$('pass').value}}
+ else{var u=$('url').value.trim();if(!/^https?:\/\//i.test(u))return Promise.reject(tt('e2'));
+  var x=/^(https?:\/\/[^\/?#]+)\/(?:get|player_api)\.php\?(.*)$/i.exec(u),q={};
+  if(x){x[2].split('&').forEach(function(kv){var p=kv.split('=');try{q[decodeURIComponent(p[0])]=decodeURIComponent((p[1]||'').replace(/\+/g,' '))}catch(e){}})}
+  src=(q.username&&q.password)?{type:'xtream',server:x[1],user:q.username,pass:q.password}:{type:'m3u',location:u}}
+ return Promise.resolve({type:'playlist',name:$('name').value.trim(),source:src})}
+function waitAck(since,tries){
+ if(tries<=0){show(tt('later'),'ok');return}
+ setTimeout(function(){
+  fetch(RELAY+TOPIC+'/json?poll=1&since='+since).then(function(r){return r.text()}).then(function(t){
+   var ms=t.split('\n').map(function(l){try{return JSON.parse(l)}catch(e){return null}}).filter(function(m){return m&&m.event==='message'&&!m.attachment});
+   return ms.reduce(function(p,m){return p.then(function(found){return found||unlock(m.message).then(function(o){return o&&o.type==='ack'},function(){return false})})},Promise.resolve(false))
+  }).then(function(found){if(found)show(tt('ok'),'ok');else waitAck(since,tries-1)},function(){waitAck(since,tries-1)})
+ },2500)}
+$('send').onclick=function(){
+ if(!(window.crypto&&crypto.subtle)){show(tt('e7'),'err');return}
+ var b=this,label=b.textContent;
+ var obj;
+ fromCode().then(payload).then(function(o){obj=o;b.disabled=true;b.textContent=tt('sending');return lock(o)})
+ .then(function(text){return fetch(RELAY+TOPIC,{method:'POST',body:text})})
+ .then(function(r){if(!r.ok)throw 'HTTP '+r.status;return r.json()})
+ .then(function(m){b.disabled=false;b.textContent=label;show(tt('waiting'),'wait');waitAck(m.id,16)})
+ .catch(function(e){b.disabled=false;b.textContent=label;show(typeof e==='string'&&!/^HTTP/.test(e)?e:tt('e3')+(e&&e.message||e),'err')})};
+})();
+</script>
+</body></html>

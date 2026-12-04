@@ -49,15 +49,17 @@
       <div id="pair-qr"></div>
       <div class="pair-txt">
         <div class="pt1" data-i18n>📱 Send a playlist from your phone</div>
-        <div data-i18n-html>1. Connect the phone to the <b>same Wi-Fi</b> as the TV</div>
-        <div><span data-i18n>2. Scan the QR code – or open</span> <b>http://<span id="pair-url"></span></b></div>
-        <div><span data-i18n>3. Code:</span> <span id="pair-code" class="code"></span> <span data-i18n-html>→ fill in the link or Xtream login → <b>Send to TV</b></span></div>
+        <div data-i18n-html>1. Scan the QR code with the phone – <b>any network</b>: home Wi-Fi, 4G, another house</div>
+        <div data-i18n-html>2. Fill in the link or Xtream login (or choose a backup file) → <b>Send to TV</b></div>
+        <div class="hint left" data-i18n>Locked (encrypted) on the phone – only this TV can open it. No account.</div>
+        <div id="pair-far" class="far hidden"><span data-i18n>🌍 Far away (e.g. another country)? On the phone open</span> <b id="pair-page"></b> <span data-i18n>and type this TV's code:</span> <span id="pair-tvcode" class="code"></span></div>
+        <div id="pair-lan" class="hint left hidden"><span data-i18n>Same Wi-Fi, without internet:</span> <b>http://<span id="pair-url"></span></b> · <span data-i18n>code</span> <span id="pair-code" class="code"></span></div>
         <div class="hint left" id="pair-status" data-i18n>Waiting… the TV loads it automatically.</div>
       </div>
     </div>
     <p class="hint left" data-i18n>Or add it here with the remote. Everything stays on this device – no MAC, no activation, no payment.</p>
     <div id="pl-list" class="list plist"></div>
-    <div class="row-btns"><div class="btn primary" data-f data-zone="plbtn" data-act="pl-add" data-i18n>➕ Add playlist</div></div>
+    <div class="row-btns"><div class="btn primary" data-f data-zone="plbtn" data-act="pl-add" data-i18n>➕ Add playlist</div><div class="btn" data-f data-zone="plbtn" data-act="rx-code" data-i18n>📥 Receive with a code</div></div>
   </section>
 
   <!-- ═════════ ADD PLAYLIST ═════════ -->
