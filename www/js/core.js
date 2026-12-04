@@ -53,6 +53,18 @@ var Core = (function () {
       hidden: false, locked: false, custom: !!custom, channels: [] };
   }
 
+  // what filters / sorting / "NEW" need from an Xtream movie or series (kept small)
+  function xtExtra(s, extra) {
+    var added = parseInt(s.added || s.last_modified, 10);
+    if (added > 0) extra.added = added;
+    var r = parseFloat(s.rating);
+    if (r > 0) extra.rating = Math.round(r * 10) / 10;
+    var y = String(s.year || s.releaseDate || s.release_date || '').match(/(19|20)\d\d/) || String(s.name || '').match(/\((19|20)\d\d\)/);
+    if (y) extra.year = parseInt(y[0].replace(/\D/g, ''), 10);
+    if (s.genre) extra.genre = String(s.genre).slice(0, 80);
+    return extra;
+  }
+
   function newChannel(name, url, key, logo, extra) {
     var c = { name: name, orig_name: name, key: key, url: url, logo: logo || '', tvg_id: '', tvg_name: '',
       opts: [], hidden: false, stream_id: null, series_id: null };
@@ -221,9 +233,9 @@ var Core = (function () {
                     archive: String(s.tv_archive) === '1' ? (parseInt(s.tv_archive_duration, 10) || 1) : 0 }));
               } else if (section === 'movie') {
                 g.channels.push(newChannel(name, b.base + '/movie/' + b.u + '/' + b.p + '/' + s.stream_id + '.' + (s.container_extension || 'mp4'),
-                  key, s.stream_icon || '', { stream_id: s.stream_id }));
+                  key, s.stream_icon || '', xtExtra(s, { stream_id: s.stream_id })));
               } else {
-                g.channels.push(newChannel(name, '', key, s.cover || '', { series_id: s.series_id }));
+                g.channels.push(newChannel(name, '', key, s.cover || '', xtExtra(s, { series_id: s.series_id })));
               }
             });
             secGroups.forEach(function (g) { if (g.channels.length) groups.push(g); });
@@ -247,8 +259,8 @@ var Core = (function () {
         var sk = g.orig_name + '\x1f' + name, n = seen[sk] || 0; seen[sk] = n + 1;
         var key = sk + '\x1f' + n;
         if (g.section === 'movie') out.push(newChannel(name, b.base + '/movie/' + b.u + '/' + b.p + '/' + s.stream_id + '.' + (s.container_extension || 'mp4'),
-          key, s.stream_icon || '', { stream_id: s.stream_id }));
-        else out.push(newChannel(name, '', key, s.cover || '', { series_id: s.series_id }));
+          key, s.stream_icon || '', xtExtra(s, { stream_id: s.stream_id })));
+        else out.push(newChannel(name, '', key, s.cover || '', xtExtra(s, { series_id: s.series_id })));
       });
       return out;
     });
@@ -291,6 +303,7 @@ var Core = (function () {
           if (!e || typeof e !== 'object') return;
           var num = e.episode_num != null ? e.episode_num : '?';
           items.push({ label: 'E' + num + ' · ' + (e.title || ('Episode ' + num)), id: String(e.id), num: parseInt(num, 10) || 0,
+            added: parseInt(e.added, 10) || 0, img: (e.info && (e.info.movie_image || e.info.cover_big)) || '',
             url: b.base + '/series/' + b.u + '/' + b.p + '/' + e.id + '.' + (e.container_extension || 'mp4') });
         });
         if (items.length) out.push({ season: s[0], episodes: items });

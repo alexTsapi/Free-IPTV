@@ -289,8 +289,48 @@ public class MainActivity extends Activity {
         runOnUiThread(() -> js("window.app && app.onNet(" + JSONObject.quote(id) + "," + fc + "," + JSONObject.quote(ft) + ")"));
     }
 
+    /** does a stream answer? opens it, reads a few bytes, closes (for the channel check) */
+    private void probeRequest(String id, String url, int timeout) {
+        int code;
+        int got = 0;
+        try {
+            String u = url;
+            HttpURLConnection c = null;
+            for (int hop = 0; hop < 5; hop++) {
+                c = (HttpURLConnection) new URL(u).openConnection(java.net.Proxy.NO_PROXY);
+                c.setInstanceFollowRedirects(false);
+                c.setConnectTimeout(Math.max(1000, Math.min(timeout, 8000)));
+                c.setReadTimeout(Math.max(1500, timeout));
+                c.setRequestProperty("User-Agent", "VLC/3.0.20 LibVLC/3.0.20");
+                code = c.getResponseCode();
+                String loc = c.getHeaderField("Location");
+                if (code >= 300 && code < 400 && loc != null) { u = new URL(new URL(u), loc).toString(); c.disconnect(); continue; }
+                break;
+            }
+            code = c.getResponseCode();
+            if (code >= 200 && code < 300) {
+                try (InputStream in = c.getInputStream()) {
+                    byte[] buf = new byte[4096];
+                    int r;
+                    while (got < 2048 && (r = in.read(buf)) > 0) got += r;
+                }
+            }
+            c.disconnect();
+        } catch (java.net.SocketTimeoutException e) { code = -2; }
+        catch (java.net.ConnectException e) { code = -1; }
+        catch (Throwable e) { code = -4; }
+        final int fc = code;
+        final String ft = String.valueOf(got);
+        runOnUiThread(() -> js("window.app && app.onNet(" + JSONObject.quote(id) + "," + fc + "," + JSONObject.quote(ft) + ")"));
+    }
+
     /** Methods callable from JavaScript as window.AndroidApp.* */
     private class Bridge {
+        @JavascriptInterface
+        public void probe(String id, String url, int timeout) {
+            netPool.execute(() -> probeRequest(id, url, timeout));
+        }
+
         @JavascriptInterface
         public void net(String id, String method, String url, String body, int timeout) {
             netPool.execute(() -> netRequest(id, method, url, body, timeout));

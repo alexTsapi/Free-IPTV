@@ -30,6 +30,7 @@
       <div class="tile" data-f data-zone="tiles" data-act="section" data-arg="movie"><div class="ti">🎬</div><div class="tt" data-i18n>MOVIES</div><div class="tc" id="cnt-movie"></div></div>
       <div class="tile" data-f data-zone="tiles" data-act="section" data-arg="series"><div class="ti">📼</div><div class="tt" data-i18n>SERIES</div><div class="tc" id="cnt-series"></div></div>
     </div>
+    <div id="home-cw"></div>
     <div class="smalls">
       <div class="sbtn" data-f data-zone="smalls" data-act="playlists" data-i18n>📋 Playlists</div>
       <div class="sbtn" data-f data-zone="smalls" data-act="settings" data-i18n>⚙ Settings</div>
@@ -101,7 +102,7 @@
     </header>
     <div class="cols">
       <div class="pane" id="p-cats"><div id="cats" class="list"></div></div>
-      <div class="pane" id="p-items"><div class="ptitle" id="items-title"></div><div id="items" class="list"></div></div>
+      <div class="pane" id="p-items"><div class="ptitle-row"><div class="ptitle" id="items-title"></div><div class="btn mini" id="b-filter" data-f data-zone="itop" data-act="filter"></div></div><div id="items" class="list"></div></div>
       <div class="pane" id="p-detail">
         <div id="d-live">
           <div id="preview"><div class="pv-empty" data-i18n>Select a channel</div></div>
@@ -121,6 +122,7 @@
                 <div class="btn" id="i-resume" data-f data-zone="info" data-act="i-resume" data-i18n>⏯ Resume</div>
                 <div class="btn" id="i-fav" data-f data-zone="info" data-act="i-fav" data-i18n>⭐ Favorite</div>
                 <div class="btn" id="i-subs" data-f data-zone="info" data-act="i-subs" data-i18n>💬 Subtitles online</div>
+                <div class="btn hidden" id="i-intro" data-f data-zone="info" data-act="i-intro"></div>
               </div>
             </div>
           </div>
@@ -174,6 +176,8 @@
       <div class="srow" data-f data-zone="set" data-act="set-slang"><span data-i18n>💬 Preferred subtitles</span><span class="val" id="v-slang"></span></div>
       <div class="srow" data-f data-zone="set" data-act="set-epg"><span data-i18n>📺 Now / next under channels</span><span class="val" id="v-epg"></span></div>
       <div class="srow" data-f data-zone="set" data-act="set-sleep"><span data-i18n>🌙 Sleep timer</span><span class="val" id="v-sleep"></span></div>
+      <div class="srow" data-f data-zone="set" data-act="set-saver"><span data-i18n>🌙 Screen saver (clock)</span><span class="val" id="v-saver"></span></div>
+      <div class="srow" data-f data-zone="set" data-act="set-check"><span data-i18n>🩺 Check live channels (find dead ones)</span><span class="val"></span></div>
       <div class="srow" data-f data-zone="set" data-act="set-send"><span data-i18n>📤 Send my lists to another TV / phone</span><span class="val"></span></div>
       <div class="srow" data-f data-zone="set" data-act="set-backup"><span data-i18n>💾 Backup / restore with your phone</span><span class="val"></span></div>
       <div class="srow" data-f data-zone="set" data-act="set-update"><span data-i18n>⬆ Check for a new version</span><span class="val" id="v-update"></span></div>
@@ -213,5 +217,7 @@
 <script src="js/core.js"></script>
 <script src="js/player.js"></script>
 <script src="js/app.js"></script>
+  <div id="saver" class="hidden"><div class="sv-box"><div id="sv-time"></div><div id="sv-date"></div></div></div>
+  <div id="chk-badge" class="hidden"></div>
 </body>
 </html>

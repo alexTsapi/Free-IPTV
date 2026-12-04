@@ -589,6 +589,7 @@ class PlayerWindow(QWidget):
         self.audio_lang = payload.get("audioLang") or ""
         self.sub_lang = payload.get("subLang") or ""
         self.cache_ms = int(payload.get("cacheMs") or (3000 if self.live else 12000))
+        self.intro_sec = int(payload.get("introSec") or 0)
         self.subs = [x for x in (payload.get("subs") or []) if isinstance(x, dict) and x.get("url")]
         self.subq = payload.get("subq") or None          # what to search online for this film / episode
         self.sub_urls = [x.get("url") for x in self.subs]
@@ -672,7 +673,8 @@ class PlayerWindow(QWidget):
         self.b_fwd = self._btn("30 ⏩", self.L["fwd"], lambda: self.seek_by(30))
         self.b_audio = self._btn(self.L["audio"], self.L["audio"], lambda: self.track_menu("audio", self.b_audio))
         self.b_subs = self._btn(self.L["subs"], self.L["subs"], lambda: self.track_menu("spu", self.b_subs))
-        for b in (self.b_prev, self.b_pause, self.b_next, self.b_last, self.b_back, self.b_fwd, self.b_audio, self.b_subs):
+        self.b_intro = self._btn("⏭ Intro", "Skip intro (+%d s)" % self.intro_sec, self.skip_intro)
+        for b in (self.b_prev, self.b_pause, self.b_next, self.b_last, self.b_back, self.b_fwd, self.b_intro, self.b_audio, self.b_subs):
             row.addWidget(b)
         row.addStretch(1)
         row.addWidget(QLabel("🔊"))
@@ -693,7 +695,13 @@ class PlayerWindow(QWidget):
             w.setVisible(live and len(self.items) > 1)
         for w in (self.b_back, self.b_fwd, self.seek_row):
             w.setVisible(not live)
+        self.b_intro.setVisible(not live and self.intro_sec > 0)
         return bar
+
+    def skip_intro(self):
+        if self.intro_sec > 0:
+            self.seek_by(self.intro_sec)
+            self.osd("⏭ +%d s" % self.intro_sec, 1500)
 
     def show_bar(self):
         self.last_activity = time.time()
@@ -1057,6 +1065,26 @@ class Bridge(QObject):
         self.win = win
         self.net_done.connect(self.win.js)
 
+    @Slot(str, str, int)
+    def probe(self, rid, url, timeout):
+        """does a stream answer? read a few bytes and close (channel check)"""
+        def work():
+            import urllib.request, urllib.error
+            code, got = 0, 0
+            try:
+                op = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+                req = urllib.request.Request(url, headers={"User-Agent": "VLC/3.0.20 LibVLC/3.0.20"})
+                with op.open(req, timeout=max(2, timeout / 1000.0)) as r:
+                    code = r.status
+                    got = len(r.read(2048))
+            except urllib.error.HTTPError as e:
+                code = e.code
+            except Exception as e:
+                reason = getattr(e, "reason", e)
+                code = -2 if isinstance(reason, (socket.timeout, TimeoutError)) else -1
+            self.net_done.emit("window.app && app.onNet(%s,%d,%s)" % (json.dumps(rid), code, json.dumps(str(got))))
+        threading.Thread(target=work, daemon=True).start()
+
     @Slot(str, str, str, str, int)
     def net(self, rid, method, url, body, timeout):
         """LAN requests to other devices of the app (find / send lists)"""
@@ -1182,6 +1210,7 @@ class MainWindow(QMainWindow):
     previewShow: function (s) { if (window.__pc) window.__pc.previewShow(!!s); },
     sleepTimer: function (m) { if (window.__pc) window.__pc.sleepTimer(m | 0); },
     installUpdate: function (u) { if (window.__pc) window.__pc.installUpdate(u); },
+    probe: function (id, u, t) { if (window.__pc) window.__pc.probe(id, u, t | 0); else setTimeout(function () { window.app && app.onNet(id, -4, '0'); }, 300); },
     net: function (id, m, u, b, t) { if (window.__pc) window.__pc.net(id, m, u, b || '', t | 0); else setTimeout(function () { window.app && app.onNet(id, -4, 'not ready'); }, 300); },
     versionCode: function () { return 0; }
   };

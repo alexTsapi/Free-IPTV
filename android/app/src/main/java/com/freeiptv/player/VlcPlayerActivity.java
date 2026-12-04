@@ -72,7 +72,9 @@ public class VlcPlayerActivity extends Activity {
     private final ArrayList<String> subAlts = new ArrayList<>();
     private int subSeason = 0, subEpisode = 0;
     private static final int ONLINE = -999, SYNC = -998;
-    private long subDelayMs = 0;               // video kept in advance (ms) – bigger = fewer stops, slower start
+    private long subDelayMs = 0;
+    private int introSec = 0;
+    private Button introBtn;               // video kept in advance (ms) – bigger = fewer stops, slower start
 
     // ───────────── texts ─────────────
     private String t(String key) {
@@ -107,6 +109,7 @@ public class VlcPlayerActivity extends Activity {
             audioLang = p.optString("audioLang", "");
             subLang = p.optString("subLang", "");
             cacheMs = p.optInt("cacheMs", 0);
+            introSec = p.optInt("introSec", 0);
             JSONObject sq = p.optJSONObject("subq");
             if (sq != null) {
                 subQ = sq.optString("query", "");
@@ -257,9 +260,11 @@ public class VlcPlayerActivity extends Activity {
         Button bAudio = button(t("audio"), x -> trackDialog(true));
         Button bSubs = button(t("subs"), x -> trackDialog(false));
         Button bClose = button(t("close"), x -> finishWithResult());
+        Button bIntro = button("⏭ Intro", x -> { if (introSec > 0) { seekBy(introSec); message("⏭ +" + introSec + " s", 1500); } });
         if (live && urls.size() > 1) { row.addView(bPrev); row.addView(bPause); row.addView(bNext); row.addView(bLast); }
         else row.addView(bPause);
         if (!live) { row.addView(bBack); row.addView(bFwd); }
+        if (!live && introSec > 0) { row.addView(bIntro); introBtn = bIntro; }
         row.addView(bAudio);
         row.addView(bSubs);
         row.addView(bClose);
@@ -276,7 +281,11 @@ public class VlcPlayerActivity extends Activity {
     private void showBar() {
         boolean wasHidden = bar.getVisibility() != View.VISIBLE;
         bar.setVisibility(View.VISIBLE);
-        if (wasHidden) bPause.requestFocus();
+        if (wasHidden) {
+            // first minutes of an episode: «⏭ Intro» is ready, one OK skips the opening
+            boolean early = introBtn != null && mp != null && mp.getTime() < 6 * 60000;
+            (early ? introBtn : bPause).requestFocus();
+        }
         handler.removeCallbacks(hideBarTask);
         handler.postDelayed(hideBarTask, BAR_MS);
     }
