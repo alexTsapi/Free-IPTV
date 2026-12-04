@@ -1552,6 +1552,7 @@ class MainWindow(QMainWindow):
     previewShow: function (s) { if (window.__pc) window.__pc.previewShow(!!s); },
     sleepTimer: function (m) { if (window.__pc) window.__pc.sleepTimer(m | 0); },
     installUpdate: function (u) { if (window.__pc) window.__pc.installUpdate(u); },
+    openUrl: function (u) { if (!window.__pc) return false; window.__pc.installUpdate(String(u)); return true; },
     notify: function (t) { if (window.__pc) window.__pc.notify(String(t)); },
     prefetchSubs: function (j) { if (window.__pc) window.__pc.prefetchSubs(String(j)); },
     probe: function (id, u, t) { if (window.__pc) window.__pc.probe(id, u, t | 0); else setTimeout(function () { window.app && app.onNet(id, -4, '0'); }, 300); },

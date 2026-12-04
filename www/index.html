@@ -35,6 +35,8 @@
     <div class="smalls">
       <div class="sbtn" data-f data-zone="smalls" data-act="gsearch" data-i18n>🔍 Search</div>
       <div class="sbtn" data-f data-zone="smalls" data-act="guide" data-i18n>📅 TV guide</div>
+      <div class="sbtn" data-f data-zone="smalls" data-act="sports" data-i18n>⚽ My teams</div>
+      <div class="sbtn" id="home-mylist" data-f data-zone="smalls" data-act="mylist" data-i18n>🔖 My list</div>
       <div class="sbtn" data-f data-zone="smalls" data-act="playlists" data-i18n>📋 Playlists</div>
       <div class="sbtn" data-f data-zone="smalls" data-act="settings" data-i18n>⚙ Settings</div>
       <div class="sbtn" data-f data-zone="smalls" data-act="reload" data-i18n>🔄 Reload</div>
@@ -128,6 +130,8 @@
                 <div class="btn primary" id="i-play" data-f data-zone="info" data-act="i-play" data-i18n>▶ Play</div>
                 <div class="btn" id="i-resume" data-f data-zone="info" data-act="i-resume" data-i18n>⏯ Resume</div>
                 <div class="btn" id="i-fav" data-f data-zone="info" data-act="i-fav" data-i18n>⭐ Favorite</div>
+                <div class="btn hidden" id="i-wl" data-f data-zone="info" data-act="i-wl" data-i18n>🔖 Want to watch</div>
+                <div class="btn hidden" id="i-trailer" data-f data-zone="info" data-act="i-trailer" data-i18n>🎞 Trailer</div>
                 <div class="btn" id="i-subs" data-f data-zone="info" data-act="i-subs" data-i18n>💬 Subtitles online</div>
                 <div class="btn hidden" id="i-intro" data-f data-zone="info" data-act="i-intro"></div>
               </div>
@@ -188,6 +192,7 @@
       <div class="srow" data-f data-zone="set" data-act="set-text"><span data-i18n>🔠 Text size</span><span class="val" id="v-text"></span></div>
       <div class="srow" data-f data-zone="set" data-act="set-remote"><span data-i18n>🛟 Set up a TV far away (parents, friends)</span><span class="val"></span></div>
       <div class="srow" data-f data-zone="set" data-act="set-remauto"><span data-i18n>🛟 Remote help on this TV</span><span class="val" id="v-remauto"></span></div>
+      <div class="srow" data-f data-zone="set" data-act="set-teams"><span data-i18n>⚽ My teams (match reminders)</span><span class="val" id="v-teams"></span></div>
       <div class="srow" data-f data-zone="set" data-act="set-saver"><span data-i18n>🌙 Screen saver (clock)</span><span class="val" id="v-saver"></span></div>
       <div class="srow" data-f data-zone="set" data-act="set-check"><span data-i18n>🩺 Check live channels (find dead ones)</span><span class="val"></span></div>
       <div class="srow" data-f data-zone="set" data-act="set-send"><span data-i18n>📤 Send my lists to another TV / phone</span><span class="val"></span></div>
@@ -249,6 +254,7 @@
 
   <div id="saver" class="hidden"><div class="sv-box"><div id="sv-time"></div><div id="sv-date"></div></div></div>
   <div id="chk-badge" class="hidden"></div>
+  <div id="trailer" class="hidden"></div>
   <!-- 📺 Google Cast: what plays on the TV, the phone is the remote -->
   <div id="cast-bar" class="hidden">
     <div class="cb-top">

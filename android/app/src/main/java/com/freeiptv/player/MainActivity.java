@@ -333,6 +333,30 @@ public class MainActivity extends Activity {
     /** Methods callable from JavaScript as window.AndroidApp.* */
     private class Bridge {
         // ───── 📺 Google Cast ─────
+        /** 🎞 opens a web address (trailers: straight in the YouTube app when there is one). false = nothing could open it */
+        @JavascriptInterface
+        public boolean openUrl(String url) {
+            try {
+                Uri u = Uri.parse(url);
+                String host = u.getHost() == null ? "" : u.getHost();
+                String yt = host.contains("youtube.com") ? u.getQueryParameter("v") : host.contains("youtu.be") ? u.getLastPathSegment() : null;
+                if (yt != null && !yt.isEmpty()) {
+                    try {
+                        Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse("vnd.youtube:" + yt));
+                        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                        startActivity(i);
+                        return true;
+                    } catch (Throwable ignored) { }
+                }
+                Intent i = new Intent(Intent.ACTION_VIEW, u);
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(i);
+                return true;
+            } catch (Throwable t) {
+                return false;
+            }
+        }
+
         /** "tv" (Android TV, Fire TV, boxes) or "handheld" (phone, tablet) */
         @JavascriptInterface
         public String deviceKind() { return CastHelper.isTv(MainActivity.this) ? "tv" : "handheld"; }

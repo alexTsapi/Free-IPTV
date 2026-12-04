@@ -10,7 +10,7 @@
   var CHUNK = /Android|Tizen|Web0S|webOS/i.test(navigator.userAgent) ? 60 : 120, RECENT_LIMIT = 60, SEARCH_LIMIT = 1000;
   var BACK_KEYS = [8, 27, 10009, 461], CH_UP = [33, 427], CH_DOWN = [34, 428];
   // ⚠ raise this with every new APK (same as versionName in android/app/build.gradle) – shown top right
-  var APP_VERSION = '1.24';
+  var APP_VERSION = '1.25';
   var ZAP_WINDOW = 200;
   // in-app update: GitHub releases of this repository (the build publishes the APK there)
   var UPDATE_REPO = 'alexTsapi/Free-IPTV';
@@ -47,13 +47,14 @@
   // Two records per playlist: 'pl_<id>' = the (big) channel list, 'st_<id>' = small state.
   // Changing channel / favorites only writes the small one – important for speed on TV boxes.
   var saveT, saveAllT;
-  function stateOf(d) { pruneVod(d); return { favorites: d.favorites, recent: d.recent, positions: d.positions, removed: d.removed || null, vod: d.vod || null, watched: d.watched || null, cw: d.cw || null, visit: d.visit || null }; }
+  function stateOf(d) { pruneVod(d); return { favorites: d.favorites, recent: d.recent, positions: d.positions, removed: d.removed || null, vod: d.vod || null, watched: d.watched || null, cw: d.cw || null, visit: d.visit || null, wl: d.wl || null, epn: d.epn || null }; }
   // Movies / series of on-demand categories are not stored – only the ones in favorites / recently watched (small).
   function pruneVod(d) {
     if (!d.vod) return;
     var keep = {};
     d.favorites.concat(d.recent).forEach(function (k) { keep[k] = 1; });
     (d.cw || []).forEach(function (x) { keep[x.key] = 1; });
+    (d.wl || []).forEach(function (x) { keep[x.key] = 1; });
     Object.keys(d.vod).forEach(function (k) { if (!keep[k]) delete d.vod[k]; });
   }
   function rememberVod(c) {
@@ -91,7 +92,7 @@
     return Promise.all([Core.store.get('pl_' + id), Core.store.get('st_' + id)]).then(function (r) {
       var d = r[0], st = r[1], data = emptyData();
       if (d) for (var k in d) if (d.hasOwnProperty(k)) data[k] = d[k];          // older versions kept everything here
-      if (st) ['favorites', 'recent', 'positions', 'removed', 'vod', 'watched', 'cw', 'visit'].forEach(function (k) { if (st[k]) data[k] = st[k]; });
+      if (st) ['favorites', 'recent', 'positions', 'removed', 'vod', 'watched', 'cw', 'visit', 'wl', 'epn'].forEach(function (k) { if (st[k]) data[k] = st[k]; });
       data.groups.forEach(function (g) { if (!g.section) g.section = 'live'; if (g.locked == null) g.locked = false; if (g.lazy) g.channels = []; });
       lazyLoaded = [];
       S.data = data;
@@ -298,7 +299,7 @@
       clearTimeout(catT);
       catT = setTimeout(function () {
         var c = S.catList[+el.getAttribute('data-i')];
-        if (c && (c.g || c.v === 'fav' || c.v === 'recent' || c.v === 'all') && !sameCat(c)) selectCat(+el.getAttribute('data-i'));
+        if (c && (c.g || c.v === 'fav' || c.v === 'wl' || c.v === 'recent' || c.v === 'all') && !sameCat(c)) selectCat(+el.getAttribute('data-i'));
       }, 300);
     } else if (a === 'item') {
       var i = +el.getAttribute('data-i');
@@ -377,6 +378,7 @@
     });
     $('home-pl').textContent = item ? T('Playlist: {0}', item.name) : T('No playlist yet – open 📋 Playlists');
     renderCW();
+    renderMyListBtn();
     setTimeout(warnExpiry, 1500);
     Object.keys(counts).forEach(function (k) {
       $('cnt-' + k).textContent = lazyCats[k] ? T('{0} categories', lazyCats[k].toLocaleString()) : T('{0} items', counts[k].toLocaleString());
@@ -1343,13 +1345,13 @@
   function checkReminders() {
     var l = settings && S.meta ? settings().reminders : null;
     if (!l || !l.length) return;
-    var now = Date.now() / 1000, due = l.filter(function (r) { return r.st - now <= 90 && r.en > now; });
-    var keep = l.filter(function (r) { return r.st - now > 90 && r.en > now; });
+    var now = Date.now() / 1000, due = l.filter(function (r) { return r.st - now <= (r.pre || 90) && r.en > now; });
+    var keep = l.filter(function (r) { return r.st - now > (r.pre || 90) && r.en > now; });
     if (keep.length === l.length) return;
     settings().reminders = keep; saveMeta();
     due.forEach(function (r) {
-      var msg = T('🔔 Starts now: {0} on {1}', r.t, r.ch);
-      try { if (S.nativeOn && window.AndroidApp && AndroidApp.notify) AndroidApp.notify(msg); } catch (e) { /* */ }
+      var msg = r.pre && r.st > now + 60 ? T('⚽ At {0}: {1} on {2}', fmtHM(r.st), r.t, r.ch) : T('🔔 Starts now: {0} on {1}', r.t, r.ch);
+      try { if ((S.nativeOn || r.pre) && window.AndroidApp && AndroidApp.notify) AndroidApp.notify(msg); } catch (e) { /* */ }
       modal({ title: T('🔔 Reminder'), text: msg + '\n' + fmtHM(r.st) + ' – ' + fmtHM(r.en),
         buttons: [{ label: T('▶ Watch now'), value: 'go', primary: true }, { label: T('Close'), value: '' }] }).then(function (v) {
         if (v !== 'go') return;
@@ -1637,6 +1639,7 @@
     $('v-preview').textContent = { focus: T('On stop'), ok: T('On OK'), off: T('Off') }[previewMode()];
     $('v-buffer').textContent = { normal: T('Normal'), large: T('Large'), max: T('Maximum') }[settings().buffer || 'normal'];
     $('v-sleep').textContent = S.sleepAt ? sleepLeft() : T('Off');
+    $('v-teams').textContent = teams().length ? teams().join(', ') : T('Off');
     $('v-saver').textContent = saverMin() ? T('After {0} minutes', saverMin()) : T('Off');
     $('v-autosubs').textContent = autoSubLang() ? T('On') + ' – ' + langName(autoSubLang()) : T('Off');
     $('v-theme').textContent = { dark: T('🌑 Dark (default)'), oled: T('⚫ OLED black'), light: T('☀ Light') }[settings().theme || 'dark'];
@@ -1839,7 +1842,7 @@
   function renderCats() {
     var list = [];
     var lazySec = S.data.groups.some(function (g) { return g.lazy && g.section === S.section; });
-    if (S.edit) list.push({ v: 'new' }); else { list.push({ v: 'fav' }, { v: 'recent' }); if (!lazySec) list.push({ v: 'all' }); }
+    if (S.edit) list.push({ v: 'new' }); else { list.push({ v: 'fav' }); if (S.section !== 'live') list.push({ v: 'wl' }); list.push({ v: 'recent' }); if (!lazySec) list.push({ v: 'all' }); }
     secGroups().forEach(function (g) { if (!g.hidden || S.edit) list.push({ g: g }); });
     S.catList = list;
     if (S.cur && S.cur.g && list.every(function (c) { return c.g !== S.cur.g; })) S.cur = null;
@@ -1851,6 +1854,7 @@
     $('cats').innerHTML = list.map(function (c, i) {
       var label, cls = 'li', cnt = '';
       if (c.v === 'fav') label = T('⭐ Favorites');
+      else if (c.v === 'wl') { label = T('🔖 My list'); var nn = wlNewCount(S.section); if (nn) label += ' <span class="nb">🆕 ' + nn + '</span>'; }
       else if (c.v === 'recent') label = T('🕘 Recently watched');
       else if (c.v === 'all') { label = T('📋 All'); cnt = allCount(); }
       else if (c.v === 'new') label = T('＋ New category');
@@ -1887,8 +1891,8 @@
       if (c.g.locked && !S.unlocked && !S.edit) return null;
       return S.edit ? c.g.channels.slice() : c.g.channels.filter(function (x) { return !x.hidden; });
     }
-    if (c.v === 'fav' || c.v === 'recent') {
-      var keys = c.v === 'fav' ? S.data.favorites : S.data.recent;
+    if (c.v === 'fav' || c.v === 'recent' || c.v === 'wl') {
+      var keys = c.v === 'fav' ? S.data.favorites : c.v === 'wl' ? (S.data.wl || []).map(function (x) { return x.key; }) : S.data.recent;
       return keys.map(function (k) { return S.by[k]; }).filter(function (e) { return e && e.g.section === S.section && allowed(e); })
         .map(function (e) { return e.c; });
     }
@@ -1917,7 +1921,7 @@
     var c = S.cur;
     if (!c) return '';
     if (c.g) return gname(c.g);
-    return { fav: T('Favorites'), recent: T('Recently watched'), all: T('All'), search: T('Search: “{0}”', c.q), gsearch: T('Search: “{0}”', c.q) }[c.v] || '';
+    return { wl: T('🔖 My list'), fav: T('Favorites'), recent: T('Recently watched'), all: T('All'), search: T('Search: “{0}”', c.q), gsearch: T('Search: “{0}”', c.q) }[c.v] || '';
   }
 
   // ───── 🆕 new titles, ⇅ sorting and filters (movies / series) ─────
@@ -2353,7 +2357,7 @@
     $('i-title').textContent = T('Choose a title');
     $('i-meta').textContent = ''; $('i-plot').textContent = '';
     $('i-poster').removeAttribute('src');
-    ['i-play', 'i-resume', 'i-fav', 'i-subs'].forEach(function (id) { $(id).classList.add('hidden'); });
+    ['i-play', 'i-resume', 'i-fav', 'i-subs', 'i-wl', 'i-trailer'].forEach(function (id) { $(id).classList.add('hidden'); });
     $('i-seasons').innerHTML = ''; $('i-eps').innerHTML = '';
   }
 
@@ -2386,6 +2390,9 @@
     $('i-intro').classList.toggle('hidden', !series);
     $('i-intro').textContent = introLabel(c);
     $('i-fav').classList.remove('hidden');
+    $('i-wl').classList.remove('hidden'); $('i-trailer').classList.add('hidden'); S.trailer = '';
+    updateWlBtn();
+    if (series) epSeen(c.key);
     var pos = S.data.positions[c.key];
     $('i-resume').classList.toggle('hidden', series || !pos);
     if (pos) $('i-resume').textContent = T('⏯ Resume {0}', fmt(pos));
@@ -2415,6 +2422,9 @@
     $('i-plot').textContent = info.plot || info.description || '';
     var big = info.movie_image || info.cover_big || info.cover;
     if (big) setPoster(big);
+    S.trailer = trailerId(info.youtube_trailer || info.trailer || '');
+    $('i-trailer').classList.toggle('hidden', !S.trailer);
+    if (series && res.seasons) epBaseline(c.key, res.seasons);
     if (!series) prefetchSubs(c, null);
     if (series) {
       S.seasons = res.seasons;
@@ -3251,6 +3261,12 @@
       case 'i-subs': onlineSubs(); break;
       case 'i-resume': playVod(S.selected, null, 'resume'); break;
       case 'i-fav': toggleFav(S.selected); break;
+      case 'i-wl': wlToggle(S.selected); break;
+      case 'i-trailer': playTrailer(S.trailer); break;
+      case 'mylist': wlMenu(); break;
+      case 'trailer-close': closeTrailer(); break;
+      case 'sports': sportsMenu(); break;
+      case 'set-teams': teamsMenu(); break;
       case 'i-intro': cycleIntro(); break;
       case 'filter': filterMenu(); break;
       case 'cw': cwPlay(arg); break;
@@ -3288,6 +3304,7 @@
   function handleKey(k) {
     S.lastKeyAt = Date.now();
     if (saverOff()) return true;                    // the first key only wakes the screen
+    if (S.trailerOn) { if (inArr(k, BACK_KEYS) || k === 13) closeTrailer(); return true; }   // 🎞 trailer on screen
     if (inArr(k, BACK_KEYS)) { back(); return true; }
     if (modalOpen()) {
       if (k >= 37 && k <= 40) Nav.move(['left', 'up', 'right', 'down'][k - 37]);
@@ -3445,9 +3462,299 @@
         if (S.epCtx && r.key && nearEnd(r.pos, r.dur)) offerNext();
       }
     },
-    _key: handleKey, _state: S
+    _key: handleKey, _state: S, _t: { checkReminders: checkReminders, epCheck: epCheck }
   };
 
+
+
+  // ═════════════════════════ 🎞 trailers (from the Xtream info – no key, no account) ═════════════════════════
+  function trailerId(v) {
+    v = String(v || '').trim();
+    if (/^[\w-]{11}$/.test(v)) return v;
+    var m = /(?:v=|youtu\.be\/|embed\/|shorts\/)([\w-]{11})/.exec(v);
+    return m ? m[1] : '';
+  }
+  function playTrailer(id) {
+    if (!id) return;
+    var url = 'https://www.youtube.com/watch?v=' + id;
+    stopPreview();
+    var ok = false;
+    try { if (window.AndroidApp && AndroidApp.openUrl) ok = AndroidApp.openUrl(url) !== false; } catch (e) { ok = false; }
+    if (ok) return;
+    // TVs without an app to open it: play it here
+    var box = $('trailer');
+    box.innerHTML = '<iframe src="https://www.youtube-nocookie.com/embed/' + id + '?autoplay=1&rel=0" allow="autoplay; encrypted-media; fullscreen"></iframe>' +
+      '<div class="tr-x" data-act="trailer-close">✕ ' + esc(T('Close')) + '</div>';
+    box.classList.remove('hidden');
+    S.trailerOn = true;
+  }
+  function closeTrailer() {
+    var box = $('trailer');
+    box.innerHTML = ''; box.classList.add('hidden');
+    S.trailerOn = false;
+  }
+
+  // ═════════════════════════ 🔖 my list ("want to watch") + 🆕 new episodes ═════════════════════════
+  function wlFind(key) { var l = (S.data && S.data.wl) || []; for (var i = 0; i < l.length; i++) if (l[i].key === key) return i; return -1; }
+  function updateWlBtn() { var c = S.selected; $('i-wl').textContent = c && wlFind(c.key) >= 0 ? T('✓ In my list') : T('🔖 Want to watch'); }
+  function wlToggle(c) {
+    if (!c || !S.data) return;
+    if (!S.data.wl) S.data.wl = [];
+    var i = wlFind(c.key);
+    if (i >= 0) { S.data.wl.splice(i, 1); toast(T('Removed from my list')); }
+    else {
+      var series = !!(c.series_id && !c.url);
+      S.data.wl.unshift({ key: c.key, name: c.name, img: c.logo || '', series_id: series ? c.series_id : null, t: Date.now() });
+      rememberVod(c);
+      if (series && S.selected === c && S.seasons && S.seasons.length) epBaseline(c.key, S.seasons);
+      toast(series ? T('🔖 Added to my list – I will tell you when a new episode comes out') : T('🔖 Added to my list'));
+    }
+    saveData(); updateWlBtn(); renderMyListBtn();
+  }
+  function wlNewCount(sec) {
+    var n = 0, ep = (S.data && S.data.epn) || {};
+    followed().forEach(function (f) { var e = S.by[f.key]; if ((!sec || !e || e.g.section === sec) && ep[f.key] && ep[f.key].nw) n += ep[f.key].nw; });
+    return n;
+  }
+  function renderMyListBtn() {
+    var b = $('home-mylist'); if (!b) return;
+    var n = wlNewCount(null), cnt = (S.data && S.data.wl) ? S.data.wl.length : 0;
+    b.textContent = T('🔖 My list') + (cnt ? ' (' + cnt + ')' : '') + (n ? '  🆕 ' + n : '');
+  }
+  function wlMenu() {
+    if (!S.data) return;
+    var l = (S.data.wl || []).map(function (x) { return S.by[x.key]; }).filter(function (e) { return e && allowed(e); });
+    var mv = l.filter(function (e) { return e.g.section === 'movie'; }).length, sr = l.filter(function (e) { return e.g.section === 'series'; }).length;
+    if (!mv && !sr) { modal({ title: T('🔖 My list'), text: T('Empty. In a film or series press «🔖 Want to watch» – it waits for you here. For series you also get a message when a new episode comes out.') }); return; }
+    var go = function (sec) { openWl(sec); var f = $('items').querySelector('[data-f]'); if (f) Nav.focus(f); };
+    if (!mv || !sr) { go(mv ? 'movie' : 'series'); return; }
+    var nn = wlNewCount('series');
+    modal({ title: T('🔖 My list'), list: [{ label: T('🎬 Movies ({0})', mv), value: 'movie' }, { label: T('📺 Series ({0})', sr) + (nn ? '  🆕 ' + nn : ''), value: 'series' }] })
+      .then(function (v) { if (v) go(v); });
+  }
+  function openWl(sec) {
+    openSection(sec);
+    clearTimeout(catT);                                  // the category under the cursor must not replace my list
+    for (var i = 0; i < S.catList.length; i++) if (S.catList[i].v === 'wl') { selectCat(i); var ce = $('cats').children[i]; if (ce) Nav.focus(ce); clearTimeout(catT); break; }
+    setMPane('items');
+  }
+  // the series you follow: in my list + the ones you are watching (continue watching)
+  function followed() {
+    var out = [], seen = {};
+    if (!S.data) return out;
+    (S.data.wl || []).concat(S.data.cw || []).forEach(function (x) {
+      if (x.series_id && !seen[x.key]) { seen[x.key] = 1; out.push({ key: x.key, name: x.name, series_id: x.series_id }); }
+    });
+    return out.slice(0, 40);
+  }
+  function epStats(seasons) {
+    var n = 0, last = null;
+    (seasons || []).forEach(function (s) { s.episodes.forEach(function (e) { n++; if (!last || (e.added || 0) >= (last.e.added || 0)) last = { e: e, s: s.season }; }); });
+    return { n: n, label: last ? 'S' + last.s + ' · ' + last.e.label : '' };
+  }
+  function epBaseline(key, seasons) {
+    if (!S.data) return;
+    if (!S.data.epn) S.data.epn = {};
+    var st = epStats(seasons), b = S.data.epn[key];
+    if (!st.n) return;
+    if (!b) S.data.epn[key] = { n: st.n, nw: 0, t: Date.now() };
+    else if (st.n > b.n) { b.n = st.n; b.t = Date.now(); }   // you are looking at them right now
+    else return;
+    saveData();
+  }
+  function epSeen(key) {
+    var b = S.data && S.data.epn && S.data.epn[key];
+    if (b && b.nw) { b.nw = 0; saveData(); renderMyListBtn(); }
+  }
+  var EPC = { busy: false, news: [] };
+  function epCheck() {
+    var src = source();
+    if (EPC.busy || !src || src.type !== 'xtream' || !S.data) return;
+    if (!S.data.epn) S.data.epn = {};
+    var list = followed().filter(function (f) { var b = S.data.epn[f.key]; return !b || Date.now() - (b.c || 0) > 6 * 3600 * 1000; });
+    if (!list.length) return;
+    EPC.busy = true;
+    var data = S.data, i = 0;
+    var next = function () {
+      if (S.data !== data || i >= list.length) { EPC.busy = false; saveData(); renderMyListBtn(); epTell(); return; }
+      var f = list[i++];
+      Core.xtSeriesInfo(src, f.series_id).then(function (r) {
+        var st = epStats(r.seasons), b = data.epn[f.key];
+        if (!st.n) return;
+        if (!b) { data.epn[f.key] = { n: st.n, nw: 0, c: Date.now() }; return; }
+        b.c = Date.now();
+        if (st.n > b.n) { b.nw = (b.nw || 0) + (st.n - b.n); b.n = st.n; EPC.news.push({ key: f.key, name: f.name, label: st.label, n: b.nw }); }
+      }, function () { /* try again next time */ }).then(function () { setTimeout(next, 1500); });
+    };
+    next();
+  }
+  var epT = 0;
+  function epTell() {
+    clearTimeout(epT);
+    if (!EPC.news.length) return;
+    var saver = $('saver') && !$('saver').classList.contains('hidden');
+    if (modalOpen() || S.full || S.nativeOn || saver || S.screen === 'manage' || Date.now() - (S.lastKeyAt || 0) < 4000) { epT = setTimeout(epTell, 10000); return; }
+    var l = EPC.news.splice(0);
+    try { if (window.AndroidApp && AndroidApp.notify) AndroidApp.notify(T('🆕 New episode: {0}', l[0].name)); } catch (e) { /* */ }
+    modal({ title: T('🆕 New episodes'), text: T('New in the series you follow:'),
+      list: l.map(function (x) { return { label: '📺 ' + x.name + '  ·  ' + x.label + (x.n > 1 ? '  (+' + x.n + ')' : ''), value: x.key }; }).concat([{ label: T('Close'), value: '' }]) })
+      .then(function (key) {
+        var e = key && S.by[key];
+        if (!e) return;
+        epSeen(key);
+        openWl('series');
+        var idx = S.list.indexOf(e.c);
+        if (idx < 0) { S.cur = { v: 'gsearch', q: e.c.name, list: [e.c] }; renderItems(); idx = 0; }
+        var el = $('items').querySelector('[data-act="item"][data-i="' + idx + '"]');
+        if (el) Nav.focus(el);
+        itemActivate(idx);
+      });
+  }
+
+  // ═════════════════════════ ⚽ my teams: find their matches in the TV guide, remind 10 minutes before ═════════════════════════
+  var SP = { busy: false, t: 0, done: 0, total: 0, res: [], err: '' };
+  function teams() { return (settings().teams || []).filter(function (t) { return t && String(t).trim(); }); }
+  var GR_LAT = { 'α': 'a', 'β': 'v', 'γ': 'g', 'δ': 'd', 'ε': 'e', 'ζ': 'z', 'η': 'i', 'θ': 'th', 'ι': 'i', 'κ': 'k', 'λ': 'l', 'μ': 'm', 'ν': 'n', 'ξ': 'x', 'ο': 'o', 'π': 'p', 'ρ': 'r', 'σ': 's', 'ς': 's', 'τ': 't', 'υ': 'y', 'φ': 'f', 'χ': 'ch', 'ψ': 'ps', 'ω': 'o' };
+  function spNorm(t) {
+    t = String(t || '').toLowerCase();
+    try { t = t.normalize('NFD').replace(/[̀-ͯ]/g, ''); } catch (e) { /* */ }
+    return t.replace(/ς/g, 'σ').replace(/[^a-z0-9α-ω]+/g, ' ').trim();
+  }
+  function greeklish(t) { return t.split('').map(function (ch) { return GR_LAT[ch] != null ? GR_LAT[ch] : ch; }).join(''); }
+  // everything to the same Latin spelling: ΠΑΟΚ = PAOK, Ολυμπιακός = Olympiacos = Olympiakos
+  function spCanon(t) { return greeklish(spNorm(t)).replace(/ou/g, 'u').replace(/oy/g, 'u').replace(/y/g, 'i').replace(/c/g, 'k').replace(/ph/g, 'f'); }
+  function teamVariants(name) { var v = spCanon(name); return v ? [v] : []; }
+  function teamIn(title, variants) {
+    var t = ' ' + spCanon(title) + ' ';
+    return variants.some(function (v) { return t.indexOf(' ' + v + ' ') >= 0; });
+  }
+  var SPORT_RE = /sport|αθλητ|spor|football|soccer|fussball|fußball|dazn|nova|cosmote|eurosport|espn|bein|arena|ert ?sport|ποδοσφ|super ?league|uefa|fifa|nba|euroleague|basket|μπασκ|liga|premier|bundesliga|calcio|match|sky/i;
+  function sportsChannels() {
+    var out = [], seen = {}, add = function (c) { if (c && c.stream_id && !c.hidden && !seen[c.key] && out.length < 150) { seen[c.key] = 1; out.push(c); } };
+    if (!S.data) return Promise.resolve(out);
+    S.data.favorites.forEach(function (k) { var e = S.by[k]; if (e && e.g.section === 'live' && allowed(e)) add(e.c); });
+    var lazy = [];
+    S.data.groups.forEach(function (g) {
+      if (g.section !== 'live' || g.hidden || !kidsOK(g) || (g.locked && !S.unlocked)) return;
+      var sportCat = SPORT_RE.test(gname(g));
+      if (g.lazy && !g.fetched) { if (sportCat) lazy.push(g); return; }
+      g.channels.forEach(function (c) { if (sportCat || SPORT_RE.test(c.name)) add(c); });
+    });
+    return lazy.slice(0, 8).reduce(function (p, g) {
+      return p.then(function () { return loadLazy(g).then(function () { g.channels.forEach(add); }, function () { /* */ }); });
+    }, Promise.resolve()).then(function () { return out; });
+  }
+  function sportsScan(manual) {
+    var src = source(), tl = teams();
+    if (SP.busy || !tl.length || !src || src.type !== 'xtream') return Promise.resolve();
+    SP.busy = true; SP.done = 0; SP.err = '';
+    var vars = tl.map(function (t) { return { name: t, v: teamVariants(t) }; });
+    var data = S.data, found = [];
+    return sportsChannels().then(function (chs) {
+      SP.total = chs.length;
+      var i = 0;
+      return new Promise(function (resolve) {
+        var running = 0;
+        var pump = function () {
+          if (S.data !== data) { resolve(); return; }
+          while (running < 3 && i < chs.length) {
+            (function (c) {
+              running++;
+              var g = GUIDE[c.stream_id], now = Date.now() / 1000;
+              var p = g && g.until > now && g.l.length > 8 ? Promise.resolve(g.l)
+                : Core.xtGuide(src, c.stream_id, 40).then(function (l) { GUIDE[c.stream_id] = { l: l, until: Date.now() / 1000 + 1800 }; return l; });
+              p.then(function (l) {
+                (l || []).forEach(function (pr) {
+                  if (pr.en < now || pr.st > now + 4 * 86400) return;
+                  vars.forEach(function (tm) { if (teamIn(pr.t, tm.v)) found.push({ c: c, p: pr, team: tm.name }); });
+                });
+              }, function () { /* */ }).then(function () { running--; SP.done++; if (i >= chs.length && !running) resolve(); else pump(); });
+            })(chs[i++]);
+          }
+          if (!chs.length) resolve();
+        };
+        pump();
+      });
+    }).then(function () {
+      // the same match on several channels → one line, favorites first
+      var map = {}, favs = S.data ? S.data.favorites : [];
+      found.forEach(function (x) {
+        var k = spNorm(x.p.t) + '|' + Math.round(x.p.st / 600);
+        var m = map[k] || (map[k] = { t: x.p.t, st: x.p.st, en: x.p.en, team: x.team, chans: [], p: x.p });
+        if (m.chans.indexOf(x.c) < 0) m.chans.push(x.c);
+      });
+      SP.res = Object.keys(map).map(function (k) { var m = map[k]; m.chans.sort(function (a, b) { return (favs.indexOf(b.key) >= 0) - (favs.indexOf(a.key) >= 0); }); return m; })
+        .sort(function (a, b) { return a.st - b.st; });
+      SP.t = Date.now(); SP.busy = false;
+      // 🔔 10 minutes before every match – once (if you delete a reminder it does not come back)
+      var seen = settings().sportsSeen || (settings().sportsSeen = []), now = Date.now() / 1000, added = 0;
+      SP.res.forEach(function (m) {
+        var id = spNorm(m.t) + '|' + m.st;
+        if (m.st < now + 120 || seen.indexOf(id) >= 0) return;
+        seen.push(id);
+        var c = m.chans[0];
+        if (!hasReminder(c, m.p)) { (settings().reminders || (settings().reminders = [])).push({ key: c.key, ch: c.name, sid: c.stream_id, st: m.st, en: m.en, t: m.t, pre: 600 }); added++; }
+      });
+      if (seen.length > 300) seen.splice(0, seen.length - 300);
+      saveMeta();
+      if (added && !manual) toast(T('⚽ {0} new matches of your teams – I will remind you 10 minutes before', added));
+    }, function (e) { SP.busy = false; SP.err = String((e && e.message) || e); });
+  }
+  function dayLabel(t) {
+    var d = new Date(t * 1000), n = new Date(), tm = new Date(n.getTime() + 86400000);
+    if (d.toDateString() === n.toDateString()) return T('Today');
+    if (d.toDateString() === tm.toDateString()) return T('Tomorrow');
+    return pad2(d.getDate()) + '/' + pad2(d.getMonth() + 1);
+  }
+  function sportsMenu() {
+    var src = source();
+    if (!src || src.type !== 'xtream') { modal({ title: T('⚽ My teams'), text: T('This needs an Xtream login (server, username, password) – it searches the TV guide.') }); return; }
+    if (!teams().length) { teamsMenu(); return; }
+    if (SP.busy) {
+      modal({ title: T('⚽ My teams'), text: T('Searching the TV guide… {0} of {1} channels', SP.done, SP.total || '…') });
+      return;
+    }
+    if (!SP.t || Date.now() - SP.t > 30 * 60 * 1000) {
+      toast(T('⚽ Searching the TV guide…'));
+      sportsScan(true).then(function () { if (S.screen !== 'guide') sportsMenu(); });
+      return;
+    }
+    var now = Date.now() / 1000, l = SP.res.filter(function (m) { return m.en > now; }).slice(0, 40);
+    var list = l.map(function (m, i) {
+      var live = m.st <= now;
+      var rem = m.chans.some(function (c) { return hasReminder(c, m.p); });
+      return { label: (live ? '🔴 ' + T('LIVE') : '🕑 ' + dayLabel(m.st) + ' ' + fmtHM(m.st)) + (rem && !live ? ' 🔔' : '') + '  ·  ' + m.t +
+        '  ·  📺 ' + m.chans[0].name + (m.chans.length > 1 ? ' +' + (m.chans.length - 1) : ''), value: 'm' + i };
+    });
+    list.push({ label: T('⚙ Change my teams'), value: 'teams' });
+    modal({ title: T('⚽ {0}', teams().join(', ')),
+      text: l.length ? T('Matches found in the TV guide (next 4 days). 🔔 = I remind you 10 minutes before.') : T('No matches of your teams in the TV guide of the next days. The guide often shows only 1–2 days ahead – I look again every 2 hours.'),
+      list: list }).then(function (v) {
+        if (!v) return;
+        if (v === 'teams') { teamsMenu(); return; }
+        var m = l[+v.slice(1)]; if (!m) return;
+        if (m.st <= Date.now() / 1000) { S.list = m.chans.length > 1 ? m.chans : [m.chans[0]]; playLive(m.chans[0]); return; }
+        var c = m.chans[0], has = hasReminder(c, m.p);
+        modal({ title: '⚽ ' + m.t, text: dayLabel(m.st) + ' ' + fmtHM(m.st) + ' – ' + fmtHM(m.en) + '\n' + m.chans.map(function (x) { return '📺 ' + x.name; }).join('\n'),
+          buttons: [{ label: has ? T('🔕 Cancel reminder') : T('🔔 Remind me 10 minutes before'), value: 'rem', primary: true }, { label: T('📺 Go to the channel'), value: 'go' }] })
+          .then(function (w) {
+            if (w === 'rem') {
+              if (has) delReminder(c, m.p);
+              else { (settings().reminders || (settings().reminders = [])).push({ key: c.key, ch: c.name, sid: c.stream_id, st: m.st, en: m.en, t: m.t, pre: 600 }); saveMeta(); toast(T('🔔 I will remind you at {0}', fmtHM(m.st - 600))); }
+            } else if (w === 'go') { S.list = m.chans; playLive(c); }
+          });
+      });
+  }
+  function teamsMenu() {
+    askText(T('⚽ My teams – separate with commas (e.g. ΠΑΟΚ, Bayern)'), teams().join(', ')).then(function (v) {
+      if (v == null) return;
+      settings().teams = v.split(/[,;\n]+/).map(function (x) { return x.trim(); }).filter(Boolean).slice(0, 10);
+      settings().sportsSeen = [];
+      saveMeta(); SP.t = 0; SP.res = [];
+      if (S.screen === 'settings') renderSettings();
+      if (teams().length) { toast(T('⚽ Searching the TV guide…')); sportsScan(true).then(function () { sportsMenu(); }); }
+    });
+  }
 
   // ───────────────────────── 📺 Google Cast (phones / tablets → TV) ─────────────────────────
   // The TV (Chromecast, Google TV, LG, newer Samsung) plays the stream itself, the phone is the remote.
@@ -3629,6 +3936,10 @@
       setInterval(function () { checkReminders(); kidsTick(); }, 15000);
       setTimeout(checkReminders, 4000);
       setTimeout(tvCodePoll, 8000);
+      setTimeout(function () { sportsScan(false); }, 40000);
+      setInterval(function () { if (Date.now() - SP.t > 2 * 3600 * 1000) sportsScan(false); }, 10 * 60 * 1000);   // ⚽ every 2 hours
+      setTimeout(epCheck, 60000);
+      setInterval(function () { epCheck(); }, 30 * 60 * 1000);                                               // 🆕 new episodes (every 6 h per series)
       setInterval(function () { if (!rxT && !S.full && !S.nativeOn) tvCodePoll(); }, 30000);   // lists sent from far away
       var np = Player.nativePlay;                    // know when the native player is on top
       Player.nativePlay = function (p) {

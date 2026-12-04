@@ -271,6 +271,34 @@ var I18N = (function () {
   add('🌙 Sleep timer', '🌙 Χρονοδιακόπτης ύπνου', '🌙 Schlaf-Timer');
   add('🌙 Sleep timer off', '🌙 Χρονοδιακόπτης ύπνου κλειστός', '🌙 Schlaf-Timer aus');
 
+  // ── 🎞 trailers · 🔖 my list · ⚽ my teams ──
+  add('🎞 Trailer', '🎞 Τρέιλερ', '🎞 Trailer');
+  add('🔖 Want to watch', '🔖 Θέλω να το δω', '🔖 Will ich sehen');
+  add('✓ In my list', '✓ Στη λίστα μου', '✓ In meiner Liste');
+  add('🔖 My list', '🔖 Η λίστα μου', '🔖 Meine Liste');
+  add('Removed from my list', 'Βγήκε από τη λίστα μου', 'Aus meiner Liste entfernt');
+  add('🔖 Added to my list', '🔖 Μπήκε στη λίστα μου', '🔖 In meine Liste gelegt');
+  add('🔖 Added to my list – I will tell you when a new episode comes out', '🔖 Μπήκε στη λίστα μου – θα σου πω όταν βγει νέο επεισόδιο', '🔖 In meine Liste gelegt – ich sage dir, wenn eine neue Folge kommt');
+  add('Empty. In a film or series press «🔖 Want to watch» – it waits for you here. For series you also get a message when a new episode comes out.', 'Άδεια. Σε μια ταινία ή σειρά πάτα «🔖 Θέλω να το δω» – θα σε περιμένει εδώ. Για τις σειρές θα σου έρχεται και μήνυμα όταν βγαίνει νέο επεισόδιο.', 'Leer. Bei einem Film oder einer Serie «🔖 Will ich sehen» drücken – er wartet hier auf dich. Bei Serien bekommst du auch eine Nachricht, wenn eine neue Folge kommt.');
+  add('📺 Series ({0})', '📺 Σειρές ({0})', '📺 Serien ({0})');
+  add('🆕 New episode: {0}', '🆕 Νέο επεισόδιο: {0}', '🆕 Neue Folge: {0}');
+  add('🆕 New episodes', '🆕 Νέα επεισόδια', '🆕 Neue Folgen');
+  add('New in the series you follow:', 'Νέα στις σειρές που παρακολουθείς:', 'Neu in deinen Serien:');
+  add('⚽ My teams', '⚽ Οι ομάδες μου', '⚽ Meine Teams');
+  add('⚽ My teams (match reminders)', '⚽ Οι ομάδες μου (ειδοποίηση για αγώνες)', '⚽ Meine Teams (Spiel-Erinnerung)');
+  add('⚽ {0}', '⚽ {0}', '⚽ {0}');
+  add('⚽ At {0}: {1} on {2}', '⚽ Στις {0}: {1} στο {2}', '⚽ Um {0}: {1} auf {2}');
+  add('⚽ {0} new matches of your teams – I will remind you 10 minutes before', '⚽ {0} νέοι αγώνες των ομάδων σου – θα σε ειδοποιήσω 10 λεπτά πριν', '⚽ {0} neue Spiele deiner Teams – ich erinnere dich 10 Minuten vorher');
+  add('This needs an Xtream login (server, username, password) – it searches the TV guide.', 'Χρειάζεται λίστα Xtream (server, όνομα χρήστη, κωδικός) – ψάχνει στον Οδηγό προγράμματος.', 'Braucht einen Xtream-Zugang (Server, Benutzer, Passwort) – es sucht im TV-Guide.');
+  add('Searching the TV guide… {0} of {1} channels', 'Ψάχνω στον Οδηγό… {0} από {1} κανάλια', 'Suche im TV-Guide… {0} von {1} Sendern');
+  add('⚽ Searching the TV guide…', '⚽ Ψάχνω στον Οδηγό…', '⚽ Suche im TV-Guide…');
+  add('LIVE', 'ΖΩΝΤΑΝΑ', 'LIVE');
+  add('Tomorrow', 'Αύριο', 'Morgen');
+  add('⚙ Change my teams', '⚙ Αλλαγή ομάδων', '⚙ Teams ändern');
+  add('Matches found in the TV guide (next 4 days). 🔔 = I remind you 10 minutes before.', 'Αγώνες που βρήκα στον Οδηγό (επόμενες 4 μέρες). 🔔 = θα σε ειδοποιήσω 10 λεπτά πριν.', 'Gefundene Spiele im TV-Guide (nächste 4 Tage). 🔔 = Erinnerung 10 Minuten vorher.');
+  add('No matches of your teams in the TV guide of the next days. The guide often shows only 1–2 days ahead – I look again every 2 hours.', 'Δεν βρήκα αγώνες των ομάδων σου στον Οδηγό των επόμενων ημερών. Ο Οδηγός συνήθως δείχνει μόνο 1–2 μέρες μπροστά – ξαναψάχνω κάθε 2 ώρες.', 'Keine Spiele deiner Teams im TV-Guide der nächsten Tage. Der Guide zeigt oft nur 1–2 Tage voraus – ich suche alle 2 Stunden neu.');
+  add('🔔 Remind me 10 minutes before', '🔔 Ειδοποίησέ με 10 λεπτά πριν', '🔔 10 Minuten vorher erinnern');
+  add('⚽ My teams – separate with commas (e.g. ΠΑΟΚ, Bayern)', '⚽ Οι ομάδες μου – χώρισέ τες με κόμμα (π.χ. ΠΑΟΚ, Bayern)', '⚽ Meine Teams – mit Komma trennen (z. B. PAOK, Bayern)');
   // ── 📺 Google Cast ──
   add('TV', 'Τηλεόραση', 'Fernseher');
   add('the TV', 'την τηλεόραση', 'dem Fernseher');
