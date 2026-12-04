@@ -299,6 +299,16 @@ var I18N = (function () {
   add('No matches of your teams in the TV guide of the next days. The guide often shows only 1–2 days ahead – I look again every 2 hours.', 'Δεν βρήκα αγώνες των ομάδων σου στον Οδηγό των επόμενων ημερών. Ο Οδηγός συνήθως δείχνει μόνο 1–2 μέρες μπροστά – ξαναψάχνω κάθε 2 ώρες.', 'Keine Spiele deiner Teams im TV-Guide der nächsten Tage. Der Guide zeigt oft nur 1–2 Tage voraus – ich suche alle 2 Stunden neu.');
   add('🔔 Remind me 10 minutes before', '🔔 Ειδοποίησέ με 10 λεπτά πριν', '🔔 10 Minuten vorher erinnern');
   add('⚽ My teams – separate with commas (e.g. ΠΑΟΚ, Bayern)', '⚽ Οι ομάδες μου – χώρισέ τες με κόμμα (π.χ. ΠΑΟΚ, Bayern)', '⚽ Meine Teams – mit Komma trennen (z. B. PAOK, Bayern)');
+  add('The list opens by itself when it is ready.', 'Η λίστα θα ανοίξει μόνη της μόλις τελειώσει.', 'Die Liste öffnet sich von selbst, wenn sie fertig ist.');
+  add('📋 Everything on the sports channels (24 h)', '📋 Όλα όσα παίζουν τα αθλητικά κανάλια (24 ώρες)', '📋 Alles auf den Sportsendern (24 Std.)');
+  add('🔄 Search again now', '🔄 Ψάξε ξανά τώρα', '🔄 Jetzt neu suchen');
+  add('Searched {0} channels · {1} programmes in the guide', 'Έψαξα {0} κανάλια · {1} εκπομπές στον Οδηγό', '{0} Sender durchsucht · {1} Sendungen im Guide');
+  add('{0} channels without guide', '{0} κανάλια χωρίς Οδηγό', '{0} Sender ohne Guide');
+  add('Matches found in the TV guide (next days). 🔔 = I remind you 10 minutes before.', 'Αγώνες που βρήκα στον Οδηγό (επόμενες μέρες). 🔔 = θα σε ειδοποιήσω 10 λεπτά πριν.', 'Gefundene Spiele im TV-Guide (nächste Tage). 🔔 = Erinnerung 10 Minuten vorher.');
+  add('I found no sports channels in your list (category or channel name with Sport, Αθλητικά, Nova, Cosmote, DAZN …). Add your sports channels to ⭐ Favorites – I search those too.', 'Δεν βρήκα αθλητικά κανάλια στη λίστα σου (κατηγορία ή όνομα με Sport, Αθλητικά, Nova, Cosmote, DAZN …). Βάλε τα αθλητικά κανάλια στα ⭐ Αγαπημένα – ψάχνω κι εκεί.', 'Keine Sportsender in deiner Liste gefunden (Kategorie oder Name mit Sport, Nova, Cosmote, DAZN …). Lege deine Sportsender in ⭐ Favoriten – die durchsuche ich auch.');
+  add('No matches of your teams in the TV guide of the next days. Look at «📋 Everything on the sports channels» to see how the guide writes the matches – and tell me.', 'Δεν βρήκα αγώνες των ομάδων σου στον Οδηγό των επόμενων ημερών. Δες το «📋 Όλα όσα παίζουν τα αθλητικά κανάλια» για να δεις πώς γράφει ο Οδηγός τους αγώνες – και πες μου.', 'Keine Spiele deiner Teams im TV-Guide der nächsten Tage. Schau in «📋 Alles auf den Sportsendern», wie der Guide die Spiele nennt – und sag es mir.');
+  add('📋 Sports – next 24 hours', '📋 Αθλητικά – επόμενες 24 ώρες', '📋 Sport – nächste 24 Stunden');
+  add('The sports channels of your list have no TV guide right now.', 'Τα αθλητικά κανάλια της λίστας σου δεν έχουν Οδηγό αυτή τη στιγμή.', 'Die Sportsender deiner Liste haben gerade keinen TV-Guide.');
   // ── 📺 Google Cast ──
   add('TV', 'Τηλεόραση', 'Fernseher');
   add('the TV', 'την τηλεόραση', 'dem Fernseher');

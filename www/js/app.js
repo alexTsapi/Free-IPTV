@@ -10,7 +10,7 @@
   var CHUNK = /Android|Tizen|Web0S|webOS/i.test(navigator.userAgent) ? 60 : 120, RECENT_LIMIT = 60, SEARCH_LIMIT = 1000;
   var BACK_KEYS = [8, 27, 10009, 461], CH_UP = [33, 427], CH_DOWN = [34, 428];
   // ⚠ raise this with every new APK (same as versionName in android/app/build.gradle) – shown top right
-  var APP_VERSION = '1.25';
+  var APP_VERSION = '1.26';
   var ZAP_WINDOW = 200;
   // in-app update: GitHub releases of this repository (the build publishes the APK there)
   var UPDATE_REPO = 'alexTsapi/Free-IPTV';
@@ -3630,45 +3630,59 @@
   }
   var SPORT_RE = /sport|αθλητ|spor|football|soccer|fussball|fußball|dazn|nova|cosmote|eurosport|espn|bein|arena|ert ?sport|ποδοσφ|super ?league|uefa|fifa|nba|euroleague|basket|μπασκ|liga|premier|bundesliga|calcio|match|sky/i;
   function sportsChannels() {
-    var out = [], seen = {}, add = function (c) { if (c && c.stream_id && !c.hidden && !seen[c.key] && out.length < 150) { seen[c.key] = 1; out.push(c); } };
+    var out = [], seen = {}, add = function (c, sport) { if (c && c.stream_id && !c.hidden && !seen[c.key] && out.length < 120) { seen[c.key] = 1; out.push({ c: c, sport: !!sport }); } };
     if (!S.data) return Promise.resolve(out);
-    S.data.favorites.forEach(function (k) { var e = S.by[k]; if (e && e.g.section === 'live' && allowed(e)) add(e.c); });
     var lazy = [];
     S.data.groups.forEach(function (g) {
       if (g.section !== 'live' || g.hidden || !kidsOK(g) || (g.locked && !S.unlocked)) return;
       var sportCat = SPORT_RE.test(gname(g));
       if (g.lazy && !g.fetched) { if (sportCat) lazy.push(g); return; }
-      g.channels.forEach(function (c) { if (sportCat || SPORT_RE.test(c.name)) add(c); });
+      g.channels.forEach(function (c) { if (sportCat || SPORT_RE.test(c.name)) add(c, true); });
     });
     return lazy.slice(0, 8).reduce(function (p, g) {
-      return p.then(function () { return loadLazy(g).then(function () { g.channels.forEach(add); }, function () { /* */ }); });
-    }, Promise.resolve()).then(function () { return out; });
+      return p.then(function () { return loadLazy(g).then(function () { g.channels.forEach(function (c) { add(c, true); }); }, function () { /* */ }); });
+    }, Promise.resolve()).then(function () {
+      S.data.favorites.forEach(function (k) { var e = S.by[k]; if (e && e.g.section === 'live' && allowed(e)) add(e.c, SPORT_RE.test(e.c.name)); });
+      return out;
+    });
   }
   function sportsScan(manual) {
     var src = source(), tl = teams();
     if (SP.busy || !tl.length || !src || src.type !== 'xtream') return Promise.resolve();
-    SP.busy = true; SP.done = 0; SP.err = '';
+    SP.busy = true; SP.done = 0; SP.err = ''; SP.progs = 0; SP.noEpg = 0;
     var vars = tl.map(function (t) { return { name: t, v: teamVariants(t) }; });
-    var data = S.data, found = [];
+    var data = S.data, found = [], all = [];
     return sportsChannels().then(function (chs) {
       SP.total = chs.length;
-      var i = 0;
+      var i = 0, now = Date.now() / 1000;
       return new Promise(function (resolve) {
         var running = 0;
         var pump = function () {
           if (S.data !== data) { resolve(); return; }
           while (running < 3 && i < chs.length) {
-            (function (c) {
+            (function (x) {
+              var c = x.c;
               running++;
-              var g = GUIDE[c.stream_id], now = Date.now() / 1000;
-              var p = g && g.until > now && g.l.length > 8 ? Promise.resolve(g.l)
-                : Core.xtGuide(src, c.stream_id, 40).then(function (l) { GUIDE[c.stream_id] = { l: l, until: Date.now() / 1000 + 1800 }; return l; });
-              p.then(function (l) {
-                (l || []).forEach(function (pr) {
-                  if (pr.en < now || pr.st > now + 4 * 86400) return;
-                  vars.forEach(function (tm) { if (teamIn(pr.t, tm.v)) found.push({ c: c, p: pr, team: tm.name }); });
+              // the whole guide of the channel (days ahead); if the server does not give it, the short one
+              Core.xtGuideAll(src, c.stream_id).then(null, function () { return []; }).then(function (l) {
+                if (l.length >= 8) return l;
+                return Core.xtGuide(src, c.stream_id, 60).then(function (sh) {       // few → also the short guide, together
+                  var have = {}; l.forEach(function (p) { have[p.st] = 1; });
+                  return l.concat(sh.filter(function (p) { return !have[p.st]; })).sort(function (a, b) { return a.st - b.st; });
+                }, function () { return l; });
+              }).then(function (l) {
+                l = l || [];
+                if (!l.length) SP.noEpg++;
+                l.forEach(function (pr) {
+                  if (pr.en < now || pr.st > now + 5 * 86400) return;
+                  SP.progs++;
+                  if (x.sport && pr.st < now + 86400) all.push({ c: c, p: pr });
+                  // the teams can be in the title or – on sports channels – only in the description
+                  vars.forEach(function (tm) {
+                    if (teamIn(pr.t, tm.v) || (x.sport && pr.d && teamIn(pr.d.slice(0, 300), tm.v))) found.push({ c: c, p: pr, team: tm.name });
+                  });
                 });
-              }, function () { /* */ }).then(function () { running--; SP.done++; if (i >= chs.length && !running) resolve(); else pump(); });
+              }, function () { SP.noEpg++; }).then(function () { running--; SP.done++; if (i >= chs.length && !running) resolve(); else pump(); });
             })(chs[i++]);
           }
           if (!chs.length) resolve();
@@ -3679,12 +3693,15 @@
       // the same match on several channels → one line, favorites first
       var map = {}, favs = S.data ? S.data.favorites : [];
       found.forEach(function (x) {
-        var k = spNorm(x.p.t) + '|' + Math.round(x.p.st / 600);
-        var m = map[k] || (map[k] = { t: x.p.t, st: x.p.st, en: x.p.en, team: x.team, chans: [], p: x.p });
+        var k = spNorm(x.p.t + ' ' + (teamIn(x.p.t, teamVariants(x.team)) ? '' : x.p.d.slice(0, 60))) + '|' + Math.round(x.p.st / 600);
+        var title = x.p.t;
+        if (!teamIn(x.p.t, teamVariants(x.team)) && x.p.d) title = x.p.t + ' – ' + x.p.d.replace(/\s+/g, ' ').slice(0, 70);
+        var m = map[k] || (map[k] = { t: title, st: x.p.st, en: x.p.en, team: x.team, chans: [], p: x.p });
         if (m.chans.indexOf(x.c) < 0) m.chans.push(x.c);
       });
       SP.res = Object.keys(map).map(function (k) { var m = map[k]; m.chans.sort(function (a, b) { return (favs.indexOf(b.key) >= 0) - (favs.indexOf(a.key) >= 0); }); return m; })
         .sort(function (a, b) { return a.st - b.st; });
+      SP.all = all.sort(function (a, b) { return a.p.st - b.p.st; });
       SP.t = Date.now(); SP.busy = false;
       // 🔔 10 minutes before every match – once (if you delete a reminder it does not come back)
       var seen = settings().sportsSeen || (settings().sportsSeen = []), now = Date.now() / 1000, added = 0;
@@ -3698,7 +3715,32 @@
       if (seen.length > 300) seen.splice(0, seen.length - 300);
       saveMeta();
       if (added && !manual) toast(T('⚽ {0} new matches of your teams – I will remind you 10 minutes before', added));
-    }, function (e) { SP.busy = false; SP.err = String((e && e.message) || e); });
+      if (SP.after) { SP.after = false; if (!manual) sportsMenu(); }
+    }, function (e) { SP.busy = false; SP.after = false; SP.err = String((e && e.message) || e); });
+  }
+  // 📋 everything on the sports channels in the next hours (also to see what the guide calls the matches)
+  function sportsAll() {
+    var now = Date.now() / 1000, seen = {}, l = (SP.all || []).filter(function (x) {
+      var k = x.c.key + '|' + x.p.st;
+      if (x.p.en < now || seen[k]) return false;
+      seen[k] = 1; return true;
+    }).slice(0, 80);
+    if (!l.length) { modal({ title: T('📋 Sports – next 24 hours'), text: T('The sports channels of your list have no TV guide right now.') }); return; }
+    modal({ title: T('📋 Sports – next 24 hours'), list: l.map(function (x, i) {
+      return { label: (x.p.st <= now ? '🔴 ' + T('LIVE') : '🕑 ' + dayLabel(x.p.st) + ' ' + fmtHM(x.p.st)) + '  ·  ' + x.p.t + '  ·  📺 ' + x.c.name, value: 'a' + i };
+    }) }).then(function (v) {
+      var x = v && l[+v.slice(1)]; if (!x) return;
+      if (x.p.st <= Date.now() / 1000) { S.list = [x.c]; playLive(x.c); return; }
+      var has = hasReminder(x.c, x.p);
+      modal({ title: x.p.t, text: dayLabel(x.p.st) + ' ' + fmtHM(x.p.st) + ' – ' + fmtHM(x.p.en) + '\n📺 ' + x.c.name + (x.p.d ? '\n\n' + x.p.d.slice(0, 300) : ''),
+        buttons: [{ label: has ? T('🔕 Cancel reminder') : T('🔔 Remind me 10 minutes before'), value: 'rem', primary: true }, { label: T('📺 Go to the channel'), value: 'go' }] })
+        .then(function (w) {
+          if (w === 'rem') {
+            if (has) delReminder(x.c, x.p);
+            else { (settings().reminders || (settings().reminders = [])).push({ key: x.c.key, ch: x.c.name, sid: x.c.stream_id, st: x.p.st, en: x.p.en, t: x.p.t, pre: 600 }); saveMeta(); toast(T('🔔 I will remind you at {0}', fmtHM(x.p.st - 600))); }
+          } else if (w === 'go') { S.list = [x.c]; playLive(x.c); }
+        });
+    });
   }
   function dayLabel(t) {
     var d = new Date(t * 1000), n = new Date(), tm = new Date(n.getTime() + 86400000);
@@ -3711,7 +3753,8 @@
     if (!src || src.type !== 'xtream') { modal({ title: T('⚽ My teams'), text: T('This needs an Xtream login (server, username, password) – it searches the TV guide.') }); return; }
     if (!teams().length) { teamsMenu(); return; }
     if (SP.busy) {
-      modal({ title: T('⚽ My teams'), text: T('Searching the TV guide… {0} of {1} channels', SP.done, SP.total || '…') });
+      SP.after = true;                                   // opens by itself when the search is ready
+      modal({ title: T('⚽ My teams'), text: T('Searching the TV guide… {0} of {1} channels', SP.done, SP.total || '…') + '\n' + T('The list opens by itself when it is ready.') });
       return;
     }
     if (!SP.t || Date.now() - SP.t > 30 * 60 * 1000) {
@@ -3726,12 +3769,19 @@
       return { label: (live ? '🔴 ' + T('LIVE') : '🕑 ' + dayLabel(m.st) + ' ' + fmtHM(m.st)) + (rem && !live ? ' 🔔' : '') + '  ·  ' + m.t +
         '  ·  📺 ' + m.chans[0].name + (m.chans.length > 1 ? ' +' + (m.chans.length - 1) : ''), value: 'm' + i };
     });
+    list.push({ label: T('📋 Everything on the sports channels (24 h)'), value: 'all' });
+    list.push({ label: T('🔄 Search again now'), value: 'again' });
     list.push({ label: T('⚙ Change my teams'), value: 'teams' });
+    var info = T('Searched {0} channels · {1} programmes in the guide', SP.total, SP.progs) + (SP.noEpg ? ' · ' + T('{0} channels without guide', SP.noEpg) : '');
     modal({ title: T('⚽ {0}', teams().join(', ')),
-      text: l.length ? T('Matches found in the TV guide (next 4 days). 🔔 = I remind you 10 minutes before.') : T('No matches of your teams in the TV guide of the next days. The guide often shows only 1–2 days ahead – I look again every 2 hours.'),
+      text: (l.length ? T('Matches found in the TV guide (next days). 🔔 = I remind you 10 minutes before.')
+        : !SP.total ? T('I found no sports channels in your list (category or channel name with Sport, Αθλητικά, Nova, Cosmote, DAZN …). Add your sports channels to ⭐ Favorites – I search those too.')
+        : T('No matches of your teams in the TV guide of the next days. Look at «📋 Everything on the sports channels» to see how the guide writes the matches – and tell me.')) + '\n' + info,
       list: list }).then(function (v) {
         if (!v) return;
         if (v === 'teams') { teamsMenu(); return; }
+        if (v === 'all') { sportsAll(); return; }
+        if (v === 'again') { SP.t = 0; sportsMenu(); return; }
         var m = l[+v.slice(1)]; if (!m) return;
         if (m.st <= Date.now() / 1000) { S.list = m.chans.length > 1 ? m.chans : [m.chans[0]]; playLive(m.chans[0]); return; }
         var c = m.chans[0], has = hasReminder(c, m.p);
