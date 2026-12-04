@@ -367,6 +367,19 @@ var Core = (function () {
     });
   }
 
+  // 📅 TV guide: the next programmes of one channel, with exact times
+  function xtGuide(src, id, limit) {
+    return httpJson(xtApi(src) + '&action=get_short_epg&stream_id=' + id + '&limit=' + (limit || 24)).then(function (d) {
+      return asList(d && d.epg_listings).map(function (e) {
+        var st = parseInt(e.start_timestamp, 10), en = parseInt(e.stop_timestamp || e.end_timestamp, 10);
+        if (!(st > 0)) st = Math.floor(new Date(String(e.start || '').replace(' ', 'T')).getTime() / 1000);
+        if (!(en > 0)) en = Math.floor(new Date(String(e.end || e.stop || '').replace(' ', 'T')).getTime() / 1000);
+        return { st: st, en: en, start: String(e.start || ''), t: b64utf8(e.title || ''), d: b64utf8(e.description || ''),
+          arch: String(e.has_archive) === '1' || e.has_archive === true };
+      }).filter(function (p) { return p.st > 0 && p.en > p.st; }).sort(function (a, b) { return a.st - b.st; });
+    });
+  }
+
   // catch-up: programmes of the last days of a channel (only those the server keeps)
   function xtArchive(src, id) {
     return httpJson(xtApi(src) + '&action=get_simple_data_table&stream_id=' + id).then(function (d) {
@@ -501,6 +514,6 @@ var Core = (function () {
   };
 
   return { httpGet: httpGet, httpJson: httpJson, parseM3U: parseM3U, exportM3U: exportM3U, parseXtreamUrl: parseXtreamUrl,
-    xtBase: xtBase, xtCategory: xtCategory, xtAccount: xtAccount, xtVodInfo: xtVodInfo, xtSeriesInfo: xtSeriesInfo, xtShortEpg: xtShortEpg, xtNowNext: xtNowNext, srtToVtt: srtToVtt, pnSearch: pnSearch, pnDownloadUrl: pnDownloadUrl, xtArchive: xtArchive, xtCatchupUrl: xtCatchupUrl, loadSource: loadSource,
+    xtBase: xtBase, xtCategory: xtCategory, xtAccount: xtAccount, xtVodInfo: xtVodInfo, xtSeriesInfo: xtSeriesInfo, xtShortEpg: xtShortEpg, xtGuide: xtGuide, xtNowNext: xtNowNext, srtToVtt: srtToVtt, pnSearch: pnSearch, pnDownloadUrl: pnDownloadUrl, xtArchive: xtArchive, xtCatchupUrl: xtCatchupUrl, loadSource: loadSource,
     mergeLibrary: mergeLibrary, newGroup: newGroup, describeSource: describeSource, fmtMs: fmtMs, store: store };
 })();

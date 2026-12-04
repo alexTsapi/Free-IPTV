@@ -32,6 +32,8 @@
     </div>
     <div id="home-cw"></div>
     <div class="smalls">
+      <div class="sbtn" data-f data-zone="smalls" data-act="gsearch" data-i18n>🔍 Search</div>
+      <div class="sbtn" data-f data-zone="smalls" data-act="guide" data-i18n>📅 TV guide</div>
       <div class="sbtn" data-f data-zone="smalls" data-act="playlists" data-i18n>📋 Playlists</div>
       <div class="sbtn" data-f data-zone="smalls" data-act="settings" data-i18n>⚙ Settings</div>
       <div class="sbtn" data-f data-zone="smalls" data-act="reload" data-i18n>🔄 Reload</div>
@@ -99,6 +101,7 @@
       <div class="spacer"></div>
       <div id="b-sub" class="sub-badge hidden"></div>
       <input id="b-search" data-f data-zone="head" data-i18n-ph="🔍 Search" autocomplete="off">
+      <div class="btn" id="b-guide" data-f data-zone="head" data-act="guide" data-i18n>📅 Guide</div>
       <div class="btn" id="b-manage" data-f data-zone="head" data-act="manage" data-i18n>☑ Manage</div>
       <div class="btn" id="b-edit" data-f data-zone="head" data-act="edit" data-i18n>✏️ Edit</div>
     </header>
@@ -178,6 +181,10 @@
       <div class="srow" data-f data-zone="set" data-act="set-slang"><span data-i18n>💬 Preferred subtitles</span><span class="val" id="v-slang"></span></div>
       <div class="srow" data-f data-zone="set" data-act="set-epg"><span data-i18n>📺 Now / next under channels</span><span class="val" id="v-epg"></span></div>
       <div class="srow" data-f data-zone="set" data-act="set-sleep"><span data-i18n>🌙 Sleep timer</span><span class="val" id="v-sleep"></span></div>
+      <div class="srow" data-f data-zone="set" data-act="set-theme"><span data-i18n>🎨 Theme</span><span class="val" id="v-theme"></span></div>
+      <div class="srow" data-f data-zone="set" data-act="set-text"><span data-i18n>🔠 Text size</span><span class="val" id="v-text"></span></div>
+      <div class="srow" data-f data-zone="set" data-act="set-remote"><span data-i18n>🛟 Set up a TV far away (parents, friends)</span><span class="val"></span></div>
+      <div class="srow" data-f data-zone="set" data-act="set-remauto"><span data-i18n>🛟 Remote help on this TV</span><span class="val" id="v-remauto"></span></div>
       <div class="srow" data-f data-zone="set" data-act="set-saver"><span data-i18n>🌙 Screen saver (clock)</span><span class="val" id="v-saver"></span></div>
       <div class="srow" data-f data-zone="set" data-act="set-check"><span data-i18n>🩺 Check live channels (find dead ones)</span><span class="val"></span></div>
       <div class="srow" data-f data-zone="set" data-act="set-send"><span data-i18n>📤 Send my lists to another TV / phone</span><span class="val"></span></div>
@@ -187,6 +194,34 @@
     </div>
     <p class="hint left" id="about"></p>
   </section>
+
+  <!-- ═════════ TV GUIDE ═════════ -->
+  <section id="s-guide" class="screen">
+    <header class="bar">
+      <div class="btn" data-f data-zone="head" data-act="back">←</div>
+      <h1 data-i18n>📅 TV guide</h1>
+      <div class="spacer"></div>
+      <div class="hint" id="gd-info"></div>
+    </header>
+    <div class="gd">
+      <div class="gd-time"><div class="gc"></div><div id="gd-time" class="gl"></div></div>
+      <div id="gd-rows"></div>
+      <div id="gd-desc"></div>
+      <div class="hint left" data-i18n>▲▼ channels · ◀▶ programmes · OK = watch / remind me · CH± = page</div>
+    </div>
+  </section>
+
+  <!-- ═════════ SEARCH EVERYTHING ═════════ -->
+  <section id="s-search" class="screen">
+    <header class="bar">
+      <div class="btn" data-f data-zone="head" data-act="back">←</div>
+      <h1 id="sr-title"></h1>
+      <div class="spacer"></div>
+      <div class="btn" data-f data-zone="head" data-act="gsearch" data-i18n>🔍 New search</div>
+    </header>
+    <div id="sr-list" class="list"></div>
+  </section>
+
 </div>
 
 <!-- ═════════ PLAYER ═════════ -->
@@ -209,6 +244,8 @@
   </div>
 </div>
 
+  <div id="saver" class="hidden"><div class="sv-box"><div id="sv-time"></div><div id="sv-date"></div></div></div>
+  <div id="chk-badge" class="hidden"></div>
 <div id="modal" class="hidden"><div class="mbox"><h2 id="m-title"></h2><div id="m-text"></div><input id="m-input" data-f data-zone="m"><div id="m-list" class="list"></div><div id="m-btns"></div></div></div>
 <div id="toast"></div>
 
@@ -219,7 +256,5 @@
 <script src="js/core.js"></script>
 <script src="js/player.js"></script>
 <script src="js/app.js"></script>
-  <div id="saver" class="hidden"><div class="sv-box"><div id="sv-time"></div><div id="sv-date"></div></div></div>
-  <div id="chk-badge" class="hidden"></div>
 </body>
 </html>

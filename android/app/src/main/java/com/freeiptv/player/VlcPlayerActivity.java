@@ -50,6 +50,19 @@ public class VlcPlayerActivity extends Activity {
 
     private final List<String> urls = new ArrayList<>(), titles = new ArrayList<>(), keys = new ArrayList<>();
     private final Set<Integer> switched = new HashSet<>();
+    // backup sources: the same channel from other categories (sent by the app), tried when a channel fails
+    private final List<List<String>> alts = new ArrayList<>();
+    private final List<Integer> altPos = new ArrayList<>();
+    private long playAt = 0, lastGoodAt = 0;
+    private boolean userPaused = false;
+    // ℹ signal info, ▣ second channel
+    private TextView infoView;
+    private boolean infoOn = false;
+    private FrameLayout rootView;
+    private VLCVideoLayout layout1, layout2;
+    private MediaPlayer mp2;
+    private int index2 = -1, soundPane = 0;
+    private TextView badge1, badge2;
     private int index;
     private boolean live, finished, userSeeking;
     private long startMs;
@@ -80,15 +93,15 @@ public class VlcPlayerActivity extends Activity {
     private String t(String key) {
         String[][] el = {{"audio", "🎧 Ήχος"}, {"subs", "💬 Υπότιτλοι"}, {"off", "Κλειστό"}, {"none", "Δεν υπάρχουν"},
                 {"loading", "Φόρτωση…"}, {"error", "⚠ Αυτή η ροή δεν παίζει\n(εκτός λειτουργίας ή όριο συνδέσεων)"}, {"close", "✕ Κλείσιμο"},
-                {"noprev", "Δεν υπάρχει προηγούμενο κανάλι"},
+                {"noprev", "Δεν υπάρχει προηγούμενο κανάλι"}, {"backup", "⚠ Το κανάλι δεν απαντά – δοκιμάζω εφεδρική πηγή"}, {"info", "ℹ Σήμα"}, {"multi", "▣ 2 κανάλια"}, {"pick2", "Δεύτερο κανάλι"}, {"multihelp", "◀ ▶ αλλάζει ποιο ακούγεται · ▲▼ αλλάζει κανάλι · BACK κλείνει το δεύτερο"},
                 {"online", "🌐 Αναζήτηση υποτίτλων στο internet"}, {"sync", "⏱ Συγχρονισμός υποτίτλων"}, {"later", "Αργότερα"}, {"earlier", "Νωρίτερα"}, {"reset", "Μηδενισμός"}, {"fixed", "διορθώθηκε αυτόματα ο χρόνος"}, {"searching", "🌐 Ψάχνω υπότιτλους…"}, {"notfound", "Δεν βρέθηκαν υπότιτλοι στο internet"}};
         String[][] de = {{"audio", "🎧 Ton"}, {"subs", "💬 Untertitel"}, {"off", "Aus"}, {"none", "Keine Spuren"},
                 {"loading", "Wird geladen…"}, {"error", "⚠ Dieser Stream kann nicht abgespielt werden\n(offline oder Verbindungslimit erreicht)"}, {"close", "✕ Schließen"},
-                {"noprev", "Kein vorheriger Sender"},
+                {"noprev", "Kein vorheriger Sender"}, {"backup", "⚠ Sender antwortet nicht – versuche Ersatzquelle"}, {"info", "ℹ Signal"}, {"multi", "▣ 2 Sender"}, {"pick2", "Zweiter Sender"}, {"multihelp", "◀ ▶ wählt den Ton · ▲▼ wechselt Sender · BACK schließt den zweiten"},
                 {"online", "🌐 Untertitel im Internet suchen"}, {"sync", "⏱ Untertitel synchronisieren"}, {"later", "Später"}, {"earlier", "Früher"}, {"reset", "Zurücksetzen"}, {"fixed", "Timing automatisch korrigiert"}, {"searching", "🌐 Suche Untertitel…"}, {"notfound", "Keine Untertitel im Internet gefunden"}};
         String[][] en = {{"audio", "🎧 Audio"}, {"subs", "💬 Subtitles"}, {"off", "Off"}, {"none", "No tracks"},
                 {"loading", "Loading…"}, {"error", "⚠ This stream could not be played\n(offline, or account limit reached)"}, {"close", "✕ Close"},
-                {"noprev", "No previous channel"},
+                {"noprev", "No previous channel"}, {"backup", "⚠ Channel not answering – trying a backup source"}, {"info", "ℹ Signal"}, {"multi", "▣ 2 channels"}, {"pick2", "Second channel"}, {"multihelp", "◀ ▶ picks the sound · ▲▼ changes channel · BACK closes the second"},
                 {"online", "🌐 Search subtitles on the internet"}, {"sync", "⏱ Subtitle timing"}, {"later", "Later"}, {"earlier", "Earlier"}, {"reset", "Reset"}, {"fixed", "timing fixed automatically"}, {"searching", "🌐 Searching subtitles…"}, {"notfound", "No subtitles found on the internet"}};
         String[][] d = "el".equals(lang) ? el : "de".equals(lang) ? de : en;
         for (String[] p : d) if (p[0].equals(key)) return p[1];
@@ -135,6 +148,11 @@ public class VlcPlayerActivity extends Activity {
                 urls.add(it.getString("url"));
                 titles.add(it.optString("title"));
                 keys.add(it.optString("key"));
+                ArrayList<String> al = new ArrayList<>();
+                JSONArray aa = it.optJSONArray("alts");
+                if (aa != null) for (int q = 0; q < aa.length(); q++) al.add(aa.optString(q));
+                alts.add(al);
+                altPos.add(0);
             }
         } catch (Exception e) {
             finish();
@@ -145,7 +163,9 @@ public class VlcPlayerActivity extends Activity {
 
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(Color.BLACK);
+        rootView = root;
         VLCVideoLayout videoLayout = new VLCVideoLayout(this);
+        layout1 = videoLayout;
         root.addView(videoLayout, new FrameLayout.LayoutParams(-1, -1));
 
         osd = new TextView(this);
@@ -157,6 +177,16 @@ public class VlcPlayerActivity extends Activity {
         FrameLayout.LayoutParams olp = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.START);
         olp.setMargins(dp(28), dp(24), dp(28), dp(24));
         root.addView(osd, olp);
+
+        infoView = new TextView(this);
+        infoView.setTextColor(0xFFE0E6F0);
+        infoView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        infoView.setBackgroundColor(0xCC000000);
+        infoView.setPadding(dp(14), dp(8), dp(14), dp(8));
+        infoView.setVisibility(View.GONE);
+        FrameLayout.LayoutParams ilp = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.END);
+        ilp.setMargins(dp(24), dp(24), dp(24), dp(24));
+        root.addView(infoView, ilp);
 
         bar = buildBar();
         root.addView(bar, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
@@ -261,12 +291,16 @@ public class VlcPlayerActivity extends Activity {
         Button bSubs = button(t("subs"), x -> trackDialog(false));
         Button bClose = button(t("close"), x -> finishWithResult());
         Button bIntro = button("⏭ Intro", x -> { if (introSec > 0) { seekBy(introSec); message("⏭ +" + introSec + " s", 1500); } });
+        Button bInfo = button(t("info"), x -> toggleInfo());
+        Button bMulti = button(t("multi"), x -> pickSecond());
         if (live && urls.size() > 1) { row.addView(bPrev); row.addView(bPause); row.addView(bNext); row.addView(bLast); }
         else row.addView(bPause);
         if (!live) { row.addView(bBack); row.addView(bFwd); }
         if (!live && introSec > 0) { row.addView(bIntro); introBtn = bIntro; }
         row.addView(bAudio);
         row.addView(bSubs);
+        if (live && urls.size() > 1) row.addView(bMulti);
+        row.addView(bInfo);
         row.addView(bClose);
         v.addView(row);
         return v;
@@ -303,6 +337,14 @@ public class VlcPlayerActivity extends Activity {
         @Override public void run() {
             if (mp != null) {
                 clockView.setText(new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date()));
+                long now = System.currentTimeMillis();
+                if (mp.isPlaying()) lastGoodAt = now;
+                // live channel stuck for 20 s (no picture since the start or since it stopped): go to a backup source
+                if (live && !userPaused && !mp.isPlaying() && playAt > 0 && now - Math.max(playAt, lastGoodAt) > 20000) {
+                    playAt = now;
+                    if (!tryBackup()) message(t("error"), 6000);
+                }
+                if (infoOn) infoView.setText(signalInfo());
                 if (!live) {
                     long tm = mp.getTime(), len = mp.getLength();
                     if (len > 0 && !userSeeking) seek.setProgress((int) (1000 * Math.max(0, tm) / len));
@@ -329,6 +371,9 @@ public class VlcPlayerActivity extends Activity {
         index = (i % urls.size() + urls.size()) % urls.size();
         if (live && started && old != index) prevIndex = old;
         started = true;
+        playAt = System.currentTimeMillis();
+        lastGoodAt = 0;
+        userPaused = false;
         Media m = new Media(libVLC, Uri.parse(urls.get(index)));
         m.setHWDecoderEnabled(true, false);
         int cache = cacheMs > 0 ? cacheMs : (live ? 3000 : 12000);
@@ -354,19 +399,34 @@ public class VlcPlayerActivity extends Activity {
                 if (e.getBuffering() < 100f) { if (osd.getVisibility() != View.VISIBLE) message(t("loading"), 1500); }
                 break;
             case MediaPlayer.Event.Playing:
+                lastGoodAt = System.currentTimeMillis();
                 handler.removeCallbacks(hideOsd);
                 handler.postDelayed(hideOsd, 2500);
                 break;
             case MediaPlayer.Event.EncounteredError:
-                if (!tryOtherFormat()) { message(t("error"), 9000); showBar(); }
+                if (!tryOtherFormat() && !tryBackup()) { message(t("error"), 9000); showBar(); }
                 break;
             case MediaPlayer.Event.EndReached:
                 if (!live) finishWithResult();
-                else if (!tryOtherFormat()) message(t("error"), 9000);
+                else if (!tryOtherFormat() && !tryBackup()) message(t("error"), 9000);
                 break;
             default:
                 break;
         }
+    }
+
+    /** the channel failed or hangs: play the same channel from another category / list (HD → SD …) */
+    private boolean tryBackup() {
+        if (!live || index >= alts.size()) return false;
+        List<String> al = alts.get(index);
+        int p = altPos.get(index);
+        if (p >= al.size()) return false;
+        altPos.set(index, p + 1);
+        urls.set(index, al.get(p));
+        switched.remove(index);
+        message(t("backup") + "  (" + (p + 1) + "/" + al.size() + ")", 4000);
+        handler.post(() -> play(index, 0));
+        return true;
     }
 
     /** some servers only deliver .m3u8 or only .ts – try the other one once */
@@ -564,7 +624,7 @@ public class VlcPlayerActivity extends Activity {
     }
 
     private void togglePause() {
-        if (mp.isPlaying()) mp.pause(); else mp.play();
+        if (mp.isPlaying()) { mp.pause(); userPaused = true; } else { mp.play(); userPaused = false; }
     }
 
     private void seekBy(int sec) {
@@ -609,8 +669,18 @@ public class VlcPlayerActivity extends Activity {
         boolean barOn = bar.getVisibility() == View.VISIBLE;
         if (k == KeyEvent.KEYCODE_BACK || k == KeyEvent.KEYCODE_ESCAPE) {
             if (barOn) { handler.removeCallbacks(hideBarTask); bar.setVisibility(View.GONE); hideSystemUi(); }
+            else if (mp2 != null) closeSecond();
             else finishWithResult();
             return true;
+        }
+        if (mp2 != null && !barOn) {            // ▣ two channels: ◀ ▶ picks the sound, ▲▼ changes the channel of that side
+            switch (k) {
+                case KeyEvent.KEYCODE_DPAD_LEFT: setSound(0); return true;
+                case KeyEvent.KEYCODE_DPAD_RIGHT: setSound(1); return true;
+                case KeyEvent.KEYCODE_DPAD_UP: case KeyEvent.KEYCODE_CHANNEL_DOWN: zapPane(-1); return true;
+                case KeyEvent.KEYCODE_DPAD_DOWN: case KeyEvent.KEYCODE_CHANNEL_UP: zapPane(1); return true;
+                default: break;
+            }
         }
         switch (k) {
             case KeyEvent.KEYCODE_CHANNEL_UP: zap(1); return true;
@@ -622,6 +692,7 @@ public class VlcPlayerActivity extends Activity {
             case KeyEvent.KEYCODE_PROG_GREEN: trackDialog(true); return true;
             case KeyEvent.KEYCODE_PROG_YELLOW: trackDialog(false); return true;
             case KeyEvent.KEYCODE_LAST_CHANNEL: lastChannel(); return true;
+            case KeyEvent.KEYCODE_INFO: toggleInfo(); return true;
             default: break;
         }
         if (k >= KeyEvent.KEYCODE_0 && k <= KeyEvent.KEYCODE_9 && live) {
@@ -670,6 +741,136 @@ public class VlcPlayerActivity extends Activity {
                         | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
     }
 
+    // ───────────── ℹ signal: resolution, fps, bitrate (helps to see if the internet or the provider is the problem) ─────────────
+    private void toggleInfo() {
+        infoOn = !infoOn;
+        infoView.setVisibility(infoOn ? View.VISIBLE : View.GONE);
+        if (infoOn) infoView.setText(signalInfo());
+    }
+
+    private static Object field(Object o, String name) {
+        if (o == null) return null;
+        try { java.lang.reflect.Field f = o.getClass().getField(name); return f.get(o); } catch (Throwable e) { return null; }
+    }
+
+    private static Object call(Object o, String name) {
+        if (o == null) return null;
+        try { java.lang.reflect.Method m = o.getClass().getMethod(name); return m.invoke(o); } catch (Throwable e) { return null; }
+    }
+
+    private static double num(Object v) { return v instanceof Number ? ((Number) v).doubleValue() : 0; }
+
+    /** read through reflection, so a different libVLC version never crashes the player */
+    private String signalInfo() {
+        StringBuilder b = new StringBuilder();
+        try {
+            Object vt = call(mp, "getCurrentVideoTrack");
+            int w = (int) num(field(vt, "width")), h = (int) num(field(vt, "height"));
+            double fn = num(field(vt, "frameRateNum")), fd = num(field(vt, "frameRateDen"));
+            if (w > 0 && h > 0) {
+                String q = h >= 2000 || w >= 3800 ? "4K" : h >= 1000 ? "Full HD" : h >= 700 ? "HD" : "SD";
+                b.append("📺 ").append(w).append("×").append(h).append("  ").append(q);
+                if (fn > 0 && fd > 0) b.append("  ·  ").append(String.format(Locale.US, "%.0f fps", fn / fd));
+                String codec = String.valueOf(field(vt, "codec"));
+                if (!"null".equals(codec)) b.append("  ·  ").append(codec);
+            }
+            Object media = call(mp, "getMedia");
+            Object st = call(media, "getStats");
+            if (media != null) call(media, "release");
+            if (st != null) {
+                double kbps = num(field(st, "inputBitrate")) * 8000.0;      // libVLC: kB per ms
+                double lost = num(field(st, "lostPictures")), shown = num(field(st, "displayedPictures"));
+                if (b.length() > 0) b.append("\n");
+                b.append("📶 ").append(kbps >= 1000 ? String.format(Locale.US, "%.1f Mbit/s", kbps / 1000) : String.format(Locale.US, "%.0f kbit/s", kbps));
+                if (shown > 0) b.append("  ·  ").append(lost > 0 ? "⚠ " : "").append((long) lost).append(" lost frames");
+            }
+            b.append(b.length() > 0 ? "\n" : "").append(mp.isPlaying() ? "▶ OK" : "⏳ buffering…").append("  ·  cache ").append(cacheMs > 0 ? cacheMs : (live ? 3000 : 12000)).append(" ms");
+        } catch (Throwable e) { b.append("–"); }
+        return b.toString();
+    }
+
+    // ───────────── ▣ two channels side by side ─────────────
+    private void pickSecond() {
+        if (mp2 != null) { closeSecond(); return; }
+        String[] names = new String[urls.size()];
+        for (int i = 0; i < names.length; i++) names[i] = (i + 1) + ". " + (i < titles.size() ? titles.get(i) : "");
+        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle(t("pick2"))
+                .setItems(names, (d, which) -> { openSecond(which); hideSystemUi(); })
+                .show();
+    }
+
+    private TextView paneBadge() {
+        TextView v = new TextView(this);
+        v.setTextColor(Color.WHITE);
+        v.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        v.setBackgroundColor(0xAA000000);
+        v.setPadding(dp(10), dp(4), dp(10), dp(4));
+        return v;
+    }
+
+    private void openSecond(int i) {
+        try {
+            int w = rootView.getWidth() / 2;
+            layout1.setLayoutParams(new FrameLayout.LayoutParams(w, -1, Gravity.START | Gravity.CENTER_VERTICAL));
+            layout2 = new VLCVideoLayout(this);
+            rootView.addView(layout2, 1, new FrameLayout.LayoutParams(w, -1, Gravity.END | Gravity.CENTER_VERTICAL));
+            badge1 = paneBadge(); badge2 = paneBadge();
+            rootView.addView(badge1, new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.START));
+            rootView.addView(badge2, new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.END));
+            mp2 = new MediaPlayer(libVLC);
+            mp2.attachViews(layout2, null, false, false);
+            index2 = i;
+            playSecond();
+            setSound(0);
+            message(t("multihelp"), 5000);
+        } catch (Throwable e) { closeSecond(); }
+    }
+
+    private void playSecond() {
+        index2 = (index2 % urls.size() + urls.size()) % urls.size();
+        Media m = new Media(libVLC, Uri.parse(urls.get(index2)));
+        m.setHWDecoderEnabled(true, false);
+        m.addOption(":network-caching=" + (cacheMs > 0 ? cacheMs : 3000));
+        m.addOption(":http-user-agent=VLC/3.0.20 LibVLC/3.0.20");
+        m.addOption(":http-reconnect");
+        mp2.setMedia(m);
+        m.release();
+        mp2.play();
+        updateBadges();
+    }
+
+    private void setSound(int pane) {
+        soundPane = pane;
+        try { mp.setVolume(pane == 0 ? 100 : 0); if (mp2 != null) mp2.setVolume(pane == 1 ? 100 : 0); } catch (Throwable ignored) { }
+        updateBadges();
+    }
+
+    private void updateBadges() {
+        if (badge1 == null) return;
+        badge1.setText((soundPane == 0 ? "🔊 " : "🔇 ") + (index + 1) + ". " + (index < titles.size() ? titles.get(index) : ""));
+        badge2.setText((soundPane == 1 ? "🔊 " : "🔇 ") + (index2 + 1) + ". " + (index2 >= 0 && index2 < titles.size() ? titles.get(index2) : ""));
+    }
+
+    private void zapPane(int d) {
+        if (soundPane == 0) { zap(d); updateBadges(); }
+        else { index2 += d; playSecond(); }
+    }
+
+    private void closeSecond() {
+        try {
+            if (mp2 != null) { mp2.stop(); mp2.detachViews(); mp2.release(); }
+        } catch (Throwable ignored) { }
+        mp2 = null;
+        if (layout2 != null) rootView.removeView(layout2);
+        if (badge1 != null) rootView.removeView(badge1);
+        if (badge2 != null) rootView.removeView(badge2);
+        layout2 = null; badge1 = null; badge2 = null;
+        layout1.setLayoutParams(new FrameLayout.LayoutParams(-1, -1));
+        try { mp.setVolume(100); } catch (Throwable ignored) { }
+        soundPane = 0;
+    }
+
     // ───────────── finish: give the position back to the app ─────────────
     private void finishWithResult() {
         if (finished) return;
@@ -695,6 +896,7 @@ public class VlcPlayerActivity extends Activity {
         super.onStop();
         if (!finished) finishWithResult();
         handler.removeCallbacksAndMessages(null);
+        if (mp2 != null) { try { mp2.stop(); mp2.detachViews(); mp2.release(); } catch (Throwable ignored) { } mp2 = null; }
         if (mp != null) {
             mp.setEventListener(null);
             mp.stop();

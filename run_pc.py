@@ -169,19 +169,19 @@ class PhoneServer(QObject):
 #  VLC player window with control bar (live: zapping, VOD: seek / resume)
 # ════════════════════════════════════════════════════════════════════
 LABELS = {
-    "en": {"sync": "⏱ Subtitle timing", "earlier": "Earlier", "later": "Later", "reset": "Reset", "fixed": "timing fixed automatically", "audio": "🎧 Audio", "subs": "💬 Subtitles", "off": "Off", "load": "📂 Load subtitle file…", "none": "No tracks",
+    "en": {"backup": "⚠ Channel not answering – trying a backup source", "info": "ℹ Signal", "multi": "▣ 2 channels", "pick2": "Second channel", "multihelp": "◀ ▶ picks the sound · ▲▼ changes channel · Esc closes the second", "sync": "⏱ Subtitle timing", "earlier": "Earlier", "later": "Later", "reset": "Reset", "fixed": "timing fixed automatically", "audio": "🎧 Audio", "subs": "💬 Subtitles", "off": "Off", "load": "📂 Load subtitle file…", "none": "No tracks",
            "err": "⚠ This stream could not be played\n(offline, or account limit reached)", "subfiles": "Subtitles",
            "prev": "Previous channel", "next": "Next channel", "pause": "Play / pause", "back": "Back 10 s",
            "fwd": "Forward 30 s", "full": "Fullscreen", "close": "Close (Esc)", "vol": "Volume",
            "last": "Previous channel (←)", "noprev": "No previous channel",
            "online": "🌐 Search subtitles on the internet", "searching": "🌐 Searching subtitles…", "notfound": "No subtitles found on the internet"},
-    "el": {"sync": "⏱ Συγχρονισμός υποτίτλων", "earlier": "Νωρίτερα", "later": "Αργότερα", "reset": "Μηδενισμός", "fixed": "διορθώθηκε αυτόματα ο χρόνος", "audio": "🎧 Ήχος", "subs": "💬 Υπότιτλοι", "off": "Κλειστό", "load": "📂 Φόρτωση αρχείου υποτίτλων…", "none": "Δεν υπάρχουν",
+    "el": {"backup": "⚠ Το κανάλι δεν απαντά – δοκιμάζω εφεδρική πηγή", "info": "ℹ Σήμα", "multi": "▣ 2 κανάλια", "pick2": "Δεύτερο κανάλι", "multihelp": "◀ ▶ αλλάζει ποιο ακούγεται · ▲▼ αλλάζει κανάλι · Esc κλείνει το δεύτερο", "sync": "⏱ Συγχρονισμός υποτίτλων", "earlier": "Νωρίτερα", "later": "Αργότερα", "reset": "Μηδενισμός", "fixed": "διορθώθηκε αυτόματα ο χρόνος", "audio": "🎧 Ήχος", "subs": "💬 Υπότιτλοι", "off": "Κλειστό", "load": "📂 Φόρτωση αρχείου υποτίτλων…", "none": "Δεν υπάρχουν",
            "err": "⚠ Αυτή η ροή δεν παίζει\n(εκτός λειτουργίας ή όριο συνδέσεων)", "subfiles": "Υπότιτλοι",
            "prev": "Προηγούμενο κανάλι", "next": "Επόμενο κανάλι", "pause": "Αναπαραγωγή / παύση", "back": "Πίσω 10″",
            "fwd": "Μπροστά 30″", "full": "Πλήρης οθόνη", "close": "Κλείσιμο (Esc)", "vol": "Ένταση",
            "last": "Προηγούμενο κανάλι (←)", "noprev": "Δεν υπάρχει προηγούμενο κανάλι",
            "online": "🌐 Αναζήτηση υποτίτλων στο internet", "searching": "🌐 Ψάχνω υπότιτλους…", "notfound": "Δεν βρέθηκαν υπότιτλοι στο internet"},
-    "de": {"sync": "⏱ Untertitel synchronisieren", "earlier": "Früher", "later": "Später", "reset": "Zurücksetzen", "fixed": "Timing automatisch korrigiert", "audio": "🎧 Ton", "subs": "💬 Untertitel", "off": "Aus", "load": "📂 Untertiteldatei laden…", "none": "Keine Spuren",
+    "de": {"backup": "⚠ Sender antwortet nicht – versuche Ersatzquelle", "info": "ℹ Signal", "multi": "▣ 2 Sender", "pick2": "Zweiter Sender", "multihelp": "◀ ▶ wählt den Ton · ▲▼ wechselt Sender · Esc schließt den zweiten", "sync": "⏱ Untertitel synchronisieren", "earlier": "Früher", "later": "Später", "reset": "Zurücksetzen", "fixed": "Timing automatisch korrigiert", "audio": "🎧 Ton", "subs": "💬 Untertitel", "off": "Aus", "load": "📂 Untertiteldatei laden…", "none": "Keine Spuren",
            "err": "⚠ Dieser Stream kann nicht abgespielt werden\n(offline oder Verbindungslimit erreicht)", "subfiles": "Untertitel",
            "prev": "Vorheriger Sender", "next": "Nächster Sender", "pause": "Abspielen / Pause", "back": "10 s zurück",
            "fwd": "30 s vor", "full": "Vollbild", "close": "Schließen (Esc)", "vol": "Lautstärke",
@@ -605,11 +605,25 @@ class PlayerWindow(QWidget):
         self.video.setMouseTracking(True)
         self.video.installEventFilter(self)
 
+        self.alt_pos = {}
+        self.play_at = 0
+        self.last_good = 0
+        self.info_on = False
+        self.mp2 = None
+        self.video2 = None
+        self.index2 = -1
+        self.sound = 0
+        self.vwrap = QWidget(self)
+        self.vbox = QHBoxLayout(self.vwrap)
+        self.vbox.setContentsMargins(0, 0, 0, 0)
+        self.vbox.setSpacing(2)
+        self.vbox.addWidget(self.video, 1)
+
         self.bar = self._build_bar()
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(0)
-        lay.addWidget(self.video, 1)
+        lay.addWidget(self.vwrap, 1)
         lay.addWidget(self.bar)
 
         self.mp = self.inst.media_player_new()
@@ -674,7 +688,9 @@ class PlayerWindow(QWidget):
         self.b_audio = self._btn(self.L["audio"], self.L["audio"], lambda: self.track_menu("audio", self.b_audio))
         self.b_subs = self._btn(self.L["subs"], self.L["subs"], lambda: self.track_menu("spu", self.b_subs))
         self.b_intro = self._btn("⏭ Intro", "Skip intro (+%d s)" % self.intro_sec, self.skip_intro)
-        for b in (self.b_prev, self.b_pause, self.b_next, self.b_last, self.b_back, self.b_fwd, self.b_intro, self.b_audio, self.b_subs):
+        self.b_multi = self._btn(self.L["multi"], self.L["multi"], self.pick_second)
+        self.b_info = self._btn(self.L["info"], self.L["info"] + " (I)", self.toggle_info)
+        for b in (self.b_prev, self.b_pause, self.b_next, self.b_last, self.b_back, self.b_fwd, self.b_intro, self.b_audio, self.b_subs, self.b_multi, self.b_info):
             row.addWidget(b)
         row.addStretch(1)
         row.addWidget(QLabel("🔊"))
@@ -696,7 +712,98 @@ class PlayerWindow(QWidget):
         for w in (self.b_back, self.b_fwd, self.seek_row):
             w.setVisible(not live)
         self.b_intro.setVisible(not live and self.intro_sec > 0)
+        self.b_multi.setVisible(live and len(self.items) > 1)
         return bar
+
+    # ---------- ℹ signal ----------
+    def toggle_info(self):
+        self.info_on = not self.info_on
+        self.osd(self.signal_info() if self.info_on else "", 2000 if self.info_on else 1)
+
+    def signal_info(self):
+        parts = []
+        try:
+            w, h = self.mp.video_get_size(0)
+            if w and h:
+                q = "4K" if h >= 2000 or w >= 3800 else "Full HD" if h >= 1000 else "HD" if h >= 700 else "SD"
+                fps = self.mp.get_fps()
+                parts.append("%dx%d %s%s" % (w, h, q, ("  %.0f fps" % fps) if fps else ""))
+            m = self.mp.get_media()
+            st = vlc.MediaStats()
+            if m is not None and m.get_stats(st):
+                kbps = st.input_bitrate * 8000.0
+                parts.append(("%.1f Mbit/s" % (kbps / 1000)) if kbps >= 1000 else ("%.0f kbit/s" % kbps))
+                if st.lost_pictures:
+                    parts.append("lost frames %d" % st.lost_pictures)
+        except Exception:
+            pass
+        parts.append("OK" if self.mp.is_playing() else "buffering…")
+        return "  ·  ".join(parts)
+
+    # ---------- ▣ two channels ----------
+    def pick_second(self):
+        if self.mp2:
+            return self.close_second()
+        menu = QMenu(self)
+        menu.setStyleSheet(BAR_STYLE)
+        for i, it in enumerate(self.items[:400]):
+            a = menu.addAction("%d. %s" % (i + 1, it.get("title", "")))
+            a.triggered.connect(lambda _=False, i=i: self.open_second(i))
+        menu.exec(self.mapToGlobal(QPoint(self.width() // 2 - 150, 60)))
+        self.setFocus()
+
+    def open_second(self, i):
+        self.video2 = QFrame(self.vwrap)
+        self.video2.setStyleSheet("background:#000;")
+        self.video2.setAttribute(Qt.WA_NativeWindow)
+        self.vbox.addWidget(self.video2, 1)
+        self.mp2 = self.inst.media_player_new()
+        self.mp2.video_set_mouse_input(False)
+        self.mp2.video_set_key_input(False)
+        wid = int(self.video2.winId())
+        if sys.platform.startswith("win"):
+            self.mp2.set_hwnd(wid)
+        elif sys.platform == "darwin":
+            self.mp2.set_nsobject(wid)
+        else:
+            self.mp2.set_xwindow(wid)
+        self.index2 = i
+        self.play_second()
+        self.set_sound(0)
+        self.osd(self.L["multihelp"], 5000)
+
+    def play_second(self):
+        self.index2 %= len(self.items)
+        media = self.inst.media_new(self.items[self.index2]["url"])
+        media.add_option(":http-user-agent=" + USER_AGENT)
+        media.add_option(":http-reconnect")
+        media.add_option(":network-caching=%d" % self.cache_ms)
+        self.mp2.set_media(media)
+        self.mp2.play()
+
+    def set_sound(self, pane):
+        self.sound = pane
+        self.mp.audio_set_mute(pane != 0)
+        if self.mp2:
+            self.mp2.audio_set_mute(pane != 1)
+            self.mp2.audio_set_volume(self.vol.value())
+        idx = self.index if pane == 0 else self.index2
+        self.osd("🔊 %d. %s" % (idx + 1, self.items[idx].get("title", "")), 2000)
+
+    def close_second(self):
+        if self.mp2:
+            try:
+                self.mp2.stop()
+                self.mp2.release()
+            except Exception:
+                pass
+        self.mp2 = None
+        if self.video2:
+            self.video2.setParent(None)
+            self.video2.deleteLater()
+        self.video2 = None
+        self.mp.audio_set_mute(False)
+        self.sound = 0
 
     def skip_intro(self):
         if self.intro_sec > 0:
@@ -721,6 +828,20 @@ class PlayerWindow(QWidget):
                 self.seek.setValue(int(1000 * max(0, t) / d))
             self.lbl_time.setText("%s / %s" % (fmt_ms(t), fmt_ms(d)))
         self.lbl_info.setText(time.strftime("%H:%M"))
+        now = time.time()
+        try:
+            playing = self.mp.is_playing()
+        except Exception:
+            playing = True
+        if playing:
+            self.last_good = now
+        if self.live and not playing and self.play_at and now - max(self.play_at, self.last_good) > 20 \
+                and self.mp.get_state() != getattr(getattr(vlc, "State", None), "Paused", -1):
+            self.play_at = now
+            if not self.try_backup():
+                self.osd(self.L["err"], 6000)
+        if self.info_on and int(now * 2.5) % 3 == 0:
+            self.osd(self.signal_info(), 2000)
         menu_open = QApplication.activePopupWidget() is not None
         if (self.isFullScreen() and self.bar.isVisible() and not menu_open and not self.seeking
                 and time.time() - self.last_activity > 3):
@@ -920,6 +1041,8 @@ class PlayerWindow(QWidget):
             media.add_option(":start-time=%.1f" % (start_ms / 1000.0))
         self.mp.set_media(media)
         self.mp.play()
+        self.play_at = time.time()
+        self.last_good = 0
         if not self.live:
             for sub in self.subs:           # subtitles found online (zip from Podnapisi → .srt)
                 threading.Thread(target=self._load_online_sub, args=(sub,), daemon=True).start()
@@ -962,12 +1085,31 @@ class PlayerWindow(QWidget):
             self.play_index(self.index, self.start_ms)
         self.setFocus()
 
+    def try_backup(self):
+        """the channel failed or hangs: play the same channel from another category / list"""
+        if not self.live:
+            return False
+        it = self.items[self.index]
+        alts = it.get("alts") or []
+        p = self.alt_pos.get(self.index, 0)
+        if p >= len(alts):
+            return False
+        self.alt_pos[self.index] = p + 1
+        it["url"] = alts[p]
+        self.osd("%s  (%d/%d)" % (self.L["backup"], p + 1, len(alts)), 4000)
+        QTimer.singleShot(0, lambda: self.play_index(self.index))
+        return True
+
     def _on_vlc_event(self, what):
         if what == "error":
+            if self.try_backup():
+                return
             self.osd(self.L["err"], 8000)
             self.show_bar()
         elif what == "end" and not self.live:
             QTimer.singleShot(0, self.close)
+        elif what == "end" and self.live:
+            self.try_backup()
 
     def cycle_track(self, kind):
         tracks, cur = self._tracks(kind)
@@ -997,7 +1139,18 @@ class PlayerWindow(QWidget):
         k = e.key()
         self.show_bar()
         if k in (Qt.Key_Escape, Qt.Key_Backspace, Qt.Key_Back):
-            self.close()
+            if self.mp2:
+                self.close_second()
+            else:
+                self.close()
+        elif self.mp2 and k in (Qt.Key_Left, Qt.Key_Right):
+            self.set_sound(0 if k == Qt.Key_Left else 1)
+        elif self.mp2 and self.sound == 1 and k in (Qt.Key_Up, Qt.Key_Down, Qt.Key_PageUp, Qt.Key_PageDown):
+            self.index2 += -1 if k in (Qt.Key_Up, Qt.Key_PageUp) else 1
+            self.play_second()
+            self.set_sound(1)
+        elif k == Qt.Key_I:
+            self.toggle_info()
         elif self.live and k in (Qt.Key_Up, Qt.Key_PageUp):
             self.play_index(self.index - 1)
         elif self.live and k in (Qt.Key_Down, Qt.Key_PageDown):
@@ -1048,6 +1201,7 @@ class PlayerWindow(QWidget):
             res = {"live": self.live, "index": self.index,
                    "key": self.items[self.index].get("key", "") if self.items else "",
                    "pos": max(0, self.mp.get_time()), "dur": dur if dur and dur > 0 else -1}
+            self.close_second()
             self.mp.stop()
             self.mp.release()
             self.finished.emit(json.dumps(res))
@@ -1064,6 +1218,16 @@ class Bridge(QObject):
         super().__init__()
         self.win = win
         self.net_done.connect(self.win.js)
+
+    @Slot(str)
+    def notify(self, text):
+        """🔔 reminders: shown on top of the player too"""
+        pw = getattr(self.win, "player_win", None)
+        try:
+            if pw is not None and pw.isVisible():
+                pw.osd(text, 10000)
+        except Exception:
+            pass
 
     @Slot(str, str, int)
     def probe(self, rid, url, timeout):
@@ -1210,6 +1374,7 @@ class MainWindow(QMainWindow):
     previewShow: function (s) { if (window.__pc) window.__pc.previewShow(!!s); },
     sleepTimer: function (m) { if (window.__pc) window.__pc.sleepTimer(m | 0); },
     installUpdate: function (u) { if (window.__pc) window.__pc.installUpdate(u); },
+    notify: function (t) { if (window.__pc) window.__pc.notify(String(t)); },
     probe: function (id, u, t) { if (window.__pc) window.__pc.probe(id, u, t | 0); else setTimeout(function () { window.app && app.onNet(id, -4, '0'); }, 300); },
     net: function (id, m, u, b, t) { if (window.__pc) window.__pc.net(id, m, u, b || '', t | 0); else setTimeout(function () { window.app && app.onNet(id, -4, 'not ready'); }, 300); },
     versionCode: function () { return 0; }

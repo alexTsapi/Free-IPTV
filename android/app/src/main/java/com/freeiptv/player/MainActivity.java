@@ -326,6 +326,12 @@ public class MainActivity extends Activity {
 
     /** Methods callable from JavaScript as window.AndroidApp.* */
     private class Bridge {
+        /** a short message that also shows above the player (🔔 reminders) */
+        @JavascriptInterface
+        public void notify(String text) {
+            runOnUiThread(() -> android.widget.Toast.makeText(MainActivity.this, text, android.widget.Toast.LENGTH_LONG).show());
+        }
+
         @JavascriptInterface
         public void probe(String id, String url, int timeout) {
             netPool.execute(() -> probeRequest(id, url, timeout));

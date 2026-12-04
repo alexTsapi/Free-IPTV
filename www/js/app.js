@@ -10,7 +10,7 @@
   var CHUNK = /Android|Tizen|Web0S|webOS/i.test(navigator.userAgent) ? 60 : 120, RECENT_LIMIT = 60, SEARCH_LIMIT = 1000;
   var BACK_KEYS = [8, 27, 10009, 461], CH_UP = [33, 427], CH_DOWN = [34, 428];
   // ⚠ raise this with every new APK (same as versionName in android/app/build.gradle) – shown top right
-  var APP_VERSION = '1.16';
+  var APP_VERSION = '1.17';
   var ZAP_WINDOW = 200;
   // in-app update: GitHub releases of this repository (the build publishes the APK there)
   var UPDATE_REPO = 'alexTsapi/Free-IPTV';
@@ -318,7 +318,7 @@
   function showScreen(name, focusEl) {
     if (name !== 'browse') stopPreview();
     S.screen = name;
-    ['home', 'playlists', 'add', 'browse', 'settings', 'manage'].forEach(function (n) { $('s-' + n).classList.toggle('active', n === name); });
+    ['home', 'playlists', 'add', 'browse', 'settings', 'manage', 'guide', 'search'].forEach(function (n) { $('s-' + n).classList.toggle('active', n === name); });
     if (name === 'home') renderHome();
     if (name === 'playlists') { renderPlaylists(); renderPair(); }
     if (name === 'settings') renderSettings();
@@ -656,12 +656,12 @@
         '</span></div></div>' });
     })['catch'](function (e) { toast(T('Error: {0}', e && e.message || e)); });
   }
-  function restoreBackup(json, share) {
+  function restoreBackup(json, share, auto) {
     var b;
     try { b = typeof json === 'string' ? JSON.parse(json) : json; if (b && b.data) b = typeof b.data === 'string' ? JSON.parse(b.data) : b.data; } catch (e) { b = null; }
     if (!b || b.app !== 'FreeIPTV' || !b.playlists) { toast(T('This is not a Free IPTV Player backup file.')); return; }
     var when = (b.created || '').slice(0, 10);
-    (share ? confirmBox(T('📥 Lists from {0}', b.from || T('another device')),
+    (auto ? Promise.resolve(true) : share ? confirmBox(T('📥 Lists from {0}', b.from || T('another device')),
         T('{0} playlist(s) with their categories, order and favorites. Accept? Playlists with the same login are replaced, the others stay.', b.playlists.length), T('Accept'))
       : confirmBox(T('📱 Restore backup?'), T('Backup from {0} with {1} playlist(s). Playlists with the same login are replaced, the others stay.', when, b.playlists.length), T('Restore')))
       .then(function (ok) {
@@ -690,8 +690,11 @@
           ps.push(Core.store.set('pl_' + id, { groups: groups }));
           ps.push(Core.store.set('st_' + id, p.state || {}));
         });
-        if (b.settings && !share) Object.keys(b.settings).forEach(function (k) { S.meta.settings[k] = b.settings[k]; });
+        // this device keeps its own code, reminders and kids counters
+        if (b.settings && !share) Object.keys(b.settings).forEach(function (k) { if (['rxCode', 'rxSince', 'kidsUse', 'reminders'].indexOf(k) < 0) S.meta.settings[k] = b.settings[k]; });
+        if (auto) toast(T('🛟 Your family set up this TV remotely'));
         I18N.set(S.meta.settings.lang);
+        applyLook();
         return Promise.all(ps).then(function () {
           S.data = null;
           S.meta.active = activeId || (S.meta.items[0] && S.meta.items[0].id) || null;
@@ -827,7 +830,7 @@
     if (o.type === 'playlist' && o.source) app.onPhonePlaylist(JSON.stringify({ name: o.name || '', source: o.source }));
     else if (o.type === 'backup' && o.data) {
       if (S.screen === 'playlists') showScreen('home');
-      restoreBackup(o.data, !o.full);
+      restoreBackup(o.data, !o.full, !!(o.remote && settings().remoteAuto));
     }
   }
   var rxT = null;
@@ -951,12 +954,13 @@
       if (!modalOpen()) return;                                // the user cancelled
       var opts = list.map(function (d) { return { label: '📺 ' + d.name + '   (' + d.addr.split(':')[0] + ')', value: d.addr }; });
       opts.push({ label: T('✍ Type the address shown on the other device'), value: '__type' });
-      if (cryptoOK()) opts.push({ label: T('🌍 Other network / other house – with a code'), value: '__code' });
+      if (cryptoOK()) opts.push({ label: T('🌍 Other network / other house – with a code'), value: '__code' }, { label: T('🛟 Set up a TV far away (its code, with settings)'), value: '__remote' });
       var mine = T('This device: {0}', LAN.url.replace(/^http:\/\//, ''));
       modal({ title: T('📤 Send my lists to…'), text: (list.length ? T('The app must be open on the other device.') : T('No device found. Open the app on the other device (same Wi-Fi) and try again.')) + '\n' + mine, list: opts })
         .then(function (addr) {
           if (!addr) return;
           if (addr === '__code') { sendWithCode(); return; }
+          if (addr === '__remote') { remoteSetup(); return; }
           if (addr === '__type') {
             askText(T('Address on the other device (Playlists screen), e.g. 192.168.1.20:8099'), '').then(function (a) {
               a = String(a || '').replace(/^https?:\/\//, '').replace(/\/.*$/, '').trim();
@@ -1154,6 +1158,440 @@
     next();
   }
 
+
+  // ═════════════════════════ 📅 TV guide (grid) + 🔔 reminders ═════════════════════════
+  var GUIDE = {}, GQ = [], gBusy = 0;
+  var G = { rows: [], row: 0, top: 0, per: 8, t0: 0, span: 3 * 3600, sel: null, from: 'home' };
+  function guideOK() { var s = source(); return !!(s && s.type === 'xtream'); }
+  function guideChannels() {
+    // the category open in Live TV, otherwise favorites, otherwise everything
+    var list = [];
+    if (S.section === 'live' && S.cur && S.list && S.list.length) list = S.list.filter(function (c) { return !c.hidden && c.stream_id; });
+    if (!list.length && S.data) {
+      list = S.data.favorites.map(function (k) { return S.by[k]; }).filter(function (e) { return e && e.g.section === 'live' && allowed(e) && e.c.stream_id; }).map(function (e) { return e.c; });
+    }
+    if (!list.length && S.data) S.data.groups.forEach(function (g) {
+      if (g.section !== 'live' || g.hidden || g.lazy || !kidsOK(g) || (g.locked && !S.unlocked)) return;
+      g.channels.forEach(function (c) { if (!c.hidden && c.stream_id && list.length < 3000) list.push(c); });
+    });
+    return list;
+  }
+  function openGuide() {
+    if (!guideOK()) { modal({ title: T('📅 TV guide'), text: T('The TV guide needs an Xtream login (server, username, password).') }); return; }
+    G.rows = guideChannels();
+    if (!G.rows.length) { toast(T('No channels')); return; }
+    G.from = S.screen;
+    var at = S.playing ? G.rows.indexOf(S.playing) : -1;
+    G.row = at >= 0 ? at : 0; G.top = Math.max(0, G.row - 2);
+    var now = Date.now() / 1000;
+    G.t0 = Math.floor(now / 1800) * 1800; G.sel = null; G.selT = now;
+    stopPreview();
+    showScreen('guide', false);
+    G.per = Math.max(4, Math.floor(($('gd-rows').clientHeight || 400) / guideRowH()));
+    renderGuide();
+  }
+  function guideRowH() { var r = document.querySelector('#gd-rows .gr'); return r ? r.offsetHeight : 56; }
+  function guideFetch(c) {
+    var sid = c.stream_id;
+    if (!sid || GQ.indexOf(sid) >= 0) return;
+    var g = GUIDE[sid];
+    if (g && g.until > Date.now() / 1000) return;
+    GQ.push(sid); pumpGuide();
+  }
+  function pumpGuide() {
+    while (gBusy < 3 && GQ.length) {
+      var sid = GQ.shift(), src = source();
+      if (!src) return;
+      gBusy++;
+      (function (sid) {
+        Core.xtGuide(src, sid, 30).then(function (l) { GUIDE[sid] = { l: l, until: Date.now() / 1000 + 1800 }; },
+          function () { GUIDE[sid] = { l: [], until: Date.now() / 1000 + 600 }; })
+          .then(function () { gBusy--; if (S.screen === 'guide') renderGuide(true); pumpGuide(); });
+      })(sid);
+    }
+  }
+  function fmtHM(t) { var d = new Date(t * 1000); return pad2(d.getHours()) + ':' + pad2(d.getMinutes()); }
+  function hasReminder(c, p) { return (settings().reminders || []).some(function (r) { return r.key === c.key && r.st === p.st; }); }
+  function renderGuide(keepFocus) {
+    var now = Date.now() / 1000, t0 = G.t0, t1 = t0 + G.span, w = 100 / G.span;
+    var head = '';
+    for (var t = t0; t < t1; t += 1800) head += '<div class="gh" style="left:' + ((t - t0) * w) + '%">' + fmtHM(t) + '</div>';
+    $('gd-time').innerHTML = head + (now >= t0 && now < t1 ? '<div class="gnow" style="left:' + ((now - t0) * w) + '%"></div>' : '');
+    var html = [], rows = G.rows.slice(G.top, G.top + G.per);
+    rows.forEach(function (c, i) {
+      var r = G.top + i, e = GUIDE[c.stream_id], cells = '';
+      guideFetch(c);
+      if (!e) cells = '<div class="gp gload" style="left:0;width:100%">' + esc(T('Loading…')) + '</div>';
+      else if (!e.l.length) cells = '<div class="gp gempty" style="left:0;width:100%">' + esc(T('No programme info')) + '</div>';
+      else e.l.forEach(function (p, j) {
+        if (p.en <= t0 || p.st >= t1) return;
+        var a = Math.max(p.st, t0), b = Math.min(p.en, t1);
+        var cls = 'gp' + (p.st <= now && p.en > now ? ' gon' : '') + (p.en <= now ? ' gpast' : '') + (hasReminder(c, p) ? ' grem' : '');
+        cells += '<div class="' + cls + '" data-r="' + r + '" data-j="' + j + '" style="left:' + ((a - t0) * w) + '%;width:' + ((b - a) * w) + '%">' +
+          '<b>' + esc(p.t) + '</b><span>' + fmtHM(p.st) + ' – ' + fmtHM(p.en) + (p.arch && p.en <= now ? ' · ⏪' : '') + (hasReminder(c, p) ? ' · 🔔' : '') + '</span></div>';
+      });
+      var nowLine = now >= t0 && now < t1 ? '<div class="gnow" style="left:' + ((now - t0) * w) + '%"></div>' : '';
+      html.push('<div class="gr' + (r === G.row ? ' gsel' : '') + '"><div class="gc">' + (c.logo ? '<img src="' + esc(c.logo) + '" alt="">' : '') +
+        '<span>' + (r + 1) + '. ' + esc(c.name) + '</span></div><div class="gl">' + cells + nowLine + '</div></div>');
+    });
+    $('gd-rows').innerHTML = html.join('');
+    $('gd-info').textContent = T('{0} of {1} channels', Math.min(G.row + 1, G.rows.length), G.rows.length) + '   ·   ' +
+      new Date(t0 * 1000).toLocaleDateString(I18N.lang() === 'el' ? 'el-GR' : I18N.lang() === 'de' ? 'de-DE' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+    guideMark(keepFocus);
+  }
+  /** the programme under the "cursor": same time in the new row */
+  function guideMark() {
+    [].forEach.call(document.querySelectorAll('#gd-rows .gp.gfoc'), function (el) { el.classList.remove('gfoc'); });
+    var c = G.rows[G.row], e = c && GUIDE[c.stream_id];
+    G.sel = null;
+    if (e && e.l.length) {
+      var best = null;
+      e.l.forEach(function (p, j) { if (p.st <= G.selT && p.en > G.selT) best = j; });
+      if (best == null) e.l.forEach(function (p, j) { if (best == null && p.en > G.selT) best = j; });
+      if (best == null) best = e.l.length - 1;
+      G.sel = best;
+      var el = document.querySelector('#gd-rows .gp[data-r="' + G.row + '"][data-j="' + best + '"]');
+      if (el) el.classList.add('gfoc');
+      var p = e.l[best];
+      $('gd-desc').innerHTML = '<b>' + esc(p.t) + '</b>  ' + esc(fmtHM(p.st) + ' – ' + fmtHM(p.en) + ' · ' + c.name) + (p.d ? '<br>' + esc(p.d) : '');
+    } else $('gd-desc').textContent = c ? c.name : '';
+  }
+  function guideMove(dr, dp) {
+    var now = Date.now() / 1000;
+    if (dr) {
+      G.row = Math.max(0, Math.min(G.rows.length - 1, G.row + dr));
+      if (G.row < G.top) G.top = G.row; else if (G.row >= G.top + G.per) G.top = G.row - G.per + 1;
+      renderGuide(); return;
+    }
+    var c = G.rows[G.row], e = c && GUIDE[c.stream_id];
+    if (e && e.l.length && G.sel != null) {
+      var j = Math.max(0, Math.min(e.l.length - 1, G.sel + dp)), p = e.l[j];
+      G.selT = Math.max(p.st, Math.min(p.en - 1, p.st + 60));
+      if (p.st >= G.t0 + G.span - 1800) G.t0 = Math.floor(p.st / 1800) * 1800 - 1800;
+      if (p.en <= G.t0 + 60) G.t0 = Math.max(Math.floor((now - 3 * 3600) / 1800) * 1800, Math.floor(p.st / 1800) * 1800);
+    } else {
+      G.selT += dp * 1800;
+      if (G.selT >= G.t0 + G.span) G.t0 += 1800; if (G.selT < G.t0) G.t0 -= 1800;
+    }
+    renderGuide();
+  }
+  function guideOpenProg() {
+    var c = G.rows[G.row], e = c && GUIDE[c.stream_id], p = e && G.sel != null ? e.l[G.sel] : null;
+    if (!c) return;
+    if (!p) { guideWatch(c); return; }
+    var now = Date.now() / 1000, btns = [];
+    if (p.st <= now && p.en > now) btns.push({ label: T('▶ Watch now'), value: 'watch', primary: true });
+    if (p.en <= now && p.arch && c.archive) btns.push({ label: T('⏪ Watch (catch-up)'), value: 'catch', primary: true });
+    if (p.st > now) btns.push(hasReminder(c, p) ? { label: T('🔕 Cancel reminder'), value: 'unrem' } : { label: T('🔔 Remind me'), value: 'rem', primary: true });
+    btns.push({ label: T('📺 Go to the channel'), value: 'watch' });
+    modal({ title: p.t, text: fmtHM(p.st) + ' – ' + fmtHM(p.en) + '  ·  ' + c.name + (p.d ? '\n\n' + p.d : ''), buttons: btns }).then(function (v) {
+      if (v === 'watch') guideWatch(c);
+      else if (v === 'catch') { guideLeave(); playCatchup(c, { start: p.start, st: p.st, en: p.en, title: p.t }); }
+      else if (v === 'rem') { addReminder(c, p); renderGuide(); }
+      else if (v === 'unrem') { delReminder(c, p); renderGuide(); }
+    });
+  }
+  function guideLeave() { if (S.screen === 'guide') showScreen(G.from === 'browse' ? 'browse' : 'home'); }
+  function guideWatch(c) {
+    var rows = G.rows;
+    guideLeave();
+    if (S.section !== 'live' || S.screen !== 'browse') { S.list = rows; }
+    S.list = S.list && S.list.indexOf(c) >= 0 ? S.list : rows;
+    playLive(c);
+  }
+  function guideKey(k) {
+    if (k === 38) guideMove(-1, 0);
+    else if (k === 40) guideMove(1, 0);
+    else if (k === 37) guideMove(0, -1);
+    else if (k === 39) guideMove(0, 1);
+    else if (k === 13) guideOpenProg();
+    else if (inArr(k, CH_UP) || k === 33) guideMove(-G.per, 0);
+    else if (inArr(k, CH_DOWN) || k === 34) guideMove(G.per, 0);
+    else return false;
+    return true;
+  }
+
+  function addReminder(c, p) {
+    var l = settings().reminders || (settings().reminders = []);
+    l.push({ key: c.key, ch: c.name, sid: c.stream_id, st: p.st, en: p.en, t: p.t });
+    saveMeta();
+    toast(T('🔔 I will remind you at {0}', fmtHM(p.st - 60)));
+  }
+  function delReminder(c, p) {
+    settings().reminders = (settings().reminders || []).filter(function (r) { return !(r.key === c.key && r.st === p.st); });
+    saveMeta(); toast(T('🔕 Reminder cancelled'));
+  }
+  function checkReminders() {
+    var l = settings && S.meta ? settings().reminders : null;
+    if (!l || !l.length) return;
+    var now = Date.now() / 1000, due = l.filter(function (r) { return r.st - now <= 90 && r.en > now; });
+    var keep = l.filter(function (r) { return r.st - now > 90 && r.en > now; });
+    if (keep.length === l.length) return;
+    settings().reminders = keep; saveMeta();
+    due.forEach(function (r) {
+      var msg = T('🔔 Starts now: {0} on {1}', r.t, r.ch);
+      try { if (S.nativeOn && window.AndroidApp && AndroidApp.notify) AndroidApp.notify(msg); } catch (e) { /* */ }
+      modal({ title: T('🔔 Reminder'), text: msg + '\n' + fmtHM(r.st) + ' – ' + fmtHM(r.en),
+        buttons: [{ label: T('▶ Watch now'), value: 'go', primary: true }, { label: T('Close'), value: '' }] }).then(function (v) {
+        if (v !== 'go') return;
+        var e = S.by[r.key];
+        if (!e) { toast(T('Channel not found in this playlist')); return; }
+        if (S.screen === 'guide') guideLeave();
+        S.list = S.list && S.list.indexOf(e.c) >= 0 ? S.list : [e.c];
+        playLive(e.c);
+      });
+    });
+  }
+
+  // ═════════════════════════ 🔁 backup sources: the same channel elsewhere in the list ═════════════════════════
+  var ALT = null;
+  function altName(n) {
+    return String(n || '').toLowerCase()
+      .replace(/^\s*[\[(]?[a-z]{2,3}[\])]?\s*[:|\-–]\s*/, '')
+      .replace(/\b(uhd|fhd|hd|sd|4k|8k|hevc|h\.?26[45]|1080p?|720p?|2160p?|50 ?fps|60 ?fps|backup|raw|vip|multi|ᴴᴰ|ᶠᴴᴰ|ᵁᴴᴰ)\b/g, ' ')
+      .replace(/[\s.,:;|\-–—_+!?'"()\[\]\/\\*#@&~^]+/g, '');
+  }
+  function altIndex() {
+    if (ALT && ALT.data === S.data) return ALT.map;
+    var map = {};
+    if (S.data) S.data.groups.forEach(function (g) {
+      if (g.section !== 'live') return;
+      g.channels.forEach(function (c) { var k = altName(c.name); if (k.length >= 2) (map[k] = map[k] || []).push(c); });
+    });
+    ALT = { data: S.data, map: map };
+    return map;
+  }
+  function altsFor(c) {
+    var l = altIndex()[altName(c.name)] || [], out = [];
+    l.forEach(function (x) { if (x !== c && out.length < 3) { var u = streamUrl(x); if (u && u !== streamUrl(c) && out.indexOf(u) < 0) out.push(u); } });
+    return out;
+  }
+
+  // ═════════════════════════ 🎨 themes and text size ═════════════════════════
+  function applyLook() {
+    var st = settings(), th = st.theme || 'dark', fs = st.textSize || 'm';
+    ['light', 'oled'].forEach(function (t) { document.body.classList.toggle('theme-' + t, th === t); });
+    ['s', 'l', 'xl'].forEach(function (f) { document.documentElement.classList.toggle('fs-' + f, fs === f); });
+  }
+  function lookMenu(kind) {
+    var st = settings(), cur = kind === 'theme' ? (st.theme || 'dark') : (st.textSize || 'm');
+    var opts = kind === 'theme' ? [['dark', T('🌑 Dark (default)')], ['oled', T('⚫ OLED black')], ['light', T('☀ Light')]]
+      : [['s', T('Small')], ['m', T('Normal')], ['l', T('Large')], ['xl', T('Extra large')]];
+    modal({ title: kind === 'theme' ? T('🎨 Theme') : T('🔠 Text size'), list: opts.map(function (o) { return { label: (o[0] === cur ? '✓ ' : '') + o[1], value: o[0] }; }) })
+      .then(function (v) { if (!v) return; st[kind === 'theme' ? 'theme' : 'textSize'] = v; saveMeta(); applyLook(); renderSettings(); });
+  }
+
+  // ═════════════════════════ 👶 kids: daily limit and bedtime ═════════════════════════
+  function todayStr() { var d = new Date(); return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
+  function kidsUse(p) {
+    var u = settings().kidsUse || (settings().kidsUse = {});
+    if (!u[p.id] || u[p.id].d !== todayStr()) u[p.id] = { d: todayStr(), ms: 0 };
+    return u[p.id];
+  }
+  function hmToMin(t) { var m = /^(\d{1,2}):(\d{2})$/.exec(t || ''); return m ? +m[1] * 60 + +m[2] : -1; }
+  function inBedtime(p, d) {
+    var a = hmToMin(p.bedFrom), b = hmToMin(p.bedTo);
+    if (a < 0 || b < 0) return false;
+    var m = d.getHours() * 60 + d.getMinutes();
+    return a < b ? (m >= a && m < b) : (m >= a || m < b);
+  }
+  /** ms the kids profile may still watch now (Infinity = no limit) */
+  function kidsLeft() {
+    var p = curProfile();
+    if (!p || !p.kids || (S.kidsFree && S.kidsFree > Date.now())) return Infinity;
+    var now = new Date(), left = Infinity;
+    if (inBedtime(p, now)) return 0;
+    var a = hmToMin(p.bedFrom);
+    if (a >= 0 && hmToMin(p.bedTo) >= 0) { var to = new Date(now); to.setHours(Math.floor(a / 60), a % 60, 0, 0); if (to <= now) to.setDate(to.getDate() + 1); left = to - now; }
+    if (p.limitMin > 0) {
+      var used = kidsUse(p).ms + (S.kidsStart ? Date.now() - S.kidsStart : 0);
+      left = Math.min(left, p.limitMin * 60000 - used);
+    }
+    return Math.max(0, left);
+  }
+  function kidsGate() {
+    if (!kidsMode() || kidsLeft() > 0) return true;
+    var p = curProfile(), bed = inBedtime(p, new Date());
+    modal({ title: bed ? T('🌙 Bedtime') : T('⏰ Time is up for today'),
+      text: bed ? T('Television is off until {0}. Good night!', p.bedTo) : T('Today’s {0} minutes are used up. See you tomorrow!', p.limitMin),
+      buttons: [{ label: T('OK'), value: '', primary: true }, { label: T('🔓 Parent: +1 hour (PIN)'), value: 'pin' }] }).then(function (v) {
+      if (v === 'pin') askPin().then(function (ok) { if (ok) { S.kidsFree = Date.now() + 3600000; toast(T('🔓 Unlocked for 1 hour')); } });
+    });
+    return false;
+  }
+  function kidsStartTrack() {
+    if (!kidsMode()) return;
+    kidsStopTrack();
+    S.kidsStart = Date.now();
+    var left = kidsLeft();
+    if (left !== Infinity && window.AndroidApp && AndroidApp.sleepTimer) {
+      S.kidsTimer = true;
+      try { AndroidApp.sleepTimer(Math.max(1, Math.ceil(left / 60000))); } catch (e) { /* */ }
+    }
+  }
+  function kidsStopTrack() {
+    if (!S.kidsStart) return;
+    var p = curProfile();
+    if (p && p.kids) { kidsUse(p).ms += Date.now() - S.kidsStart; saveMeta(); }
+    S.kidsStart = 0;
+    if (S.kidsTimer && !S.sleepAt) { S.kidsTimer = false; try { AndroidApp.sleepTimer(0); } catch (e) { /* */ } }
+  }
+  function kidsTick() {
+    if (!S.kidsStart || !kidsMode() || android) return;
+    if (kidsLeft() <= 0 && S.full) { try { Player.stop(); } catch (e) { /* */ } closePlayer(); kidsStopTrack(); kidsGate(); }
+  }
+  function kidsTimeMenu(p) {
+    modal({ title: T('⏱ Watching time – {0}', profName(p)), list: [
+      { label: T('Daily limit: {0}', p.limitMin ? T('{0} min', p.limitMin) : T('Off')), value: 'lim' },
+      { label: T('🌙 Bedtime: {0}', p.bedFrom && p.bedTo ? p.bedFrom + ' – ' + p.bedTo : T('Off')), value: 'bed' },
+      { label: T('Watched today: {0} min', Math.round(kidsUse(p).ms / 60000)), value: 'used' }] }).then(function (v) {
+      if (v === 'lim') modal({ title: T('Daily limit'), list: [0, 30, 60, 90, 120, 180].map(function (m) { return { label: (m === (p.limitMin || 0) ? '✓ ' : '') + (m ? T('{0} min', m) : T('Off')), value: String(m) }; }) })
+        .then(function (x) { if (x != null) { p.limitMin = +x; saveMeta(); } kidsTimeMenu(p); });
+      else if (v === 'bed') modal({ title: T('🌙 Bedtime'), list: [['', T('Off')], ['20:00', '20:00 – 07:00'], ['20:30', '20:30 – 07:00'], ['21:00', '21:00 – 07:00'], ['21:30', '21:30 – 07:30'], ['22:00', '22:00 – 08:00']]
+        .map(function (o) { return { label: (o[0] === (p.bedFrom || '') ? '✓ ' : '') + o[1], value: o[0] || '-' }; }) })
+        .then(function (x) {
+          if (x != null) { if (x === '-') { p.bedFrom = p.bedTo = ''; } else { p.bedFrom = x; p.bedTo = { '21:30': '07:30', '22:00': '08:00' }[x] || '07:00'; } saveMeta(); }
+          kidsTimeMenu(p);
+        });
+      else if (v === 'used') { kidsUse(p).ms = 0; saveMeta(); toast(T('Reset')); kidsTimeMenu(p); }
+    });
+  }
+
+  // ═════════════════════════ 🛟 set up a TV far away with its code ═════════════════════════
+  function remoteSetup() {
+    if (!cryptoOK()) { modal({ title: T('🛟 Set up a TV far away'), text: T('This device cannot encrypt – update the system web view, or use the same Wi-Fi.') }); return; }
+    askText(T('Code of the other TV (8 characters, shown on it under 📋 Playlists)'), '').then(function (code) {
+      if (!code) return;
+      var parts, sentId;
+      codeParts(code, 'tv').then(function (p) {
+        if (p.clean.length !== 8) throw new Error(T('the code has 8 characters'));
+        parts = p;
+        toast(T('📤 Sending…'));
+        return buildBackup(false);
+      }).then(function (json) {
+        var b = JSON.parse(json); b.from = T('remote help');
+        return lockData(parts.key, { type: 'backup', full: true, remote: true, data: b });
+      }).then(function (t) { return relayPost(parts.topic, t); }).then(function (m) {
+        sentId = m && m.id;
+        modal({ title: T('🛟 Set up a TV far away'), text: T('✔ Sent. Waiting for the other TV…') });
+        var tries = 0;
+        var poll = function () {
+          relayPoll(parts.topic, sentId || 'all').then(function (list) {
+            return list.reduce(function (pr, x) {
+              return pr.then(function (found) { return found || relayBody(x).then(function (bd) { return unlockData(parts.key, bd); }).then(function (o) { return o && o.type === 'ack'; }, function () { return false; }); });
+            }, Promise.resolve(false));
+          }).then(function (found) {
+            if (found) { if (modalOpen()) $('m-text').textContent = T('✔ The other TV received everything: playlists, favorites, order and settings.'); return; }
+            if (++tries < 20 && modalOpen()) setTimeout(poll, 3000);
+            else if (modalOpen()) $('m-text').textContent = T('✔ Sent. The other TV loads it as soon as the app is open there (valid 12 hours).');
+          }, function () { if (++tries < 20) setTimeout(poll, 3000); });
+        };
+        setTimeout(poll, 3000);
+      })['catch'](function (e) { modal({ title: T('🛟 Set up a TV far away'), text: T('Not sent: {0}', e && e.message || e) }); });
+    });
+  }
+
+  // ═════════════════════════ 🔍 one search for everything ═════════════════════════
+  var GS = null;
+  function globalSearch() {
+    askText(T('🔍 Search channels, programmes, movies, series'), '').then(function (q) {
+      q = String(q || '').trim();
+      if (!q || !S.data) return;
+      GS = { q: q.toLowerCase(), live: [], epg: [], movie: [], series: [], deep: false, busy: false };
+      var n = GS.q;
+      S.data.groups.forEach(function (g) {
+        if (g.hidden || !kidsOK(g) || (g.locked && !S.unlocked)) return;
+        g.channels.forEach(function (c) { if (!c.hidden && c.name.toLowerCase().indexOf(n) >= 0 && GS[g.section] && GS[g.section].length < 200) GS[g.section].push(c); });
+      });
+      var seen = {};
+      Object.keys(S.by).forEach(function (k) {
+        var e = S.by[k]; if (!e || e.g.section === 'live' || !allowed(e)) return;
+        if (e.c.name.toLowerCase().indexOf(n) >= 0 && GS[e.g.section].indexOf(e.c) < 0) GS[e.g.section].push(e.c);
+      });
+      var byId = {};
+      S.data.groups.forEach(function (g) { if (g.section === 'live' && !g.hidden && kidsOK(g)) g.channels.forEach(function (c) { if (c.stream_id) byId[c.stream_id] = c; }); });
+      var now = Date.now() / 1000;
+      [GUIDE, EPG].forEach(function (src) {
+        Object.keys(src).forEach(function (sid) {
+          var c = byId[sid]; if (!c) return;
+          (src[sid].l || []).forEach(function (p) {
+            var t = p.t || '', st = p.st || 0, en = p.en || p.end || 0;
+            var sk = sid + '|' + t + '|' + (p.s || (st ? fmtHM(st) : ''));
+            if (t.toLowerCase().indexOf(n) >= 0 && (!en || en > now) && !seen[sk]) { seen[sk] = 1; GS.epg.push({ c: c, p: { t: t, st: st, en: en, s: p.s } }); }
+          });
+        });
+      });
+      GS.epg.sort(function (a, b) { return (a.p.st || 0) - (b.p.st || 0); });
+      showScreen('search', false);
+      renderSearch();
+    });
+  }
+  function renderSearch() {
+    var g = GS, html = [], now = Date.now() / 1000;
+    $('sr-title').textContent = T('🔍 “{0}”', g.q);
+    var sec = function (title, rows) { if (rows.length) html.push('<div class="sr-h">' + esc(title) + '</div>' + rows.join('')); };
+    sec(T('📺 Channels ({0})', g.live.length), g.live.slice(0, 60).map(function (c, i) {
+      return '<div class="li" data-f data-zone="sr" data-act="sr" data-arg="live" data-i="' + i + '">' + (c.logo ? '<img class="logo" src="' + esc(c.logo) + '" alt="">' : '') + '<span class="tx">' + esc(c.name) + '</span></div>';
+    }));
+    sec(T('📅 On TV ({0})', g.epg.length), g.epg.slice(0, 60).map(function (x, i) {
+      var on = x.p.st && x.p.st <= now && x.p.en > now, when = x.p.st ? fmtHM(x.p.st) + ' – ' + fmtHM(x.p.en) : (x.p.s || '');
+      return '<div class="li" data-f data-zone="sr" data-act="sr" data-arg="epg" data-i="' + i + '"><span class="tx">' + (on ? '🔴 ' : '') + esc(x.p.t) + '</span><span class="ct">' + esc(when + ' · ' + x.c.name) + '</span></div>';
+    }));
+    ['movie', 'series'].forEach(function (k) {
+      sec((k === 'movie' ? T('🎬 Movies ({0})', g[k].length) : T('📼 Series ({0})', g[k].length)), g[k].slice(0, 80).map(function (c, i) {
+        return '<div class="li" data-f data-zone="sr" data-act="sr" data-arg="' + k + '" data-i="' + i + '">' + (c.logo ? '<img class="logo" data-src="' + esc(c.logo) + '" src="' + esc(c.logo) + '" alt="">' : '') + '<span class="tx">' + esc(c.name) + '</span>' + (c.year ? '<span class="ct">' + c.year + '</span>' : '') + '</div>';
+      }));
+    });
+    var lazy = S.data.groups.filter(function (x) { return x.lazy && !x.fetched && !x.hidden && kidsOK(x) && !(x.locked && !S.unlocked); }).length;
+    if (lazy && !g.deep) html.push('<div class="li sr-more" data-f data-zone="sr" data-act="sr-deep"><span class="tx">' + esc(T('🔎 Search all movies & series of the provider ({0} categories – takes a while)', lazy)) + '</span></div>');
+    if (g.busy) html.push('<div class="more">' + esc(T('Searching… {0}', g.busy)) + '</div>');
+    if (!html.length) html.push('<div class="more">' + esc(T('Nothing found.')) + '</div>');
+    var focusI = Nav.cur && $('sr-list').contains(Nav.cur) ? [].indexOf.call($('sr-list').querySelectorAll('[data-f]'), Nav.cur) : -1;
+    $('sr-list').innerHTML = html.join('');
+    var fs = $('sr-list').querySelectorAll('[data-f]');
+    Nav.reset(fs[Math.max(0, Math.min(focusI, fs.length - 1))] || null);
+  }
+  function searchDeep() {
+    var g = GS; if (!g || g.deep) return;
+    g.deep = true;
+    var cats = S.data.groups.filter(function (x) { return x.lazy && !x.fetched && !x.hidden && kidsOK(x) && !(x.locked && !S.unlocked); }), i = 0, src = source();
+    var next = function () {
+      if (GS !== g || S.screen !== 'search') return;
+      if (i >= cats.length) { g.busy = false; renderSearch(); return; }
+      var cat = cats[i++];
+      g.busy = i + ' / ' + cats.length;
+      Core.xtCategory(src, cat).then(function (list) {
+        list.forEach(function (c) {
+          if (c.name.toLowerCase().indexOf(g.q) >= 0 && g[cat.section].length < 300) { g[cat.section].push(c); if (!S.by[c.key]) S.by[c.key] = { c: c, g: cat }; }
+        });
+      }, function () { /* skip */ }).then(function () { if (i % 4 === 0 || i >= cats.length) renderSearch(); next(); });
+    };
+    renderSearch(); next();
+  }
+  function searchOpen(kind, i) {
+    var g = GS; if (!g) return;
+    if (kind === 'epg') {
+      var x = g.epg[i], now = Date.now() / 1000;
+      if (!x) return;
+      if (x.p.st > now) {
+        modal({ title: x.p.t, text: fmtHM(x.p.st) + ' – ' + fmtHM(x.p.en) + ' · ' + x.c.name, buttons: [
+          { label: hasReminder(x.c, x.p) ? T('🔕 Cancel reminder') : T('🔔 Remind me'), value: 'rem', primary: true }, { label: T('📺 Go to the channel'), value: 'go' }] })
+          .then(function (v) { if (v === 'rem') { if (hasReminder(x.c, x.p)) delReminder(x.c, x.p); else addReminder(x.c, x.p); } else if (v === 'go') { S.list = g.live.indexOf(x.c) >= 0 ? g.live : [x.c]; playLive(x.c); } });
+      } else { S.list = [x.c]; playLive(x.c); }
+      return;
+    }
+    var c = g[kind][i];
+    if (!c) return;
+    openSection(kind);
+    clearTimeout(catT);                                  // the category under the cursor must not replace the results
+    S.cur = { v: 'gsearch', q: g.q, list: g[kind] };
+    [].forEach.call($('cats').children, function (el) { el.classList.remove('sel'); });
+    renderItems();
+    setMPane('items');
+    var el = $('items').querySelector('[data-act="item"][data-i="' + S.list.indexOf(c) + '"]');
+    if (el) { Nav.focus(el); if (kind === 'live') playLive(c); else itemActivate(S.list.indexOf(c)); }
+  }
+
   function guardKids(fn) { if (!kidsMode()) { fn(); return; } askPin().then(function (ok) { if (ok) fn(); }); }
 
   function renderSettings() {
@@ -1181,6 +1619,9 @@
     $('v-buffer').textContent = { normal: T('Normal'), large: T('Large'), max: T('Maximum') }[settings().buffer || 'normal'];
     $('v-sleep').textContent = S.sleepAt ? sleepLeft() : T('Off');
     $('v-saver').textContent = saverMin() ? T('After {0} minutes', saverMin()) : T('Off');
+    $('v-theme').textContent = { dark: T('🌑 Dark (default)'), oled: T('⚫ OLED black'), light: T('☀ Light') }[settings().theme || 'dark'];
+    $('v-text').textContent = { s: T('Small'), m: T('Normal'), l: T('Large'), xl: T('Extra large') }[settings().textSize || 'm'];
+    $('v-remauto').textContent = (settings().remoteAuto ? T('Accept automatically') : T('Ask first')) + (cryptoOK() ? '  ·  ' + T('code {0}', tvCode()) : '');
   }
   function autoFormat() { return (android || Player.mode() === 'tizen') ? 'ts' : 'm3u8'; }
   function settingAction(a) {
@@ -1323,11 +1764,12 @@
     if (!p) return;
     var list = [{ label: T('✏️ Rename'), value: 'ren' }];
     if (p.kids) {
-      list.push({ label: T('📺 Allowed Live TV categories'), value: 'live' }, { label: T('🎬 Allowed movie categories'), value: 'movie' },
+      list.push({ label: T('⏱ Daily limit and bedtime'), value: 'time' }, { label: T('📺 Allowed Live TV categories'), value: 'live' }, { label: T('🎬 Allowed movie categories'), value: 'movie' },
         { label: T('📼 Allowed series categories'), value: 'series' }, { label: T('🗑 Delete profile'), value: 'del' });
     }
     modal({ title: (p.kids ? '👶 ' : '👤 ') + profName(p), list: list }).then(function (v) {
       if (v === 'ren') askText(T('✏️ Rename'), profName(p)).then(function (n) { if (n) { p.name = n; saveMeta(); renderSettings(); renderProfileBtn(); } });
+      else if (v === 'time') kidsTimeMenu(p);
       else if (v === 'del') confirmBox(T('🗑 Delete profile'), profName(p), T('Delete')).then(function (ok) {
         if (!ok) return;
         var ps = profiles(); ps.splice(ps.indexOf(p), 1);
@@ -1438,6 +1880,7 @@
       });
       return all;
     }
+    if (c.v === 'gsearch') return c.list.slice();
     if (c.v === 'search') {
       var out = [], q = c.q;
       secGroups().some(function (g) {
@@ -1454,7 +1897,7 @@
     var c = S.cur;
     if (!c) return '';
     if (c.g) return gname(c.g);
-    return { fav: T('Favorites'), recent: T('Recently watched'), all: T('All'), search: T('Search: “{0}”', c.q) }[c.v] || '';
+    return { fav: T('Favorites'), recent: T('Recently watched'), all: T('All'), search: T('Search: “{0}”', c.q), gsearch: T('Search: “{0}”', c.q) }[c.v] || '';
   }
 
   // ───── 🆕 new titles, ⇅ sorting and filters (movies / series) ─────
@@ -2058,6 +2501,7 @@
   }
 
   function closePlayer() {
+    kidsStopTrack();
     saveVodPos();
     Player.stop();
     $('player').classList.add('hidden');
@@ -2091,6 +2535,7 @@
     return o;
   }
   function playLive(c) {
+    if (!kidsGate()) return;
     if (S.lastLive && S.lastLive !== c) S.prevLive = S.lastLive;
     S.lastLive = c;
     saveVodPos();
@@ -2121,6 +2566,7 @@
   }
 
   function playVod(c, ep, how) {
+    if (!kidsGate()) return;
     var url = ep ? ep.url : c.url;
     if (!url) return;
     var pk = ep ? c.key + '|' + ep.id : c.key, start = S.data.positions[pk] || 0;
@@ -2423,7 +2869,13 @@
   Player.on('playing', function () { $('o-msg').textContent = ''; });
   Player.on('buffering', function (b) { $('o-msg').textContent = b ? T('Loading…') : ''; });
   Player.on('subtitle', function (t) { $('o-sub').textContent = t || ''; });
+  var webAlt = { c: null, n: 0 };
   Player.on('error', function () {
+    if (S.kind === 'live' && S.playing) {                       // 🔁 the same channel from another category
+      if (webAlt.c !== S.playing) webAlt = { c: S.playing, n: 0 };
+      var al = altsFor(S.playing);
+      if (webAlt.n < al.length) { var u = al[webAlt.n++]; $('o-msg').textContent = T('⚠ Channel not answering – trying a backup source') + ' (' + webAlt.n + '/' + al.length + ')'; Player.play(u, { live: true }); return; }
+    }
     $('o-msg').textContent = T('⚠ This stream could not be played.\nIt may be offline, or your account limit is reached.');
     if (S.full) showOsd();
   });
@@ -2706,6 +3158,7 @@
           return;
         }
         if (S.cur && S.cur.v === 'search') { $('b-search').value = ''; S.cur = null; renderCats(); focusCurCat(); return; }
+        if (S.cur && S.cur.v === 'gsearch' && GS && z !== 'info' && z !== 'eps' && z !== 'seasons') { closePlayer(); showScreen('search', false); renderSearch(); return; }
         if (z === 'info' || z === 'eps' || z === 'seasons') { Nav.focus(itemEl(S.selected) || $('items').querySelector('[data-f]')); return; }
         if (z === 'items') { focusCurCat(); return; }
         if (S.edit) { toggleEdit(); return; }
@@ -2715,6 +3168,8 @@
       case 'add': showScreen('playlists'); return;
       case 'manage': mgClose(); return;
       case 'playlists': case 'settings': showScreen('home'); return;
+      case 'guide': guideLeave(); if (S.screen === 'browse') focusCurCat(); return;
+      case 'search': GS = null; showScreen('home'); return;
       default:
         confirmBox(T('Exit'), T('Close Free IPTV Player?'), T('Exit')).then(function (ok) { if (ok) exitApp(); });
     }
@@ -2759,6 +3214,14 @@
       case 'filter': filterMenu(); break;
       case 'cw': cwPlay(arg); break;
       case 'set-check': checkChannels(); break;
+      case 'guide': openGuide(); break;
+      case 'gsearch': globalSearch(); break;
+      case 'sr': searchOpen(arg, i); break;
+      case 'sr-deep': searchDeep(); break;
+      case 'set-theme': lookMenu('theme'); break;
+      case 'set-text': lookMenu('text'); break;
+      case 'set-remote': remoteSetup(); break;
+      case 'set-remauto': settings().remoteAuto = !settings().remoteAuto; saveMeta(); renderSettings(); break;
       case 'set-saver': saverMenu(); break;
       case 'season': renderEpisodes(i); break;
       case 'ep': S.epIdx = i; playVod(S.selected, S.seasons[S.season].episodes[i], 'ask'); break;
@@ -2788,6 +3251,8 @@
       return true;
     }
     if (S.full) return playerKey(k);
+    if (S.screen === 'guide' && guideKey(k)) return true;
+    if ((k === 458 || k === 172) && !S.full) { openGuide(); return true; }      // GUIDE key on remotes
     if (S.move) {
       if (k === 38) moveStep(-1); else if (k === 40) moveStep(1); else if (k === 13) endMove(); else return false;
       return true;
@@ -2831,6 +3296,8 @@
     });
     document.addEventListener('click', function (e) {
       var t = e.target;
+      var gp = t.closest('#gd-rows .gp[data-r]');
+      if (gp) { G.row = +gp.getAttribute('data-r'); var gc = GUIDE[G.rows[G.row].stream_id], gj = +gp.getAttribute('data-j'); if (gc && gc.l[gj]) G.selT = gc.l[gj].st + 1; guideMark(); guideOpenProg(); return; }
       var pa = t.closest('[data-pact]');
       if (pa) { playerAction(pa.getAttribute('data-pact')); return; }
       if (t.closest('#player')) { if (S.full) { if ($('osd').classList.contains('off')) showOsd(); else $('osd').classList.add('off'); } else goFull(); return; }
@@ -2891,6 +3358,7 @@
       else modal({ title: T('⬆ Update failed'), text: String(msg || '') });
     },
     onSleep: function () {
+      if (S.kidsTimer && !S.sleepAt) { S.nativeOn = false; kidsStopTrack(); if (!android) { try { Player.stop(); } catch (e) { /* */ } closePlayer(); } kidsGate(); return; }
       if (!S.sleepAt) return;
       S.sleepAt = 0; clearTimeout(sleepT);
       if (!android) { try { Player.stop(); } catch (e) { /* */ } closePlayer(); }
@@ -2902,7 +3370,7 @@
     },
     onNativeResult: function (json) {
       var r; try { r = JSON.parse(json); } catch (e) { return; }
-      S.nativeOn = false; S.lastKeyAt = Date.now();
+      S.nativeOn = false; S.lastKeyAt = Date.now(); kidsStopTrack();
       if (r.live) {
         var e = r.key && S.by[r.key], c = e ? e.c : S.zap[r.index + (S.zapOff || 0)];
         if (c) {
@@ -2948,10 +3416,18 @@
       bindEvents();
       setInterval(tick, 500); tick();
       setInterval(saverTick, 5000);
+      setInterval(function () { checkReminders(); kidsTick(); }, 15000);
+      setTimeout(checkReminders, 4000);
       setTimeout(tvCodePoll, 8000);
       setInterval(function () { if (!rxT && !S.full && !S.nativeOn) tvCodePoll(); }, 30000);   // lists sent from far away
       var np = Player.nativePlay;                    // know when the native player is on top
-      Player.nativePlay = function () { S.nativeOn = true; saverOff(); return np.apply(Player, arguments); };
+      Player.nativePlay = function (p) {
+        S.nativeOn = true; saverOff(); kidsStartTrack();
+        try { if (p && p.live && p.items) p.items.forEach(function (it) { var e = S.by[it.key]; if (e) it.alts = altsFor(e.c); }); } catch (e) { /* */ }
+        return np.apply(Player, arguments);
+      };
+      var pp = Player.play;
+      Player.play = function () { kidsStartTrack(); return pp.apply(Player, arguments); };
       if (S.meta.items.length) { showScreen('home'); setTimeout(function () { refreshAccount(false); }, 3000); }
       else { showScreen('playlists'); toast(T('Welcome! Add your first playlist.')); }
       setTimeout(function () { if (canUpdate()) checkUpdate(false); }, 8000);

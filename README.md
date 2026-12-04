@@ -15,7 +15,10 @@ No MAC address, no activation, no account, no payment – you add your own playl
 **Watching**
 - 📺 **Live TV** with categories, channel numbers, favorites ⭐, recently watched and fast zapping (▲▼ / CH±, number keys, ⇄ previous channel)
 - 🖼 **Live preview** on the right before going full screen
+- 📅 **TV guide grid** (channels × hours, like a cable box) – ▶ watch, ⏪ catch-up or 🔔 **remind me** before a programme starts
 - 📅 **Now / next** under every channel, ⏪ **catch-up** (TV archive) when the provider offers it
+- 🔁 **Backup sources**: if a channel fails or freezes, the player switches by itself to the same channel from another category (HD → SD …)
+- ▣ **Two channels at once** (side by side) and ℹ **signal info** (resolution, fps, bitrate, lost frames)
 - 🎬 **Movies & series** with posters, plot, rating, seasons and episodes
 - ⏯ **Continue watching** row on the home screen – one OK resumes where you stopped
 - ⏭ **Auto-play next episode** and **Skip intro** button (seconds set per series)
@@ -25,10 +28,14 @@ No MAC address, no activation, no account, no payment – you add your own playl
 - 🎧 Preferred audio and subtitle language, adjustable buffer against stuttering
 - Built-in players: **VLC** (plays almost everything) or **ExoPlayer** (lighter)
 
+**Finding things**
+- 🔍 **One search for everything**: channels, programmes on TV, movies and series at once
+
 **Organising**
 - ☑ **Manage** categories and channels: show / hide with one button, move, rename, lock with PIN
 - 🩺 **Check channels**: finds channels that no longer answer and offers to hide them
-- 👤 **Profiles**, including a 👶 **kids profile** with only the allowed categories
+- 👤 **Profiles**, including a 👶 **kids profile** with only the allowed categories, a **daily time limit** and **bedtime**
+- 🎨 **Themes** (dark, OLED black, light) and **text size** (small → extra large)
 - ⏳ **Days left** on your IPTV subscription in the corner, and a warning 7 days before it ends
 - 🌙 Sleep timer and an OLED-friendly **screen saver** (clock)
 
@@ -36,6 +43,7 @@ No MAC address, no activation, no account, no payment – you add your own playl
 - 📱 **From your phone**: scan the QR code on the TV, type the link / login on the phone – works on **any network** (Wi-Fi, 4G, another house)
 - 🌍 **From another country**: every TV has its own short code (e.g. `Q9BQ-8DUT`). Open
   **[alextsapi.github.io/Free-IPTV/send.html](https://alextsapi.github.io/Free-IPTV/send.html)** on any phone, type the TV's code, send – done. Perfect for setting up your parents' TV from far away.
+- 🛟 **Remote help**: set up a whole TV far away (playlists, favorites, order, settings) with its code – it can even accept by itself
 - 📤 **Device to device**: send all your lists, categories and favorites to another TV – on the same Wi-Fi, or anywhere with a 10-character transfer code
 - 💾 Backup & restore through your phone
 
