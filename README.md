@@ -1,113 +1,178 @@
-# Free IPTV Player
+# ▶ Free IPTV Player
 
-Δωρεάν IPTV player για **Android (κινητά, tablet, Android TV, boxάκια)**, **Samsung (Tizen)** και **LG (webOS)**.
-Δεν έχει MAC, QR, ενεργοποίηση ή συνδρομή. Ο χρήστης βάζει τη λίστα του (M3U ή Xtream) κατευθείαν στη συσκευή.
+**A free IPTV player for Android TV, Fire TV, Android boxes, phones, tablets, Samsung & LG TVs and Windows PCs.**
+No MAC address, no activation, no account, no payment – you add your own playlist (M3U link or Xtream login) and watch.
 
-## Δομή
+🇬🇷 [Ελληνικά](#-ελληνικά) · 🇩🇪 [Deutsch](#-deutsch)
 
-| Φάκελος | Τι περιέχει |
+> ⚠️ **This app contains no channels, films or series.** It only plays the playlist you add from your own IPTV provider.
+> You are responsible for using content you have the right to watch.
+
+---
+
+## ✨ Features
+
+**Watching**
+- 📺 **Live TV** with categories, channel numbers, favorites ⭐, recently watched and fast zapping (▲▼ / CH±, number keys, ⇄ previous channel)
+- 🖼 **Live preview** on the right before going full screen
+- 📅 **Now / next** under every channel, ⏪ **catch-up** (TV archive) when the provider offers it
+- 🎬 **Movies & series** with posters, plot, rating, seasons and episodes
+- ⏯ **Continue watching** row on the home screen – one OK resumes where you stopped
+- ⏭ **Auto-play next episode** and **Skip intro** button (seconds set per series)
+- 🆕 **NEW** badges on titles the provider added since your last visit
+- ⇅ **Sort & filter** movies / series by A–Z, newest, year, rating, genre
+- 💬 **Subtitles from the internet** inside the player, per film / episode – free sources (GreekSubs, Subtitles.gr, Podnapisi), **no API key, no account**; automatic timing fix and a ⏱ sync button
+- 🎧 Preferred audio and subtitle language, adjustable buffer against stuttering
+- Built-in players: **VLC** (plays almost everything) or **ExoPlayer** (lighter)
+
+**Organising**
+- ☑ **Manage** categories and channels: show / hide with one button, move, rename, lock with PIN
+- 🩺 **Check channels**: finds channels that no longer answer and offers to hide them
+- 👤 **Profiles**, including a 👶 **kids profile** with only the allowed categories
+- ⏳ **Days left** on your IPTV subscription in the corner, and a warning 7 days before it ends
+- 🌙 Sleep timer and an OLED-friendly **screen saver** (clock)
+
+**Adding playlists the easy way**
+- 📱 **From your phone**: scan the QR code on the TV, type the link / login on the phone – works on **any network** (Wi-Fi, 4G, another house)
+- 🌍 **From another country**: every TV has its own short code (e.g. `Q9BQ-8DUT`). Open
+  **[alextsapi.github.io/Free-IPTV/send.html](https://alextsapi.github.io/Free-IPTV/send.html)** on any phone, type the TV's code, send – done. Perfect for setting up your parents' TV from far away.
+- 📤 **Device to device**: send all your lists, categories and favorites to another TV – on the same Wi-Fi, or anywhere with a 10-character transfer code
+- 💾 Backup & restore through your phone
+
+**Everything else**
+- ⬆ **Automatic updates** on Android: the app tells you when a new version is out and installs it over the old one – your lists stay
+- 🌐 English, Ελληνικά, Deutsch (follows the device language)
+- 📐 Works on every screen size – phone, tablet, 720p, Full HD, 4K
+- 🔒 Your playlists stay on your device. Nothing is collected, there is no server of ours.
+
+---
+
+## 📥 Install
+
+### Android TV, Fire TV Stick, Android boxes, phones, tablets
+1. Download **`FreeIPTV-Player.apk`** from the [latest release](https://github.com/alexTsapi/Free-IPTV/releases/latest).
+2. **Phone / tablet:** open the file and allow “install unknown apps”.
+3. **Fire TV / Android TV:** install the free **Downloader** app, allow it to install apps
+   (Fire TV: *Settings → My Fire TV → Developer options → Install unknown apps*), then enter:
+   ```
+   https://github.com/alexTsapi/Free-IPTV/releases/latest/download/FreeIPTV-Player.apk
+   ```
+4. Later updates are offered inside the app – no need to uninstall.
+
+### Windows PC
+1. Install **Python 3** and **VLC (64-bit)**.
+2. Download this repository (*Code → Download ZIP*) and unzip it.
+3. Double-click **`start_pc.bat`** (the first time it installs PySide6 and python-vlc by itself), or run `python run_pc.py`.
+
+Keys: arrows, Enter = OK, Esc = back, F11 = full screen. In the player: ▲▼ / PgUp-PgDn = channel, ◀▶ = seek, Space = pause, G = audio, Y = subtitles, mouse wheel = volume.
+
+### LG (webOS) and Samsung (Tizen)
+These TVs only install apps from their stores or in developer mode:
+- **LG:** the `.ipk` is built by GitHub Actions (*Actions → artifacts*). On the TV install the LG **Developer Mode** app, then on the PC:
+  `npm install -g @webos-tools/cli` → `ares-setup-device` (TV IP, port 9922, user `prisoner`) → `ares-novacom --device tv --getkey` → `ares-install --device tv com.freeiptv.player_*.ipk`.
+  Developer mode expires after 50 h unless you press *Extend* in the Developer Mode app.
+- **Samsung:** install **Tizen Studio** (+ TV Extensions and Samsung Certificate Extension), create a Samsung TV certificate,
+  turn on developer mode on the TV (*Apps* → press **1 2 3 4 5** → enter the PC's IP), then build a web project from `www/` + `tizen/` and *Run As → Tizen Web Application*.
+
+On these TVs the system does not allow receiving lists over the local Wi-Fi and the channel check; adding lists with the remote or with the QR / TV code through the internet should work.
+
+---
+
+## 🚀 First steps
+1. Open the app → **📋 Playlists**.
+2. Either type your playlist with the remote (**➕ Add playlist**), or scan the **QR code** with your phone and fill in the form there.
+3. Choose **📺 Live TV**, **🎬 Movies** or **📼 Series**.
+
+| Remote key | Action |
 |---|---|
-| `www/` | Η εφαρμογή (HTML/JS/CSS). Ο ίδιος κώδικας τρέχει σε όλες τις πλατφόρμες |
-| `android/` | Project Android: WebView για το μενού και ExoPlayer για το βίντεο |
-| `tizen/` | `config.xml` και εικονίδιο για Samsung |
-| `webos/` | `appinfo.json` και εικονίδια για LG |
-| `.github/workflows/build.yml` | Χτίζει αυτόματα APK, .ipk και project Tizen στο GitHub |
+| Arrows / OK | Move / select |
+| BACK | Back |
+| OK on the playing channel | Full screen |
+| ▲▼ or CH± | Change channel |
+| Number keys | Go to channel number |
+| ◀▶ in a film | −10 s / +30 s |
+| 🔴 RED (or long press) | Add / remove favorite |
+| 🟢 GREEN / 🟡 YELLOW | Audio language / subtitles |
 
-## 0) Αποστολή λίστας από το κινητό (Android, χωρίς λογαριασμό)
+The parental PIN is **0000** at the start – change it in ⚙ Settings.
 
-Στην εφαρμογή Android (Android TV, boxάκια, κινητά) η οθόνη **Playlists** δείχνει ένα **QR code** και έναν **4ψήφιο κωδικό**.
-1. Σύνδεσε το κινητό στο **ίδιο Wi-Fi** με την τηλεόραση.
-2. Σκάναρε το QR. Ανοίγει μια σελίδα που τη σερβίρει η ίδια η τηλεόραση.
-3. Γράψε link ή Xtream και πάτα **Send to TV**. Η τηλεόραση φορτώνει τη λίστα αμέσως.
+---
 
-Τα στοιχεία πάνε κατευθείαν από το κινητό στην τηλεόραση μέσα από το Wi-Fi σου. Δεν περνάνε από το internet, δεν χρειάζεται server και δεν χρειάζεται λογαριασμός.
-⚠ Οι Samsung (Tizen) και LG (webOS) δεν επιτρέπουν σε εφαρμογές να δέχονται δεδομένα με αυτόν τον τρόπο. Εκεί η λίστα μπαίνει με το τηλεκοντρόλ.
+## 🔐 How sending from far away works (privacy)
+The phone page locks (encrypts, AES-GCM) your playlist **on the phone** with a key that comes only from the TV's QR code or code.
+The locked text is passed through [ntfy.sh](https://ntfy.sh), a free open-source relay that needs no account, and the TV unlocks it.
+The relay only ever sees scrambled text. On the same Wi-Fi you can also send directly, without the internet.
 
-## Εύκολη διαχείριση πακέτων (☑ Διαχείριση)
+---
 
-- Όταν φορτώνεις λίστα με πολλές κατηγορίες (πάνω από 12), η εφαρμογή ρωτάει αμέσως: «Θέλεις να διαλέξεις ποιες θα κρατήσεις;».
-- Στην οθόνη **☑ Διαχείριση** κάθε κατηγορία έχει κουτάκι. Τσεκαρισμένο σημαίνει ότι εμφανίζεται.
-  - **☑ Επιλογή όλων** / **☐ Καμία επιλογή**: εφαρμόζονται σε ό,τι φαίνεται εκείνη τη στιγμή, οπότε δουλεύουν και μαζί με το φίλτρο.
-  - **Φίλτρο:** γράψε `GR`, `DE`, `UK` κ.λπ. με κεφαλαία και βλέπεις μόνο τις κατηγορίες αυτής της χώρας.
-  - Παράδειγμα: πάτα «Καμία επιλογή», γράψε `GR`, πάτα «Επιλογή όλων» και μετά «Αποθήκευση». Μένουν μόνο τα ελληνικά.
-  - **💾 Αποθήκευση:** κρύβει όσα δεν είναι τσεκαρισμένα. Μπορείς να τα ξαναεμφανίσεις όποτε θέλεις.
-  - **🗑 Διαγραφή μη επιλεγμένων:** τα σβήνει οριστικά. Δεν επιστρέφουν ούτε μετά από ανανέωση της λίστας.
-  - **Κανάλια ›:** η ίδια λίστα με κουτάκια για τα κανάλια μέσα στην κατηγορία.
-- Νέα κατηγορία **📋 Όλα** σε Ζωντανή TV, Ταινίες και Σειρές.
+## 🛠 For developers
 
-## Γλώσσες
-
-Αγγλικά, Ελληνικά, Γερμανικά. Η εφαρμογή διαλέγει μόνη της τη γλώσσα της συσκευής, και την αλλάζεις από **Ρυθμίσεις → 🌐 Γλώσσα**.
-Η σελίδα «αποστολή από κινητό» ανοίγει στην ίδια γλώσσα με την τηλεόραση.
-Οι μεταφράσεις βρίσκονται όλες στο `www/js/i18n.js`, οπότε μπορείς εύκολα να διορθώσεις ή να προσθέσεις κείμενα.
-
-## PC (Windows) – εφαρμογή Python
-
-Το ίδιο πρόγραμμα με την τηλεόραση, σε παράθυρο Python, με αναπαραγωγή μέσω VLC.
-1. Εγκατέστησε **Python 3** και **VLC 64-bit**.
-2. Κάνε διπλό κλικ στο **`start_pc.bat`**. Την πρώτη φορά εγκαθιστά μόνο του το PySide6 και το python-vlc.
-   Μπορείς να το ξεκινήσεις και με `python run_pc.py`.
-3. Πληκτρολόγιο: βελάκια, Enter = OK, Esc = πίσω, F11 = πλήρης οθόνη.
-   Στην αναπαραγωγή: ▲▼ / PgUp-PgDn = κανάλι, ◀▶ = μετακίνηση, Space = παύση, G = γλώσσα ήχου, Y = υπότιτλοι, ροδέλα = ένταση.
-4. Λειτουργεί και η αποστολή λίστας από το κινητό (QR στην οθόνη Λίστες, ίδιο Wi-Fi).
-
-Τα δεδομένα αποθηκεύονται στο `%USERPROFILE%\.freeiptv_pc`.
-
-## 1) Android (κινητά, Android TV, boxάκια)
-
-Το APK χτίζεται αυτόματα και δωρεάν στο GitHub:
-1. Ανέβασε όλον τον φάκελο σε ένα repository στο GitHub.
-2. Άνοιξε την καρτέλα **Actions** → **Build Free IPTV Player**. Αν δεν τρέχει μόνο του, πάτα **Run workflow**.
-3. Όταν τελειώσει (περίπου 5 λεπτά), κατέβασε το **FreeIPTV-Player-Android** από τα *Artifacts*. Μέσα είναι το `FreeIPTV-Player.apk`.
-
-Εγκατάσταση:
-- **Κινητό:** άνοιξε το APK και επίτρεψε την «εγκατάσταση από άγνωστες πηγές».
-- **Android TV / box:** με την εφαρμογή *Downloader* (Google Play), με USB stick ή με *Send Files to TV*.
-
-Εναλλακτικά: άνοιξε τον φάκελο `android/` στο Android Studio, αντέγραψε το `www/` στο `android/app/src/main/assets/www` και πάτα Build → Build APK.
-
-## 2) LG webOS
-
-Το `com.freeiptv.player_1.0.0_all.ipk` είναι έτοιμο.
-1. Στην τηλεόραση LG εγκατέστησε την εφαρμογή **Developer Mode** από το LG Content Store και συνδέσου με (δωρεάν) λογαριασμό LG Developer.
-2. Ενεργοποίησε το *Dev Mode Status* και το *Key Server*. Η τηλεόραση θα κάνει επανεκκίνηση.
-3. Στον υπολογιστή: `npm install -g @webos-tools/cli`
-4. `ares-setup-device` → πρόσθεσε την τηλεόραση (IP της TV, port 9922, user `prisoner`)
-5. `ares-novacom --device tv --getkey` (με το passphrase που δείχνει η εφαρμογή Developer Mode)
-6. `ares-install --device tv com.freeiptv.player_1.0.0_all.ipk`
-
-⚠ Η λειτουργία Developer Mode της LG λήγει μετά από 50 ώρες, αν δεν την ανανεώσεις με το κουμπί *Extend* στην εφαρμογή. Για μόνιμη εγκατάσταση σε όλους, η εφαρμογή πρέπει να μπει στο LG Content Store (δωρεάν δημοσίευση, με έλεγχο από την LG).
-
-## 3) Samsung Tizen
-
-Η Samsung δέχεται μόνο πακέτα υπογεγραμμένα με το δικό σου πιστοποιητικό, οπότε το .wgt το φτιάχνεις στον υπολογιστή σου:
-1. Εγκατέστησε το **Tizen Studio** και, μέσα από τον *Package Manager*, τα **TV Extensions** και το **Samsung Certificate Extension**.
-2. *Tools → Certificate Manager* → νέο πιστοποιητικό **Samsung**, τύπος **TV** (θέλει δωρεάν λογαριασμό Samsung).
-3. Στην τηλεόραση: *Apps* → πάτα **1 2 3 4 5** στο τηλεκοντρόλ → *Developer mode ON* → γράψε την IP του υπολογιστή σου → επανεκκίνηση της TV.
-4. Tizen Studio: *File → Import → Tizen → Tizen Project*, ή φτιάξε νέο *Basic Web project (TV)* και βάλε μέσα τα αρχεία από το `www/` και το `tizen/`.
-5. *Device Manager* → σύνδεση στην TV με την IP της → δεξί κλικ στο project → **Run As → Tizen Web Application**.
-
-Από τη γραμμή εντολών:
-```
-tizen package -t wgt -s ΤΟ_PROFILE_ΣΟΥ -- FreeIPTV
-sdb connect IP_TV
-tizen install -n FreeIPTV/FreeIPTV.wgt -t ΟΝΟΜΑ_TV
-```
-Για να εμφανίζεται σε όλους στο Samsung Apps χρειάζεται δημοσίευση στο Samsung Seller Office (δωρεάν, με έλεγχο από τη Samsung).
-
-## Χρήση με τηλεκοντρόλ
-
-| Πλήκτρο | Τι κάνει |
+| Folder | Content |
 |---|---|
-| Βελάκια / OK | Μετακίνηση / επιλογή |
-| BACK | Πίσω |
-| OK σε κανάλι που ήδη παίζει | Πλήρης οθόνη |
-| ▲▼ ή CH± | Αλλαγή καναλιού |
-| Αριθμοί | Πας κατευθείαν σε κανάλι με τον αριθμό του |
-| ◀▶ σε ταινία | Πίσω 10″ / μπροστά 30″ |
-| 🔴 RED | Προσθήκη / αφαίρεση από τα αγαπημένα |
-| 🟢 GREEN / 🟡 YELLOW | Γλώσσα ήχου / υπότιτλοι |
-| INFO | Επιλογές καναλιού |
+| `www/` | The app itself (HTML / JS / CSS) – the same code runs on every platform. Translations: `www/js/i18n.js` |
+| `android/` | Android project: WebView menu, VLC + ExoPlayer, local server for the phone, in-app updates |
+| `run_pc.py` | Windows / PC app (PySide6 + python-vlc) |
+| `docs/send.html` | The phone page (GitHub Pages) for sending lists from anywhere |
+| `tizen/`, `webos/` | Samsung and LG packaging |
+| `.github/workflows/build.yml` | Builds the APK (and the LG package) on every push and publishes a GitHub Release |
 
-Επεξεργασία: πάτα **✏️ Edit**, μετά **OK** σε μια κατηγορία ή σε ένα κανάλι. Από εκεί μπορείς να το μετακινήσεις (▲▼ και OK), να το μετονομάσεις, να το κρύψεις, να το κλειδώσεις με PIN, να το μεταφέρεις ή να το διαγράψεις.
-Το PIN γονικού ελέγχου είναι αρχικά **0000** και το αλλάζεις από τα Settings.
+The APK is signed with a fixed key (`android/app/freeiptv.keystore`) so updates install over the old version.
+To build it yourself: open `android/` in Android Studio, copy `www/` to `android/app/src/main/assets/www`, then *Build → Build APK*.
+
+The phone page needs **GitHub Pages**: *Settings → Pages → Deploy from a branch → `main` / `/docs`*.
+
+Contributions, translations and bug reports are welcome – open an issue.
+
+---
+
+## 🇬🇷 Ελληνικά
+
+**Δωρεάν IPTV player για Android TV, Fire TV, boxάκια, κινητά, tablet, Samsung, LG και Windows.** Χωρίς MAC, χωρίς ενεργοποίηση, χωρίς λογαριασμό, χωρίς πληρωμή. Βάζεις τη δική σου λίστα (link M3U ή στοιχεία Xtream) και βλέπεις.
+> Η εφαρμογή **δεν περιέχει κανάλια ή ταινίες**. Παίζει μόνο τη λίστα του δικού σου παρόχου.
+
+**Τι κάνει:**
+- **Ζωντανή TV:** προεπισκόπηση, πρόγραμμα, catch-up.
+- **Ταινίες και σειρές:** «⏯ Συνέχισε να βλέπεις», αυτόματο επόμενο επεισόδιο, «⏭ Skip intro», σήμα **ΝΕΟ**, ταξινόμηση και φίλτρα.
+- **Υπότιτλοι από το internet** μέσα στον player, χωρίς λογαριασμό, με αυτόματο συγχρονισμό.
+- **Οργάνωση:** απόκρυψη και μετακίνηση καναλιών, έλεγχος για νεκρά κανάλια, προφίλ και παιδικό προφίλ.
+- **Συνδρομή:** μέρες που μένουν και ειδοποίηση πριν λήξει.
+- **Οθόνη:** χρονοδιακόπτης ύπνου και προφύλαξη οθόνης.
+- **Ενημερώσεις:** εγκαθίστανται από μέσα από την εφαρμογή, χωρίς απεγκατάσταση.
+
+**Εγκατάσταση:**
+- **Android:** κατέβασε το `FreeIPTV-Player.apk` από τα [Releases](https://github.com/alexTsapi/Free-IPTV/releases/latest).
+- **Fire TV:** με την εφαρμογή *Downloader* και το link `https://github.com/alexTsapi/Free-IPTV/releases/latest/download/FreeIPTV-Player.apk`.
+- **PC:** Python 3 + VLC, μετά διπλό κλικ στο `start_pc.bat`.
+
+**Λίστα από το κινητό:**
+- **Μπροστά στην τηλεόραση:** σκάναρε το QR στην οθόνη 📋 Λίστες, από οποιοδήποτε δίκτυο.
+- **Από άλλη χώρα:** άνοιξε το [alextsapi.github.io/Free-IPTV/send.html](https://alextsapi.github.io/Free-IPTV/send.html) και γράψε τον κωδικό της τηλεόρασης.
+
+Όλα κρυπτογραφούνται στο κινητό. Το αρχικό PIN είναι **0000**.
+
+---
+
+## 🇩🇪 Deutsch
+
+**Kostenloser IPTV-Player für Android TV, Fire TV, Android-Boxen, Handys, Tablets, Samsung, LG und Windows.** Keine MAC-Adresse, keine Aktivierung, kein Konto, keine Zahlung. Du fügst deine eigene Playlist hinzu (M3U-Link oder Xtream-Login).
+> Die App enthält **keine Sender oder Filme**. Sie spielt nur die Playlist deines eigenen Anbieters.
+
+**Funktionen:**
+- **Live-TV:** Vorschau, EPG, Catch-up.
+- **Filme und Serien:** „⏯ Weiterschauen“, nächste Folge automatisch, „⏭ Intro überspringen“, **NEU**-Markierung, Sortieren und Filter.
+- **Untertitel aus dem Internet** im Player, ohne Konto, mit automatischer Synchronisierung.
+- **Organisieren:** Sender ausblenden und verschieben, tote Sender finden, Profile inkl. Kinderprofil.
+- **Abo:** Resttage und Warnung vor Ablauf.
+- **Bildschirm:** Sleep-Timer und Bildschirmschoner.
+- **Updates:** direkt in der App, ohne Deinstallation.
+
+**Installation:**
+- **Android:** `FreeIPTV-Player.apk` aus den [Releases](https://github.com/alexTsapi/Free-IPTV/releases/latest).
+- **Fire TV:** mit der App *Downloader* und `https://github.com/alexTsapi/Free-IPTV/releases/latest/download/FreeIPTV-Player.apk`.
+- **PC:** Python 3 + VLC, dann `start_pc.bat`.
+
+**Playlist vom Handy:**
+- **Vor dem Fernseher:** QR-Code auf dem Bildschirm 📋 Playlists scannen, aus jedem Netz.
+- **Aus einem anderen Land:** [alextsapi.github.io/Free-IPTV/send.html](https://alextsapi.github.io/Free-IPTV/send.html) öffnen und den Code des Fernsehers eingeben.
+
+Alles wird auf dem Handy verschlüsselt. Start-PIN: **0000**.
