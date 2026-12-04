@@ -66,19 +66,26 @@ public class VlcPlayerActivity extends Activity {
     private int cacheMs = 0;
     private final ArrayList<String> subUrls = new ArrayList<>();   // subtitles found online (VOD)
     private final ArrayList<Boolean> subZip = new ArrayList<>();
-    private final ArrayList<String> subLangs = new ArrayList<>();               // video kept in advance (ms) – bigger = fewer stops, slower start
+    private final ArrayList<String> subLangs = new ArrayList<>();
+    // what to search online for this film / episode (Podnapisi.net – free, no key)
+    private String subQ = "", subYear = "", subLangsQ = "el,en";
+    private int subSeason = 0, subEpisode = 0;
+    private static final int ONLINE = -999;               // video kept in advance (ms) – bigger = fewer stops, slower start
 
     // ───────────── texts ─────────────
     private String t(String key) {
         String[][] el = {{"audio", "🎧 Ήχος"}, {"subs", "💬 Υπότιτλοι"}, {"off", "Κλειστό"}, {"none", "Δεν υπάρχουν"},
                 {"loading", "Φόρτωση…"}, {"error", "⚠ Αυτή η ροή δεν παίζει\n(εκτός λειτουργίας ή όριο συνδέσεων)"}, {"close", "✕ Κλείσιμο"},
-                {"noprev", "Δεν υπάρχει προηγούμενο κανάλι"}};
+                {"noprev", "Δεν υπάρχει προηγούμενο κανάλι"},
+                {"online", "🌐 Αναζήτηση υποτίτλων στο internet"}, {"searching", "🌐 Ψάχνω υπότιτλους…"}, {"notfound", "Δεν βρέθηκαν υπότιτλοι στο internet"}};
         String[][] de = {{"audio", "🎧 Ton"}, {"subs", "💬 Untertitel"}, {"off", "Aus"}, {"none", "Keine Spuren"},
                 {"loading", "Wird geladen…"}, {"error", "⚠ Dieser Stream kann nicht abgespielt werden\n(offline oder Verbindungslimit erreicht)"}, {"close", "✕ Schließen"},
-                {"noprev", "Kein vorheriger Sender"}};
+                {"noprev", "Kein vorheriger Sender"},
+                {"online", "🌐 Untertitel im Internet suchen"}, {"searching", "🌐 Suche Untertitel…"}, {"notfound", "Keine Untertitel im Internet gefunden"}};
         String[][] en = {{"audio", "🎧 Audio"}, {"subs", "💬 Subtitles"}, {"off", "Off"}, {"none", "No tracks"},
                 {"loading", "Loading…"}, {"error", "⚠ This stream could not be played\n(offline, or account limit reached)"}, {"close", "✕ Close"},
-                {"noprev", "No previous channel"}};
+                {"noprev", "No previous channel"},
+                {"online", "🌐 Search subtitles on the internet"}, {"searching", "🌐 Searching subtitles…"}, {"notfound", "No subtitles found on the internet"}};
         String[][] d = "el".equals(lang) ? el : "de".equals(lang) ? de : en;
         for (String[] p : d) if (p[0].equals(key)) return p[1];
         return key;
@@ -98,6 +105,14 @@ public class VlcPlayerActivity extends Activity {
             audioLang = p.optString("audioLang", "");
             subLang = p.optString("subLang", "");
             cacheMs = p.optInt("cacheMs", 0);
+            JSONObject sq = p.optJSONObject("subq");
+            if (sq != null) {
+                subQ = sq.optString("query", "");
+                subYear = sq.optString("year", "");
+                subSeason = sq.optInt("season", 0);
+                subEpisode = sq.optInt("episode", 0);
+                subLangsQ = sq.optString("langs", "el,en");
+            }
             JSONArray sa = p.optJSONArray("subs");
             if (sa != null) for (int k = 0; k < sa.length(); k++) {
                 JSONObject so = sa.optJSONObject(k);
@@ -354,6 +369,49 @@ public class VlcPlayerActivity extends Activity {
         return true;
     }
 
+    // ───── 🌐 subtitles from the internet (GreekSubs, Subtitles.gr, Podnapisi), chosen inside the player ─────
+
+    private void onlineSearch() {
+        message(t("searching"), 60000);
+        new Thread(() -> {
+            List<SubSearch.Result> found = SubSearch.search(subQ, subYear, subSeason, subEpisode, subLangsQ);
+            String shortQ = subQ.split("\\s+[-:|]\\s+|:")[0].trim();
+            if (found.isEmpty() && shortQ.length() >= 3 && !shortQ.equalsIgnoreCase(subQ))
+                found = SubSearch.search(shortQ, subYear, subSeason, subEpisode, subLangsQ);
+            final List<SubSearch.Result> res = found;
+            runOnUiThread(() -> {
+                if (res.isEmpty()) { message(t("notfound"), 3500); return; }
+                message("", 1);
+                String[] labels = new String[res.size()];
+                for (int i = 0; i < labels.length; i++) {
+                    SubSearch.Result r = res.get(i);
+                    labels[i] = r.lang.toUpperCase(Locale.US) + " · " + r.source + " · " + r.label + (r.downloads > 0 ? "   ⬇" + r.downloads : "");
+                }
+                new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                        .setTitle(t("subs"))
+                        .setItems(labels, (dlg, which) -> { loadFoundSub(res.get(which)); hideSystemUi(); })
+                        .show();
+            });
+        }).start();
+    }
+
+    private void loadFoundSub(SubSearch.Result r) {
+        message("💬 …", 20000);
+        new Thread(() -> {
+            try {
+                byte[] data = SubSearch.download(r, subSeason, subEpisode);
+                java.io.File f = new java.io.File(getCacheDir(), "online-sub-" + System.currentTimeMillis() % 100000 + ".srt");
+                try (java.io.FileOutputStream o = new java.io.FileOutputStream(f)) { o.write(toUtf8(data, r.lang)); }
+                runOnUiThread(() -> {
+                    try { if (mp != null) mp.addSlave(0 /* subtitle */, Uri.fromFile(f), true); message("💬 ✔ " + r.label, 2500); }
+                    catch (Throwable ignored) { }
+                });
+            } catch (Throwable t) {
+                runOnUiThread(() -> message("💬 ✖ " + r.source, 2500));
+            }
+        }).start();
+    }
+
     /** subtitles from the internet: download (zip → .srt), make it UTF-8, hand it to VLC */
     private void loadOnlineSub(String url, boolean zip, String lang) {
         new Thread(() -> {
@@ -476,11 +534,13 @@ public class VlcPlayerActivity extends Activity {
             names.add(td.id < 0 ? t("off") : td.name);
         }
         if (!audio && !ids.contains(-1)) { ids.add(0, -1); names.add(0, t("off")); }
+        if (!audio && !live && !subQ.isEmpty()) { ids.add(0, ONLINE); names.add(0, t("online")); }
         if (names.isEmpty()) { message(t("none"), 2000); return; }
         int checked = Math.max(0, ids.indexOf(cur));
         new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
                 .setTitle(audio ? t("audio") : t("subs"))
                 .setSingleChoiceItems(names.toArray(new String[0]), checked, (dlg, which) -> {
+                    if (ids.get(which) == ONLINE) { dlg.dismiss(); onlineSearch(); return; }
                     if (audio) mp.setAudioTrack(ids.get(which)); else mp.setSpuTrack(ids.get(which));
                     message((audio ? "🎧 " : "💬 ") + names.get(which), 2000);
                     dlg.dismiss();

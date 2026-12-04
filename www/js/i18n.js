@@ -37,6 +37,15 @@ var I18N = (function () {
   add('✔ Sent', '✔ Στάλθηκε', '✔ Gesendet');
   add('Now press «Accept» on the other device.', 'Τώρα πάτα «Αποδοχή» στην άλλη συσκευή.', 'Drücke jetzt «Annehmen» auf dem anderen Gerät.');
   add('📤 Not sent', '📤 Δεν στάλθηκε', '📤 Nicht gesendet');
+  add('the app is not open there, or a firewall blocks it', 'η εφαρμογή δεν είναι ανοιχτή εκεί ή την μπλοκάρει firewall', 'die App ist dort nicht offen oder eine Firewall blockiert sie');
+  add('no answer – check the address and that both are on the same Wi-Fi', 'καμία απάντηση – έλεγξε τη διεύθυνση και ότι είναι και οι δύο στο ίδιο Wi-Fi', 'keine Antwort – Adresse prüfen und ob beide im gleichen WLAN sind');
+  add('this address cannot be reached from here', 'αυτή η διεύθυνση δεν είναι προσβάσιμη από εδώ', 'diese Adresse ist von hier nicht erreichbar');
+  add('the other device has an old version – update it first', 'η άλλη συσκευή έχει παλιά έκδοση – ενημέρωσέ την πρώτα', 'das andere Gerät hat eine alte Version – zuerst aktualisieren');
+  add('no answer', 'καμία απάντηση', 'keine Antwort');
+  add('Start the film or episode, open the bar, press «💬 Subtitles» and choose «🌐 Search subtitles on the internet». Each film and episode gets its own.', 'Βάλε να παίξει η ταινία ή το επεισόδιο, άνοιξε τη μπάρα, πάτα «💬 Υπότιτλοι» και διάλεξε «🌐 Αναζήτηση υποτίτλων στο internet». Κάθε ταινία και επεισόδιο έχει τους δικούς του.', 'Film oder Folge starten, Leiste öffnen, «💬 Untertitel» drücken und «🌐 Untertitel im Internet suchen» wählen. Jeder Film und jede Folge bekommt eigene.');
+  add('This device: {0}', 'Αυτή η συσκευή: {0}', 'Dieses Gerät: {0}');
+  add('Tip: on the other device open «Playlists» – its address is shown there. On a PC allow the app in the Windows firewall.', 'Συμβουλή: στην άλλη συσκευή άνοιξε «Λίστες» – εκεί φαίνεται η διεύθυνσή της. Σε υπολογιστή επίτρεψε την εφαρμογή στο Windows Firewall.', 'Tipp: auf dem anderen Gerät «Playlists» öffnen – dort steht seine Adresse. Am PC die App in der Windows-Firewall erlauben.');
+  add('At {0} answers something else, not the app.', 'Στο {0} απαντάει κάτι άλλο, όχι η εφαρμογή.', 'Unter {0} antwortet etwas anderes, nicht die App.');
   add('The other device did not answer ({0}). Is the app open there and on the same Wi-Fi?', 'Η άλλη συσκευή δεν απάντησε ({0}). Είναι ανοιχτή η εφαρμογή εκεί και στο ίδιο Wi-Fi;', 'Das andere Gerät hat nicht geantwortet ({0}). Ist die App dort offen und im gleichen WLAN?');
   add('📥 Lists from {0}', '📥 Λίστες από {0}', '📥 Listen von {0}');
   add('another device', 'άλλη συσκευή', 'einem anderen Gerät');

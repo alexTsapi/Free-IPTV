@@ -10,7 +10,7 @@
   var CHUNK = /Android|Tizen|Web0S|webOS/i.test(navigator.userAgent) ? 60 : 120, RECENT_LIMIT = 60, SEARCH_LIMIT = 1000;
   var BACK_KEYS = [8, 27, 10009, 461], CH_UP = [33, 427], CH_DOWN = [34, 428];
   // ⚠ raise this with every new APK (same as versionName in android/app/build.gradle) – shown top right
-  var APP_VERSION = '1.11';
+  var APP_VERSION = '1.12';
   var ZAP_WINDOW = 200;
   // in-app update: GitHub releases of this repository (the build publishes the APK there)
   var UPDATE_REPO = 'alexTsapi/Free-IPTV';
@@ -693,13 +693,35 @@
       });
   }
   // ───── send my lists to another device of the app on the same Wi-Fi (TV, box, phone, tablet, PC) ─────
+  // requests to other devices go through the app itself (Android / PC) – the web view may block local addresses
+  var NET = {}, netSeq = 0;
+  function netError(code, status) {
+    var e = new Error(code === -1 ? T('the app is not open there, or a firewall blocks it') :
+      code === -2 ? T('no answer – check the address and that both are on the same Wi-Fi') :
+      code === -3 ? T('this address cannot be reached from here') :
+      code === 404 ? T('the other device has an old version – update it first') :
+      code > 0 ? 'HTTP ' + code : T('no answer'));
+    e.code = code;
+    return e;
+  }
   function xhr(method, url, body, timeout) {
+    if (window.AndroidApp && AndroidApp.net) {
+      return new Promise(function (res, rej) {
+        var id = 'n' + (++netSeq);
+        NET[id] = function (code, text) {
+          if (code >= 200 && code < 300) { try { res(JSON.parse(text)); } catch (e) { res({}); } } else rej(netError(code));
+        };
+        try { AndroidApp.net(id, method, url, body == null ? '' : body, timeout || 15000); }
+        catch (e) { delete NET[id]; rej(netError(-4)); }
+      });
+    }
     return new Promise(function (res, rej) {
       var r = new XMLHttpRequest();
       r.open(method, url, true);
       r.timeout = timeout || 15000;
-      r.onload = function () { if (r.status >= 200 && r.status < 300) { try { res(JSON.parse(r.responseText)); } catch (e) { res({}); } } else rej(new Error('HTTP ' + r.status)); };
-      r.onerror = r.ontimeout = function () { rej(new Error('no answer')); };
+      r.onload = function () { if (r.status >= 200 && r.status < 300) { try { res(JSON.parse(r.responseText)); } catch (e) { res({}); } } else rej(netError(r.status)); };
+      r.onerror = function () { rej(netError(-1)); };
+      r.ontimeout = function () { rej(netError(-2)); };
       if (body != null) { r.setRequestHeader('Content-Type', 'application/json'); r.send(body); } else r.send();
     });
   }
@@ -740,13 +762,22 @@
       if (!modalOpen()) return;                                // the user cancelled
       var opts = list.map(function (d) { return { label: '📺 ' + d.name + '   (' + d.addr.split(':')[0] + ')', value: d.addr }; });
       opts.push({ label: T('✍ Type the address shown on the other device'), value: '__type' });
-      modal({ title: T('📤 Send my lists to…'), text: list.length ? T('The app must be open on the other device.') : T('No device found. Open the app on the other device (same Wi-Fi) and try again.'), list: opts })
+      var mine = T('This device: {0}', LAN.url.replace(/^http:\/\//, ''));
+      modal({ title: T('📤 Send my lists to…'), text: (list.length ? T('The app must be open on the other device.') : T('No device found. Open the app on the other device (same Wi-Fi) and try again.')) + '\n' + mine, list: opts })
         .then(function (addr) {
           if (!addr) return;
           if (addr === '__type') {
             askText(T('Address on the other device (Playlists screen), e.g. 192.168.1.20:8099'), '').then(function (a) {
               a = String(a || '').replace(/^https?:\/\//, '').replace(/\/.*$/, '').trim();
-              if (a) { if (a.indexOf(':') < 0) a += ':8099'; doSend(a, myName); }
+              if (!a) return;
+              if (a.indexOf(':') < 0) a += ':8099';
+              toast(T('Checking…'));
+              xhr('GET', 'http://' + a + '/api/hello', null, 4000).then(function (d) {
+                if (d && d.app === 'FreeIPTV') doSend(a, myName);
+                else modal({ title: T('📤 Not sent'), text: T('At {0} answers something else, not the app.', a) });
+              }, function (e) {
+                modal({ title: T('📤 Not sent'), text: T('The other device did not answer ({0}). Is the app open there and on the same Wi-Fi?', e.message) + '\n' + T('Tip: on the other device open «Playlists» – its address is shown there. On a PC allow the app in the Windows firewall.') });
+              });
             });
           } else doSend(addr, myName);
         });
@@ -759,7 +790,10 @@
       return xhr('POST', 'http://' + addr + '/api/share', JSON.stringify(b), 60000);
     }).then(function () {
       modal({ title: T('✔ Sent'), text: T('Now press «Accept» on the other device.') });
-    }, function (e) { modal({ title: T('📤 Not sent'), text: T('The other device did not answer ({0}). Is the app open there and on the same Wi-Fi?', e && e.message || e) }); });
+    }, function (e) {
+      var tip = e && e.code === 404 ? '' : '\n' + T('Tip: on the other device open «Playlists» – its address is shown there. On a PC allow the app in the Windows firewall.');
+      modal({ title: T('📤 Not sent'), text: T('The other device did not answer ({0}). Is the app open there and on the same Wi-Fi?', e && e.message || e) + tip });
+    });
   }
 
   function flushPending() { if (S.data && S.meta.active) { saveData(true); saveAll(true); } }
@@ -1647,7 +1681,7 @@
       addRecent(c);
       if (android) {
         Player.nativePlay(playPrefs({ live: false, index: 0, startMs: st, items: [{ url: url, title: S.vodTitle, key: pk }],
-          subs: S.subFor && S.subFor[pk] ? [S.subFor[pk]] : [] }));
+          subs: S.subFor && S.subFor[pk] ? [S.subFor[pk]] : [], subq: subQuery(c, ep) }));
         return;
       }
       openPlayer('full');
@@ -1681,6 +1715,20 @@
     return String(n || '').replace(/^[A-Z0-9]{2,5}\s*[-|:]\s*/, '').replace(/\[[^\]]*\]/g, '').replace(/\((19|20)\d\d\)/g, '')
       .replace(/\b(4K|UHD|FHD|HD|SD|HEVC|H\.?26[45]|MULTI|SUB|DUAL|NF|AMZN)\b/gi, '').replace(/\s{2,}/g, ' ').trim();
   }
+  // what the player searches online for this film / episode (🌐 in its subtitle menu)
+  function subQuery(c, ep) {
+    var info = (S.selected === c && S.info) || {}, q = { langs: langsForSubs() };
+    q.query = cleanTitle(info.name || info.o_name || c.name);
+    if (ep) {
+      var se = (S.seasons || []).filter(function (x) { return x.episodes.indexOf(ep) >= 0; })[0];
+      q.season = se ? (parseInt(se.season, 10) || 1) : 1;
+      q.episode = ep.num || ((se ? se.episodes.indexOf(ep) : 0) + 1);
+    } else {
+      var yr = /\b(19|20)\d\d\b/.exec(c.name + ' ' + (info.releasedate || info.releaseDate || ''));
+      if (yr) q.year = yr[0];
+    }
+    return q;
+  }
   function subsTarget() {
     var c = S.selected;
     if (!c) return null;
@@ -1703,9 +1751,20 @@
   function onlineSubs() {
     var tg = subsTarget();
     if (!tg) return;
+    if (window.AndroidApp && AndroidApp.play) {          // the app's own player searches more sites (GreekSubs, Subtitles.gr, Podnapisi)
+      modal({ title: T('💬 Subtitles online'), text: T('Start the film or episode, open the bar, press «💬 Subtitles» and choose «🌐 Search subtitles on the internet». Each film and episode gets its own.') });
+      return;
+    }
     var langs = langsForSubs().split(',');
     modal({ title: T('💬 Subtitles online'), text: T('Searching subtitles for «{0}»…', tg.title) });
-    Core.pnSearch(tg.q, langs).then(function (list) {
+    var tries = [tg.q];
+    if (tg.q.year) tries.push({ query: tg.q.query, season: tg.q.season, episode: tg.q.episode });
+    var shortQ = String(tg.q.query).split(/\s+[-:|]\s+|:/)[0].trim();
+    if (shortQ.length >= 3 && shortQ.toLowerCase() !== String(tg.q.query).toLowerCase()) tries.push({ query: shortQ, season: tg.q.season, episode: tg.q.episode });
+    tries.reduce(function (p, q) {
+      return p.then(function (found) { return found && found.length ? found : Core.pnSearch(q, langs); });
+    }, Promise.resolve(null)).then(function (list) {
+      list = list || [];
       if (!modalOpen()) return;
       list.sort(function (a, b) { return (langs.indexOf(a.lang) - langs.indexOf(b.lang)) || (b.dl - a.dl); });
       if (!list.length) { modal({ title: T('💬 Subtitles online'), text: T('No subtitles found for «{0}».', tg.title) }); return; }
@@ -2331,6 +2390,7 @@
     onBack: function () { back(); return 'ok'; },
     onPhoneRestore: function (json) { restoreBackup(json); },
     onShare: function (json) { restoreBackup(json, true); },
+    onNet: function (id, code, text) { var f = NET[id]; if (f) { delete NET[id]; f(code, text); } },
     onPreviewError: function () { $('preview').classList.add('pv-err'); $('pv-epg').textContent = T('⚠ This channel does not play right now'); },
     onPreviewPlaying: function () { $('preview').classList.remove('pv-err'); },
     onUpdateProgress: function (p) {

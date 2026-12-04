@@ -251,8 +251,51 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() { super.onResume(); web.onResume(); }
 
+    /** LAN requests (find / send to other devices) – done here, not in the WebView, which may block local addresses */
+    private final java.util.concurrent.ExecutorService netPool = java.util.concurrent.Executors.newFixedThreadPool(48);
+
+    private void netRequest(String id, String method, String url, String body, int timeout) {
+        int code;
+        String text = "";
+        try {
+            HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection(java.net.Proxy.NO_PROXY);
+            c.setConnectTimeout(Math.max(800, Math.min(timeout, 5000)));
+            c.setReadTimeout(Math.max(1500, timeout));
+            c.setUseCaches(false);
+            c.setRequestMethod(method);
+            if (body != null && !body.isEmpty() && !"GET".equals(method)) {
+                c.setDoOutput(true);
+                c.setRequestProperty("Content-Type", "application/json; charset=utf-8");
+                byte[] b = body.getBytes("UTF-8");
+                c.setFixedLengthStreamingMode(b.length);
+                try (java.io.OutputStream o = c.getOutputStream()) { o.write(b); }
+            }
+            code = c.getResponseCode();
+            InputStream in = code >= 400 ? c.getErrorStream() : c.getInputStream();
+            if (in != null) try (InputStream i = in) {
+                java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+                byte[] buf = new byte[8192];
+                int r;
+                while ((r = i.read(buf)) > 0 && bo.size() < 1024 * 1024) bo.write(buf, 0, r);
+                text = bo.toString("UTF-8");
+            }
+            c.disconnect();
+        } catch (java.net.ConnectException e) { code = -1; text = "refused"; }
+        catch (java.net.SocketTimeoutException e) { code = -2; text = "timeout"; }
+        catch (java.net.NoRouteToHostException e) { code = -3; text = "no route"; }
+        catch (Throwable e) { code = -4; text = String.valueOf(e.getMessage()); }
+        final int fc = code;
+        final String ft = text;
+        runOnUiThread(() -> js("window.app && app.onNet(" + JSONObject.quote(id) + "," + fc + "," + JSONObject.quote(ft) + ")"));
+    }
+
     /** Methods callable from JavaScript as window.AndroidApp.* */
     private class Bridge {
+        @JavascriptInterface
+        public void net(String id, String method, String url, String body, int timeout) {
+            netPool.execute(() -> netRequest(id, method, url, body, timeout));
+        }
+
         @JavascriptInterface
         @SuppressWarnings("deprecation")
         public void play(String payload) {
