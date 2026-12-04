@@ -10,7 +10,7 @@
   var CHUNK = /Android|Tizen|Web0S|webOS/i.test(navigator.userAgent) ? 60 : 120, RECENT_LIMIT = 60, SEARCH_LIMIT = 1000;
   var BACK_KEYS = [8, 27, 10009, 461], CH_UP = [33, 427], CH_DOWN = [34, 428];
   // ⚠ raise this with every new APK (same as versionName in android/app/build.gradle) – shown top right
-  var APP_VERSION = '1.18';
+  var APP_VERSION = '1.19';
   var ZAP_WINDOW = 200;
   // in-app update: GitHub releases of this repository (the build publishes the APK there)
   var UPDATE_REPO = 'alexTsapi/Free-IPTV';
@@ -1619,6 +1619,7 @@
     $('v-buffer').textContent = { normal: T('Normal'), large: T('Large'), max: T('Maximum') }[settings().buffer || 'normal'];
     $('v-sleep').textContent = S.sleepAt ? sleepLeft() : T('Off');
     $('v-saver').textContent = saverMin() ? T('After {0} minutes', saverMin()) : T('Off');
+    $('v-autosubs').textContent = autoSubLang() ? T('On') + ' – ' + langName(autoSubLang()) : T('Off');
     $('v-theme').textContent = { dark: T('🌑 Dark (default)'), oled: T('⚫ OLED black'), light: T('☀ Light') }[settings().theme || 'dark'];
     $('v-text').textContent = { s: T('Small'), m: T('Normal'), l: T('Large'), xl: T('Extra large') }[settings().textSize || 'm'];
     $('v-remauto').textContent = (settings().remoteAuto ? T('Accept automatically') : T('Ask first')) + (cryptoOK() ? '  ·  ' + T('code {0}', tvCode()) : '');
@@ -2532,6 +2533,7 @@
     o.cacheMs = o.live ? b[0] : b[1];
     o.lang = I18N.lang(); o.player = settings().player;
     o.audioLang = settings().audioLang || ''; o.subLang = settings().subLang || '';
+    o.autoSubs = autoSubLang();
     return o;
   }
   function playLive(c) {
@@ -2657,6 +2659,12 @@
     }
     return { c: c, ep: null, pk: c.key, title: c.name,
       q: { query: cleanTitle(info.name || info.o_name || c.name), tmdb: info.tmdb_id || info.tmdb || '', year: yr ? yr[0] : '' } };
+  }
+  // 💬 films / episodes: find subtitles by themselves in the background (on unless switched off)
+  function autoSubLang() {
+    var sl = settings().subLang;
+    if (settings().autoSubs === 'off' || sl === 'off') return '';
+    return sl || I18N.lang();
   }
   function langsForSubs() {
     var sl = settings().subLang;
@@ -3219,6 +3227,8 @@
       case 'sr': searchOpen(arg, i); break;
       case 'sr-deep': searchDeep(); break;
       case 'set-theme': lookMenu('theme'); break;
+      case 'set-autosubs': settings().autoSubs = settings().autoSubs === 'off' ? 'on' : 'off'; saveMeta(); renderSettings();
+        if (settings().autoSubs !== 'off' && settings().subLang === 'off') toast(T('Choose the subtitle language in «💬 Preferred subtitles»')); break;
       case 'set-text': lookMenu('text'); break;
       case 'set-remote': remoteSetup(); break;
       case 'set-remauto': settings().remoteAuto = !settings().remoteAuto; saveMeta(); renderSettings(); break;

@@ -402,6 +402,42 @@ public final class SubSearch {
         return scale(srt, best);
     }
 
+    /** end time of the last subtitle line, in ms */
+    public static long lastCueMs(String srt) {
+        long last = 0;
+        Matcher m = SRT_TIME.matcher(srt);
+        while (m.find()) last = Math.max(last, toMs(m));
+        return last;
+    }
+
+    /** "2160p" / "1080p" / "720p" / "480p" written in a release name, or "" */
+    public static String resTag(String label) {
+        Matcher m = Pattern.compile("(?i)(2160|1080|720|576|480)[pi]|\\b(4k|uhd)\\b").matcher(label == null ? "" : label);
+        if (!m.find()) return "";
+        return m.group(1) != null ? m.group(1) + "p" : "2160p";
+    }
+
+    /**
+     * How well a downloaded subtitle fits this video: it must end shortly before the video ends
+     * (the end credits) – that is what tells the right release apart, together with 720p / 1080p in its name.
+     */
+    public static int fitScore(String srt, String label, long videoMs, String videoRes, int downloads) {
+        int score = 0;
+        long last = lastCueMs(srt);
+        if (last <= 0) return -1000;
+        if (videoMs > 60000) {
+            long gap = videoMs - last;
+            if (gap >= -15000 && gap <= 12 * 60000) score += 100 - (int) Math.min(60, Math.max(0, gap) / 10000);
+            else if (!fixDrift(srt, videoMs).equals(srt)) score += 55;             // other frame rate – fixed automatically
+            else score += gap > 0 ? 25 : 5;                                     // ends far too early / too late: another cut
+        }
+        String tag = resTag(label);
+        if (!videoRes.isEmpty() && tag.equals(videoRes)) score += 15;
+        else if (!tag.isEmpty() && !videoRes.isEmpty()) score -= 5;
+        score += Math.min(10, (int) Math.round(Math.log10(Math.max(1, downloads)) * 3));
+        return score;
+    }
+
     static String scale(String srt, double r) {
         Matcher m = SRT_TIME.matcher(srt);
         StringBuffer sb = new StringBuffer();

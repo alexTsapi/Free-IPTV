@@ -171,6 +171,8 @@ var I18N = (function () {
   add('🔎 Search all movies & series of the provider ({0} categories – takes a while)', '🔎 Ψάξε σε όλες τις ταινίες & σειρές του παρόχου ({0} κατηγορίες – θέλει λίγο χρόνο)', '🔎 Alle Filme & Serien des Anbieters durchsuchen ({0} Kategorien – dauert etwas)');
   add('Searching… {0}', 'Ψάχνω… {0}', 'Suche… {0}');
   add('Nothing found.', 'Δεν βρέθηκε τίποτα.', 'Nichts gefunden.');
+  add('💬 Automatic subtitles (found in the background, fitting the video)', '💬 Αυτόματοι υπότιτλοι (βρίσκονται στο παρασκήνιο, ταιριαστοί με το βίντεο)', '💬 Automatische Untertitel (im Hintergrund, passend zum Video)');
+  add('Choose the subtitle language in «💬 Preferred subtitles»', 'Διάλεξε γλώσσα υποτίτλων στο «💬 Προτιμώμενοι υπότιτλοι»', 'Wähle die Untertitelsprache unter «💬 Bevorzugte Untertitel»');
   add('This device: {0}', 'Αυτή η συσκευή: {0}', 'Dieses Gerät: {0}');
   add('Tip: on the other device open «Playlists» – its address is shown there. On a PC allow the app in the Windows firewall.', 'Συμβουλή: στην άλλη συσκευή άνοιξε «Λίστες» – εκεί φαίνεται η διεύθυνσή της. Σε υπολογιστή επίτρεψε την εφαρμογή στο Windows Firewall.', 'Tipp: auf dem anderen Gerät «Playlists» öffnen – dort steht seine Adresse. Am PC die App in der Windows-Firewall erlauben.');
   add('At {0} answers something else, not the app.', 'Στο {0} απαντάει κάτι άλλο, όχι η εφαρμογή.', 'Unter {0} antwortet etwas anderes, nicht die App.');

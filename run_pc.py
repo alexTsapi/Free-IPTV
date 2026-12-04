@@ -169,19 +169,19 @@ class PhoneServer(QObject):
 #  VLC player window with control bar (live: zapping, VOD: seek / resume)
 # ════════════════════════════════════════════════════════════════════
 LABELS = {
-    "en": {"backup": "⚠ Channel not answering – trying a backup source", "info": "ℹ Signal", "multi": "▣ 2 channels", "pick2": "Second channel", "multihelp": "◀ ▶ picks the sound · ▲▼ changes channel · Esc closes the second", "sync": "⏱ Subtitle timing", "earlier": "Earlier", "later": "Later", "reset": "Reset", "fixed": "timing fixed automatically", "audio": "🎧 Audio", "subs": "💬 Subtitles", "off": "Off", "load": "📂 Load subtitle file…", "none": "No tracks",
+    "en": {"autosub": "Subtitles switched on automatically", "backup": "⚠ Channel not answering – trying a backup source", "info": "ℹ Signal", "multi": "▣ 2 channels", "pick2": "Second channel", "multihelp": "◀ ▶ picks the sound · ▲▼ changes channel · Esc closes the second", "sync": "⏱ Subtitle timing", "earlier": "Earlier", "later": "Later", "reset": "Reset", "fixed": "timing fixed automatically", "audio": "🎧 Audio", "subs": "💬 Subtitles", "off": "Off", "load": "📂 Load subtitle file…", "none": "No tracks",
            "err": "⚠ This stream could not be played\n(offline, or account limit reached)", "subfiles": "Subtitles",
            "prev": "Previous channel", "next": "Next channel", "pause": "Play / pause", "back": "Back 10 s",
            "fwd": "Forward 30 s", "full": "Fullscreen", "close": "Close (Esc)", "vol": "Volume",
            "last": "Previous channel (←)", "noprev": "No previous channel",
            "online": "🌐 Search subtitles on the internet", "searching": "🌐 Searching subtitles…", "notfound": "No subtitles found on the internet"},
-    "el": {"backup": "⚠ Το κανάλι δεν απαντά – δοκιμάζω εφεδρική πηγή", "info": "ℹ Σήμα", "multi": "▣ 2 κανάλια", "pick2": "Δεύτερο κανάλι", "multihelp": "◀ ▶ αλλάζει ποιο ακούγεται · ▲▼ αλλάζει κανάλι · Esc κλείνει το δεύτερο", "sync": "⏱ Συγχρονισμός υποτίτλων", "earlier": "Νωρίτερα", "later": "Αργότερα", "reset": "Μηδενισμός", "fixed": "διορθώθηκε αυτόματα ο χρόνος", "audio": "🎧 Ήχος", "subs": "💬 Υπότιτλοι", "off": "Κλειστό", "load": "📂 Φόρτωση αρχείου υποτίτλων…", "none": "Δεν υπάρχουν",
+    "el": {"autosub": "Υπότιτλοι μπήκαν αυτόματα", "backup": "⚠ Το κανάλι δεν απαντά – δοκιμάζω εφεδρική πηγή", "info": "ℹ Σήμα", "multi": "▣ 2 κανάλια", "pick2": "Δεύτερο κανάλι", "multihelp": "◀ ▶ αλλάζει ποιο ακούγεται · ▲▼ αλλάζει κανάλι · Esc κλείνει το δεύτερο", "sync": "⏱ Συγχρονισμός υποτίτλων", "earlier": "Νωρίτερα", "later": "Αργότερα", "reset": "Μηδενισμός", "fixed": "διορθώθηκε αυτόματα ο χρόνος", "audio": "🎧 Ήχος", "subs": "💬 Υπότιτλοι", "off": "Κλειστό", "load": "📂 Φόρτωση αρχείου υποτίτλων…", "none": "Δεν υπάρχουν",
            "err": "⚠ Αυτή η ροή δεν παίζει\n(εκτός λειτουργίας ή όριο συνδέσεων)", "subfiles": "Υπότιτλοι",
            "prev": "Προηγούμενο κανάλι", "next": "Επόμενο κανάλι", "pause": "Αναπαραγωγή / παύση", "back": "Πίσω 10″",
            "fwd": "Μπροστά 30″", "full": "Πλήρης οθόνη", "close": "Κλείσιμο (Esc)", "vol": "Ένταση",
            "last": "Προηγούμενο κανάλι (←)", "noprev": "Δεν υπάρχει προηγούμενο κανάλι",
            "online": "🌐 Αναζήτηση υποτίτλων στο internet", "searching": "🌐 Ψάχνω υπότιτλους…", "notfound": "Δεν βρέθηκαν υπότιτλοι στο internet"},
-    "de": {"backup": "⚠ Sender antwortet nicht – versuche Ersatzquelle", "info": "ℹ Signal", "multi": "▣ 2 Sender", "pick2": "Zweiter Sender", "multihelp": "◀ ▶ wählt den Ton · ▲▼ wechselt Sender · Esc schließt den zweiten", "sync": "⏱ Untertitel synchronisieren", "earlier": "Früher", "later": "Später", "reset": "Zurücksetzen", "fixed": "Timing automatisch korrigiert", "audio": "🎧 Ton", "subs": "💬 Untertitel", "off": "Aus", "load": "📂 Untertiteldatei laden…", "none": "Keine Spuren",
+    "de": {"autosub": "Untertitel automatisch eingeschaltet", "backup": "⚠ Sender antwortet nicht – versuche Ersatzquelle", "info": "ℹ Signal", "multi": "▣ 2 Sender", "pick2": "Zweiter Sender", "multihelp": "◀ ▶ wählt den Ton · ▲▼ wechselt Sender · Esc schließt den zweiten", "sync": "⏱ Untertitel synchronisieren", "earlier": "Früher", "later": "Später", "reset": "Zurücksetzen", "fixed": "Timing automatisch korrigiert", "audio": "🎧 Ton", "subs": "💬 Untertitel", "off": "Aus", "load": "📂 Untertiteldatei laden…", "none": "Keine Spuren",
            "err": "⚠ Dieser Stream kann nicht abgespielt werden\n(offline oder Verbindungslimit erreicht)", "subfiles": "Untertitel",
            "prev": "Vorheriger Sender", "next": "Nächster Sender", "pause": "Abspielen / Pause", "back": "10 s zurück",
            "fwd": "30 s vor", "full": "Vollbild", "close": "Schließen (Esc)", "vol": "Lautstärke",
@@ -545,6 +545,39 @@ class SubSearch:
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
 
+    # ── which downloaded subtitle fits this video (ends just before the video's end credits, same 720p/1080p) ──
+    @classmethod
+    def last_cue(cls, srt):
+        ms = [int(m.group(1)) * 3600000 + int(m.group(2)) * 60000 + int(m.group(3)) * 1000 + int(m.group(4)) for m in cls.TIME.finditer(srt)]
+        return max(ms) if ms else 0
+
+    @staticmethod
+    def res_tag(label):
+        m = re.search(r"(?i)(2160|1080|720|576|480)[pi]|\b(4k|uhd)\b", label or "")
+        return "" if not m else (m.group(1) + "p" if m.group(1) else "2160p")
+
+    @classmethod
+    def fit_score(cls, srt, label, video_ms, video_res, downloads):
+        last = cls.last_cue(srt)
+        if last <= 0:
+            return -1000
+        score = 0
+        if video_ms and video_ms > 60000:
+            gap = video_ms - last
+            if -15000 <= gap <= 12 * 60000:
+                score += 100 - int(min(60, max(0, gap) / 10000))
+            elif cls.fix_drift(srt, video_ms) != srt:
+                score += 55
+            else:
+                score += 25 if gap > 0 else 5
+        tag = cls.res_tag(label)
+        if video_res and tag == video_res:
+            score += 15
+        elif tag and video_res:
+            score -= 5
+        import math
+        return score + min(10, int(round(math.log10(max(1, downloads)) * 3)))
+
     # ── automatic timing fix (23.976 ↔ 25 fps drift) ──
     TIME = re.compile(r"(\d{1,2}):(\d{2}):(\d{2})[,.](\d{3})")
 
@@ -592,6 +625,8 @@ class PlayerWindow(QWidget):
         self.intro_sec = int(payload.get("introSec") or 0)
         self.subs = [x for x in (payload.get("subs") or []) if isinstance(x, dict) and x.get("url")]
         self.subq = payload.get("subq") or None          # what to search online for this film / episode
+        self.auto_sub_lang = payload.get("autoSubs") or ""   # 💬 find subtitles in the background
+        self.auto_done = False
         self.sub_urls = [x.get("url") for x in self.subs]
         self.done = False
         self.bound = False
@@ -915,6 +950,68 @@ class PlayerWindow(QWidget):
         menu.exec(button.mapToGlobal(button.rect().topLeft()) - QPoint(0, menu.sizeHint().height()))
         self.setFocus()
 
+    # ---------- 💬 automatic subtitles (background) ----------
+    def _has_own_sub(self, lang):
+        names = {"el": ("greek", "ελλην", "gre", "ell"), "en": ("english", "eng"), "de": ("german", "deutsch", "ger", "deu"),
+                 "fr": ("french", "fre", "fra"), "it": ("italian", "ita"), "es": ("spanish", "spa"), "tr": ("turkish", "tur")}.get(lang, (lang,))
+        try:
+            for tid, n in self.mp.video_get_spu_description() or []:
+                if tid < 0:
+                    continue
+                n = (n.decode("utf-8", "replace") if isinstance(n, bytes) else str(n)).lower()
+                if any(x in n for x in names):
+                    return True
+        except Exception:
+            pass
+        return False
+
+    def _auto_subs(self):
+        if self.done or self._has_own_sub(self.auto_sub_lang):
+            return
+        q, lang = self.subq or {}, self.auto_sub_lang
+        length = self.mp.get_length()
+        try:
+            w, h = self.mp.video_get_size(0)
+        except Exception:
+            h = 0
+        res = "2160p" if h >= 1800 else "1080p" if h >= 900 else "720p" if h >= 650 else "576p" if h >= 500 else "480p" if h else ""
+        key = self._cur_key()
+        cached = Path(tempfile.gettempdir()) / ("freeiptv-auto-%x.srt" % (hash(key + lang) & 0xffffffff))
+        if cached.exists() and cached.stat().st_size > 50 and key:
+            self.sub_ready.emit(str(cached), "💬 auto")
+            return
+
+        def work():
+            try:
+                found = SubSearch.search_all([q.get("query", "")] + list(q.get("alts") or []), str(q.get("year") or ""),
+                                             int(q.get("season") or 0), int(q.get("episode") or 0), lang)
+                mine = [r for r in found if (r.get("lang") or "").lower() == lang]
+                mine.sort(key=lambda r: (SubSearch.res_tag(r["label"]) != res, -r["dl"]))
+                best, best_score, best_label = None, -10 ** 9, ""
+                for r in mine[:6]:
+                    if self.done:
+                        return
+                    try:
+                        data = SubSearch.download(r, int(q.get("season") or 0), int(q.get("episode") or 0))
+                        try:
+                            txt = data.decode("utf-8")
+                        except UnicodeDecodeError:
+                            txt = data.decode("cp1253" if lang == "el" else "cp1252", "replace")
+                        sc = SubSearch.fit_score(txt, r["label"], length, res, r["dl"])
+                        if sc > best_score:
+                            best, best_score, best_label = txt, sc, r["label"]
+                        if sc >= 110:
+                            break
+                    except Exception:
+                        continue
+                if best is None:
+                    return
+                cached.write_text(SubSearch.fix_drift(best, length), encoding="utf-8")
+                self.sub_ready.emit(str(cached), "💬 " + self.L.get("autosub", "auto") + "\n" + best_label)
+            except Exception:
+                pass
+        threading.Thread(target=work, daemon=True).start()
+
     def _pause_for_subs(self):
         """the film / episode waits while subtitles are searched and chosen"""
         self.subs_paused = False
@@ -1066,6 +1163,9 @@ class PlayerWindow(QWidget):
         self.mp.play()
         self.play_at = time.time()
         self.last_good = 0
+        if not self.live and self.auto_sub_lang and self.subq and not self.subs and not self.auto_done:
+            self.auto_done = True
+            QTimer.singleShot(7000, self._auto_subs)
         if not self.live:
             for sub in self.subs:           # subtitles found online (zip from Podnapisi → .srt)
                 threading.Thread(target=self._load_online_sub, args=(sub,), daemon=True).start()
