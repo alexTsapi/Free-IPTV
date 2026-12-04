@@ -64,7 +64,9 @@ public class VlcPlayerActivity extends Activity {
     private boolean started = false;
     private String audioLang = "", subLang = "";
     private int cacheMs = 0;
-    private final ArrayList<String> subUrls = new ArrayList<>();   // subtitles found online (VOD)               // video kept in advance (ms) – bigger = fewer stops, slower start
+    private final ArrayList<String> subUrls = new ArrayList<>();   // subtitles found online (VOD)
+    private final ArrayList<Boolean> subZip = new ArrayList<>();
+    private final ArrayList<String> subLangs = new ArrayList<>();               // video kept in advance (ms) – bigger = fewer stops, slower start
 
     // ───────────── texts ─────────────
     private String t(String key) {
@@ -99,7 +101,11 @@ public class VlcPlayerActivity extends Activity {
             JSONArray sa = p.optJSONArray("subs");
             if (sa != null) for (int k = 0; k < sa.length(); k++) {
                 JSONObject so = sa.optJSONObject(k);
-                if (so != null && !so.optString("url").isEmpty()) subUrls.add(so.optString("url"));
+                if (so != null && !so.optString("url").isEmpty()) {
+                    subUrls.add(so.optString("url"));
+                    subZip.add(so.optBoolean("zip", false));
+                    subLangs.add(so.optString("lang", ""));
+                }
             }
             JSONArray arr = p.getJSONArray("items");
             for (int i = 0; i < arr.length(); i++) {
@@ -309,9 +315,7 @@ public class VlcPlayerActivity extends Activity {
         m.release();
         mp.play();
         // subtitles downloaded from the internet (film / episode): added on top of the stream's own
-        if (!live) for (String su : subUrls) {
-            try { mp.addSlave(0 /* subtitle */, Uri.parse(su), true); } catch (Throwable ignored) { }
-        }
+        if (!live) for (int k = 0; k < subUrls.size(); k++) loadOnlineSub(subUrls.get(k), subZip.get(k), subLangs.get(k));
         titleView.setText(title());
         message(title(), 3500);
     }
@@ -348,6 +352,82 @@ public class VlcPlayerActivity extends Activity {
         urls.set(index, alt);
         handler.post(() -> play(index, 0));
         return true;
+    }
+
+    /** subtitles from the internet: download (zip → .srt), make it UTF-8, hand it to VLC */
+    private void loadOnlineSub(String url, boolean zip, String lang) {
+        new Thread(() -> {
+            try {
+                byte[] data = httpBytes(url);
+                if (zip) data = firstSubInZip(data);
+                if (data == null) throw new Exception("no subtitle");
+                java.io.File f = new java.io.File(getCacheDir(), "online-sub.srt");
+                try (java.io.FileOutputStream o = new java.io.FileOutputStream(f)) { o.write(toUtf8(data, lang)); }
+                runOnUiThread(() -> {
+                    try { if (mp != null) mp.addSlave(0 /* subtitle */, Uri.fromFile(f), true); message("💬 ✔", 1500); }
+                    catch (Throwable ignored) { }
+                });
+            } catch (Throwable t) {
+                runOnUiThread(() -> message("💬 ✖", 2000));
+            }
+        }).start();
+    }
+
+    private static byte[] httpBytes(String url) throws Exception {
+        String u = url;
+        for (int hop = 0; hop < 6; hop++) {
+            java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(u).openConnection();
+            c.setInstanceFollowRedirects(false);
+            c.setConnectTimeout(15000);
+            c.setReadTimeout(20000);
+            c.setRequestProperty("User-Agent", "Mozilla/5.0 FreeIPTVPlayer");
+            int code = c.getResponseCode();
+            if (code >= 300 && code < 400 && c.getHeaderField("Location") != null) {
+                u = new java.net.URL(new java.net.URL(u), c.getHeaderField("Location")).toString();
+                c.disconnect();
+                continue;
+            }
+            if (code != 200) throw new Exception("HTTP " + code);
+            try (java.io.InputStream in = c.getInputStream()) {
+                java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+                byte[] buf = new byte[16384];
+                int r;
+                while ((r = in.read(buf)) > 0 && bo.size() < 8 * 1024 * 1024) bo.write(buf, 0, r);
+                return bo.toByteArray();
+            }
+        }
+        throw new Exception("too many redirects");
+    }
+
+    private static byte[] firstSubInZip(byte[] zip) throws Exception {
+        try (java.util.zip.ZipInputStream z = new java.util.zip.ZipInputStream(new java.io.ByteArrayInputStream(zip))) {
+            java.util.zip.ZipEntry e;
+            while ((e = z.getNextEntry()) != null) {
+                String n = e.getName().toLowerCase(Locale.US);
+                if (e.isDirectory() || !(n.endsWith(".srt") || n.endsWith(".sub") || n.endsWith(".ass") || n.endsWith(".ssa") || n.endsWith(".txt"))) continue;
+                java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+                byte[] buf = new byte[16384];
+                int r;
+                while ((r = z.read(buf)) > 0) bo.write(buf, 0, r);
+                return bo.toByteArray();
+            }
+        }
+        return null;
+    }
+
+    /** many Greek subtitle files are still in Windows-1253 – VLC would show them as garbage */
+    private static byte[] toUtf8(byte[] b, String lang) {
+        try {
+            java.nio.charset.StandardCharsets.UTF_8.newDecoder()
+                    .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
+                    .decode(java.nio.ByteBuffer.wrap(b));
+            return b;                                       // already UTF-8
+        } catch (Exception notUtf8) {
+            try {
+                String cs = "el".equals(lang) ? "windows-1253" : "windows-1252";
+                return new String(b, cs).getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            } catch (Exception e) { return b; }
+        }
     }
 
     /** VLC knows languages by several codes – give all of them */

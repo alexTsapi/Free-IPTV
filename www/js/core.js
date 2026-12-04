@@ -299,51 +299,41 @@ var Core = (function () {
     });
   }
 
-  // ───── OpenSubtitles.com (online subtitles) ─────
-  var OS_BASE = 'https://api.opensubtitles.com/api/v1';
-  function osReq(method, path, key, token, body) {
+  // ───── Podnapisi.net: free subtitles, no key, no account ─────
+  // search: /subtitles/search/old?sXML=1 (XML), download: /subtitles/<pid>/download (zip with the .srt)
+  var PN_BASE = 'https://www.podnapisi.net/subtitles/';
+  function pnSearchLang(q, lang) {
+    var p = ['sXML=1', 'sL=' + encodeURIComponent(lang), 'sK=' + encodeURIComponent(q.query)];
+    if (q.year && !q.season) p.push('sY=' + q.year);
+    if (q.season) { p.push('sTS=' + q.season); p.push('sTE=' + q.episode); }
     return new Promise(function (res, rej) {
       var r = new XMLHttpRequest();
-      r.open(method, OS_BASE + path, true);
+      r.open('GET', PN_BASE + 'search/old?' + p.join('&'), true);
       r.timeout = 25000;
-      r.setRequestHeader('Api-Key', key);
-      r.setRequestHeader('Accept', 'application/json');
-      try { r.setRequestHeader('X-User-Agent', 'FreeIPTVPlayer v1'); } catch (e) { /* */ }
-      if (token) r.setRequestHeader('Authorization', 'Bearer ' + token);
-      if (body) r.setRequestHeader('Content-Type', 'application/json');
       r.onload = function () {
-        var d = null; try { d = JSON.parse(r.responseText); } catch (e) { /* */ }
-        if (r.status >= 200 && r.status < 300) res(d || {});
-        else rej(new Error((d && (d.message || (d.errors && d.errors.join(', ')))) || ('HTTP ' + r.status)));
+        if (r.status !== 200) { rej(new Error('HTTP ' + r.status)); return; }
+        var doc = r.responseXML || new DOMParser().parseFromString(r.responseText, 'text/xml');
+        var tx = function (el, n) { var x = el.getElementsByTagName(n)[0]; return x ? (x.textContent || '').trim() : ''; };
+        res([].slice.call(doc.getElementsByTagName('subtitle')).map(function (s) {
+          return { pid: tx(s, 'pid'), lang: tx(s, 'language') || lang, release: tx(s, 'release').split(/\s+/)[0] || tx(s, 'title'),
+            title: tx(s, 'title'), dl: parseInt(tx(s, 'downloads'), 10) || 0, hi: tx(s, 'flags').indexOf('n') >= 0 };
+        }).filter(function (x) { return x.pid; }));
       };
       r.onerror = r.ontimeout = function () { rej(new Error(tr('No connection'))); };
-      r.send(body ? JSON.stringify(body) : null);
+      r.send();
     });
   }
-  // q = { query, year, tmdb, parentTmdb, season, episode, langs }
-  function osSearch(key, q) {
-    var p = { languages: q.langs || 'el,en' };
-    if (q.season) {
-      p.type = 'episode'; p.season_number = q.season; p.episode_number = q.episode;
-      if (q.parentTmdb) p.parent_tmdb_id = q.parentTmdb; else p.query = q.query;
-    } else {
-      p.type = 'movie';
-      if (q.tmdb) p.tmdb_id = q.tmdb; else { p.query = q.query; if (q.year) p.year = q.year; }
-    }
-    var qs = Object.keys(p).sort().map(function (k) { return k + '=' + encodeURIComponent(String(p[k]).toLowerCase()); }).join('&');
-    return osReq('GET', '/subtitles?' + qs, key).then(function (d) {
-      return asList(d && d.data).map(function (x) {
-        var a = x.attributes || {}, f = (a.files || [])[0] || {};
-        return { fileId: f.file_id, name: f.file_name || a.release || '', lang: a.language || '', release: a.release || '',
-          dl: a.download_count || 0, hi: !!a.hearing_impaired };
-      }).filter(function (x) { return x.fileId; });
+  function pnSearch(q, langs) {
+    var out = [], errs = 0;
+    return langs.reduce(function (p, l) {
+      return p.then(function () { return pnSearchLang(q, l).then(function (r) { out = out.concat(r); }, function (e) { errs++; if (errs === langs.length) throw e; }); });
+    }, Promise.resolve()).then(function () {
+      var seen = {};
+      return out.filter(function (x) { if (seen[x.pid]) return false; seen[x.pid] = 1; return true; });
     });
   }
-  function osLogin(key, user, pass) { return osReq('POST', '/login', key, null, { username: user, password: pass }).then(function (d) { return d.token; }); }
-  function osDownload(key, token, fileId) {
-    return osReq('POST', '/download', key, token, { file_id: fileId, sub_format: 'srt' })
-      .then(function (d) { if (!d.link) throw new Error(d.message || 'no link'); return { link: d.link, remaining: d.remaining }; });
-  }
+  function pnDownloadUrl(pid) { return PN_BASE + pid + '/download'; }
+
   // SRT → WebVTT (for the browser player on Samsung / LG / web)
   function srtToVtt(t) {
     return 'WEBVTT\n\n' + String(t || '').replace(/\r/g, '').replace(/(\d\d:\d\d:\d\d),(\d\d\d)/g, '$1.$2').replace(/^\d+\n(?=\d\d:)/gm, '');
@@ -498,6 +488,6 @@ var Core = (function () {
   };
 
   return { httpGet: httpGet, httpJson: httpJson, parseM3U: parseM3U, exportM3U: exportM3U, parseXtreamUrl: parseXtreamUrl,
-    xtBase: xtBase, xtCategory: xtCategory, xtAccount: xtAccount, xtVodInfo: xtVodInfo, xtSeriesInfo: xtSeriesInfo, xtShortEpg: xtShortEpg, xtNowNext: xtNowNext, osSearch: osSearch, osLogin: osLogin, osDownload: osDownload, srtToVtt: srtToVtt, xtArchive: xtArchive, xtCatchupUrl: xtCatchupUrl, loadSource: loadSource,
+    xtBase: xtBase, xtCategory: xtCategory, xtAccount: xtAccount, xtVodInfo: xtVodInfo, xtSeriesInfo: xtSeriesInfo, xtShortEpg: xtShortEpg, xtNowNext: xtNowNext, srtToVtt: srtToVtt, pnSearch: pnSearch, pnDownloadUrl: pnDownloadUrl, xtArchive: xtArchive, xtCatchupUrl: xtCatchupUrl, loadSource: loadSource,
     mergeLibrary: mergeLibrary, newGroup: newGroup, describeSource: describeSource, fmtMs: fmtMs, store: store };
 })();

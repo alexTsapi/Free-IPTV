@@ -14,6 +14,8 @@ var I18N = (function () {
   add('Exit', 'Έξοδος', 'Beenden');
   add('Saved', 'Αποθηκεύτηκε', 'Gespeichert');
   add('Loading…', 'Φόρτωση…', 'Wird geladen…');
+  add('✔ Subtitles chosen – starting', '✔ Οι υπότιτλοι επιλέχθηκαν – ξεκινάει', '✔ Untertitel gewählt – startet');
+  add('This TV cannot open the subtitles file.', 'Αυτή η τηλεόραση δεν μπορεί να ανοίξει το αρχείο υποτίτλων.', 'Dieser Fernseher kann die Untertiteldatei nicht öffnen.');
   add('⚠ This channel does not play right now', '⚠ Το κανάλι δεν παίζει αυτή τη στιγμή', '⚠ Dieser Sender spielt gerade nicht');
   add('📺 Live TV preview on the right', '📺 Προεπισκόπηση Live TV δεξιά', '📺 Live-TV-Vorschau rechts');
   add('When I stop on a channel (1 s)', 'Όταν σταματάω σε κανάλι (1″)', 'Wenn ich auf einem Sender stehen bleibe (1 s)');

@@ -228,7 +228,8 @@ class PlayerWindow(QWidget):
         self.audio_lang = payload.get("audioLang") or ""
         self.sub_lang = payload.get("subLang") or ""
         self.cache_ms = int(payload.get("cacheMs") or (3000 if self.live else 12000))
-        self.sub_urls = [x.get("url") for x in (payload.get("subs") or []) if isinstance(x, dict) and x.get("url")]
+        self.subs = [x for x in (payload.get("subs") or []) if isinstance(x, dict) and x.get("url")]
+        self.sub_urls = [x.get("url") for x in self.subs]
         self.done = False
         self.bound = False
         self.seeking = False
@@ -474,15 +475,33 @@ class PlayerWindow(QWidget):
         self.mp.set_media(media)
         self.mp.play()
         if not self.live:
-            for su in self.sub_urls:        # subtitles found online
-                try:
-                    self.mp.add_slave(vlc.MediaSlaveType.subtitle, su, True)
-                except Exception:
-                    pass
+            for sub in self.subs:           # subtitles found online (zip from Podnapisi → .srt)
+                threading.Thread(target=self._load_online_sub, args=(sub,), daemon=True).start()
         self.lbl_title.setText(self.title())
         self.setWindowTitle("%s — %s" % (self.title(), APP_NAME))
         self.show_bar()
         QTimer.singleShot(700, lambda: self.osd(self.title()))
+
+    def _load_online_sub(self, sub):
+        import io, tempfile, urllib.request, zipfile
+        try:
+            req = urllib.request.Request(sub["url"], headers={"User-Agent": "Mozilla/5.0 FreeIPTVPlayer"})
+            data = urllib.request.urlopen(req, timeout=20).read()
+            if sub.get("zip"):
+                with zipfile.ZipFile(io.BytesIO(data)) as z:
+                    names = [n for n in z.namelist() if n.lower().endswith((".srt", ".sub", ".ass", ".ssa", ".txt"))]
+                    data = z.read(names[0]) if names else b""
+            try:
+                data.decode("utf-8")
+            except UnicodeDecodeError:          # old Greek / Western subtitle files
+                data = data.decode("cp1253" if sub.get("lang") == "el" else "cp1252", "replace").encode("utf-8")
+            if not data:
+                return
+            f = Path(tempfile.gettempdir()) / "freeiptv-online-sub.srt"
+            f.write_bytes(data)
+            self.mp.add_slave(vlc.MediaSlaveType.subtitle, f.as_uri(), True)
+        except Exception:
+            pass
 
     def last_channel(self):
         if not self.live or self.prev_index is None or not (0 <= self.prev_index < len(self.items)) or self.prev_index == self.index:

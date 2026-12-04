@@ -10,12 +10,10 @@
   var CHUNK = /Android|Tizen|Web0S|webOS/i.test(navigator.userAgent) ? 60 : 120, RECENT_LIMIT = 60, SEARCH_LIMIT = 1000;
   var BACK_KEYS = [8, 27, 10009, 461], CH_UP = [33, 427], CH_DOWN = [34, 428];
   // ⚠ raise this with every new APK (same as versionName in android/app/build.gradle) – shown top right
-  var APP_VERSION = '1.10';
+  var APP_VERSION = '1.11';
   var ZAP_WINDOW = 200;
   // in-app update: GitHub releases of this repository (the build publishes the APK there)
   var UPDATE_REPO = 'alexTsapi/Free-IPTV';
-  // OpenSubtitles.com API key of this app (free: opensubtitles.com → API consumers). Can also be typed in Settings.
-  var OS_API_KEY = '';
   var LANGS = [['el', 'Ελληνικά'], ['en', 'English'], ['de', 'Deutsch'], ['fr', 'Français'], ['it', 'Italiano'], ['es', 'Español'], ['tr', 'Türkçe']];
   function langName(v) { var l = LANGS.filter(function (x) { return x[0] === v; })[0]; return l ? l[1] : v; }
   var DEFAULT_SETTINGS = { pin: '0000', liveFormat: 'auto', lang: 'auto', player: 'vlc' };
@@ -811,25 +809,6 @@
     AndroidApp.installUpdate(UPD.url);
   }
 
-  function osSettings() {
-    var st = settings();
-    modal({ title: T('🌐 Online subtitles (OpenSubtitles)'),
-      text: T('Subtitles are searched on OpenSubtitles.com. The app needs a free API key (opensubtitles.com → API consumers). An account is optional: without it 5 downloads per day, with it 20.'),
-      list: [{ label: T('🔑 API key') + ': ' + (osKey() ? '••••' + osKey().slice(-4) : T('not set')), value: 'key' },
-        { label: T('👤 Account (optional)') + ': ' + (st.osUser || T('none')), value: 'acc' },
-        { label: T('Languages') + ': ' + langsForSubs() + '  (' + T('from «Preferred subtitles»') + ')', value: 'lang' }] })
-      .then(function (v) {
-        if (v === 'key') askText(T('OpenSubtitles API key'), st.osKey || '').then(function (k) { if (k != null) { st.osKey = String(k).trim(); saveMeta(); renderSettings(); } });
-        else if (v === 'acc') askText(T('OpenSubtitles username (empty = none)'), st.osUser || '').then(function (u) {
-          if (u == null) return;
-          st.osUser = String(u).trim(); osToken = null;
-          if (!st.osUser) { st.osPass = ''; saveMeta(); renderSettings(); return; }
-          askText(T('OpenSubtitles password'), '').then(function (p) { st.osPass = p || ''; saveMeta(); renderSettings(); });
-        });
-        else if (v === 'lang') settingAction('set-slang');
-      });
-  }
-
   function guardKids(fn) { if (!kidsMode()) { fn(); return; } askPin().then(function (ok) { if (ok) fn(); }); }
 
   function renderSettings() {
@@ -852,7 +831,7 @@
     $('v-slang').textContent = sl === 'off' ? T('Off') : sl ? langName(sl) : T('Automatic');
     $('v-epg').textContent = settings().listEpg === 'off' ? T('Off') : T('On');
     $('v-next').textContent = settings().autoNext === 'off' ? T('Off') : T('On');
-    $('v-os').textContent = osKey() ? T('Ready') : T('API key needed');
+
     $('v-preview').textContent = { focus: T('On stop'), ok: T('On OK'), off: T('Off') }[previewMode()];
     $('v-buffer').textContent = { normal: T('Normal'), large: T('Large'), max: T('Maximum') }[settings().buffer || 'normal'];
     $('v-sleep').textContent = S.sleepAt ? sleepLeft() : T('Off');
@@ -1698,8 +1677,6 @@
 
   // ⏭ series: when an episode ends, the next one starts by itself (10 s countdown, can be cancelled)
   // ───── 💬 online subtitles (OpenSubtitles.com) ─────
-  function osKey() { return settings().osKey || OS_API_KEY; }
-  var osToken = null;
   function cleanTitle(n) {
     return String(n || '').replace(/^[A-Z0-9]{2,5}\s*[-|:]\s*/, '').replace(/\[[^\]]*\]/g, '').replace(/\((19|20)\d\d\)/g, '')
       .replace(/\b(4K|UHD|FHD|HD|SD|HEVC|H\.?26[45]|MULTI|SUB|DUAL|NF|AMZN)\b/gi, '').replace(/\s{2,}/g, ' ').trim();
@@ -1726,35 +1703,24 @@
   function onlineSubs() {
     var tg = subsTarget();
     if (!tg) return;
-    if (!osKey()) {
-      modal({ title: T('💬 Subtitles online'), text: T('An OpenSubtitles API key is needed once (free). Settings → 🌐 Online subtitles.') });
-      return;
-    }
+    var langs = langsForSubs().split(',');
     modal({ title: T('💬 Subtitles online'), text: T('Searching subtitles for «{0}»…', tg.title) });
-    Core.osSearch(osKey(), Object.assign ? Object.assign({ langs: langsForSubs() }, tg.q) : (function () { var o = tg.q; o.langs = langsForSubs(); return o; })())
-      .then(function (list) {
-        if (!modalOpen()) return;
-        if (!list.length) { modal({ title: T('💬 Subtitles online'), text: T('No subtitles found for «{0}».', tg.title) }); return; }
-        modal({ title: T('💬 Subtitles – {0}', tg.title), list: list.slice(0, 30).map(function (x, i) {
-          return { label: (FLAG[x.lang] || '🌐') + ' ' + x.lang.toUpperCase() + '  ·  ' + (x.release || x.name).slice(0, 70) + (x.hi ? '  ♿' : '') + '   ⬇' + x.dl, value: String(i) };
-        }) }).then(function (v) {
-          if (v == null) return;
-          var x = list[+v];
-          toast(T('⬇ Downloading subtitles…'));
-          var login = settings().osUser && settings().osPass && !osToken
-            ? Core.osLogin(osKey(), settings().osUser, settings().osPass).then(function (t) { osToken = t; }, function () { /* without account */ })
-            : Promise.resolve();
-          login.then(function () { return Core.osDownload(osKey(), osToken, x.fileId); }).then(function (d) {
-            if (!S.subFor) S.subFor = {};
-            S.subFor[tg.pk] = { url: d.link, name: (x.release || x.name), lang: x.lang };
-            toast(T('✔ Subtitles ready ({0} downloads left today)', d.remaining != null ? d.remaining : '?'));
-            playVod(tg.c, tg.ep, 'ask');
-          }, function (e) {
-            modal({ title: T('💬 Subtitles online'), text: T('Could not download: {0}', e && e.message || e) + '\n\n' +
-              T('Without an account OpenSubtitles allows 5 downloads per day. With a free account (Settings → 🌐 Online subtitles) 20.') });
-          });
-        });
-      }, function (e) { modal({ title: T('💬 Subtitles online'), text: T('Could not search: {0}', e && e.message || e) }); });
+    Core.pnSearch(tg.q, langs).then(function (list) {
+      if (!modalOpen()) return;
+      list.sort(function (a, b) { return (langs.indexOf(a.lang) - langs.indexOf(b.lang)) || (b.dl - a.dl); });
+      if (!list.length) { modal({ title: T('💬 Subtitles online'), text: T('No subtitles found for «{0}».', tg.title) }); return; }
+      modal({ title: T('💬 Subtitles – {0}', tg.title), list: list.slice(0, 30).map(function (x, i) {
+        return { label: (FLAG[x.lang] || '🌐') + ' ' + x.lang.toUpperCase() + '  ·  ' + (x.release || x.title).slice(0, 70) + (x.hi ? '  ♿' : '') + (x.dl ? '   ⬇' + x.dl : ''), value: String(i) };
+      }) }).then(function (v) {
+        if (v == null) return;
+        var x = list[+v];
+        if (!S.subFor) S.subFor = {};
+        // the player downloads the zip and takes the .srt out of it by itself
+        S.subFor[tg.pk] = { url: Core.pnDownloadUrl(x.pid), name: x.release || x.title, lang: x.lang, zip: true };
+        toast(T('✔ Subtitles chosen – starting'));
+        playVod(tg.c, tg.ep, 'ask');
+      });
+    }, function (e) { modal({ title: T('💬 Subtitles online'), text: T('Could not search: {0}', e && e.message || e) }); });
   }
   // html5 / Samsung / LG player: put the downloaded subtitles on the video
   function attachWebSubs(pk) {
@@ -1762,8 +1728,38 @@
     if (!s || android) return;
     var r = new XMLHttpRequest();
     r.open('GET', s.url, true);
-    r.onload = function () { if (r.status === 200) Player.addSubtitle(Core.srtToVtt(r.responseText), s.lang); };
+    r.responseType = 'arraybuffer';
+    r.onload = function () {
+      if (r.status !== 200) return;
+      (s.zip ? unzipFirstSub(r.response) : Promise.resolve(new Uint8Array(r.response))).then(function (bytes) {
+        if (bytes) Player.addSubtitle(Core.srtToVtt(decodeSub(bytes, s.lang)), s.lang);
+      }, function () { toast(T('This TV cannot open the subtitles file.')); });
+    };
     r.send();
+  }
+
+  // zip (Podnapisi) → bytes of the first subtitle file; needs DecompressionStream (newer TVs)
+  function unzipFirstSub(buf) {
+    var b = new Uint8Array(buf), dv = new DataView(buf), i = 0;
+    while (i + 30 < b.length && dv.getUint32(i, true) === 0x04034b50) {
+      var method = dv.getUint16(i + 8, true), size = dv.getUint32(i + 18, true), nl = dv.getUint16(i + 26, true), xl = dv.getUint16(i + 28, true);
+      var name = String.fromCharCode.apply(null, b.subarray(i + 30, i + 30 + nl)), start = i + 30 + nl + xl, data = b.subarray(start, start + size);
+      if (/\.(srt|sub|txt|ass|ssa|vtt)$/i.test(name)) {
+        if (method === 0) return Promise.resolve(data);
+        if (method === 8 && window.DecompressionStream) {
+          return new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()
+            .then(function (ab) { return new Uint8Array(ab); });
+        }
+        return Promise.reject(new Error('unzip'));
+      }
+      i = start + size;
+    }
+    return Promise.reject(new Error('no subtitle in zip'));
+  }
+  // UTF-8, or the old Greek / Western encodings many subtitle files still use
+  function decodeSub(bytes, lang) {
+    try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch (e) { /* not UTF-8 */ }
+    try { return new TextDecoder(lang === 'el' ? 'windows-1253' : 'windows-1252').decode(bytes); } catch (e) { return ''; }
   }
 
   function nextEpisode() {
@@ -2225,7 +2221,6 @@
       case 'more': onFocus(el); break;
       case 'i-play': playVod(S.selected, null, 'start'); break;
       case 'i-subs': onlineSubs(); break;
-      case 'set-os': osSettings(); break;
       case 'i-resume': playVod(S.selected, null, 'resume'); break;
       case 'i-fav': toggleFav(S.selected); break;
       case 'season': renderEpisodes(i); break;
