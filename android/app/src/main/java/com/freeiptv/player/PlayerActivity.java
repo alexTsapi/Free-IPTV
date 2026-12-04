@@ -71,7 +71,7 @@ public class PlayerActivity extends Activity {
         view = new PlayerView(this);
         view.setKeepScreenOn(true);
         view.setShowSubtitleButton(true);
-        view.setControllerShowTimeoutMs(4000);
+        view.setControllerShowTimeoutMs(3000);
         view.setShowBuffering(PlayerView.SHOW_BUFFERING_ALWAYS);
         root.addView(view, new FrameLayout.LayoutParams(-1, -1));
 

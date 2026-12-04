@@ -132,6 +132,8 @@ public class VlcPlayerActivity extends Activity {
 
         bar = buildBar();
         root.addView(bar, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
+        bar.setVisibility(View.GONE);
+        handler.postDelayed(this::showBar, 300);      // shown at start, then hides by itself after 3 s
         setContentView(root);
         hideSystemUi();
 
@@ -240,6 +242,8 @@ public class VlcPlayerActivity extends Activity {
         return v;
     }
 
+    private static final int BAR_MS = 3000;           // the control bar hides itself after 3 s without a key
+
     private final Runnable hideBarTask = () -> {
         if (bar != null && !userSeeking) { bar.setVisibility(View.GONE); hideSystemUi(); }
     };
@@ -249,7 +253,7 @@ public class VlcPlayerActivity extends Activity {
         bar.setVisibility(View.VISIBLE);
         if (wasHidden) bPause.requestFocus();
         handler.removeCallbacks(hideBarTask);
-        handler.postDelayed(hideBarTask, 5000);
+        handler.postDelayed(hideBarTask, BAR_MS);
     }
 
     private final Runnable hideOsd = () -> osd.setVisibility(View.GONE);

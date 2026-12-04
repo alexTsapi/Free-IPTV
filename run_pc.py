@@ -352,7 +352,7 @@ class PlayerWindow(QWidget):
         self.lbl_info.setText(time.strftime("%H:%M"))
         menu_open = QApplication.activePopupWidget() is not None
         if (self.isFullScreen() and self.bar.isVisible() and not menu_open and not self.seeking
-                and time.time() - self.last_activity > 4):
+                and time.time() - self.last_activity > 3):
             self.bar.hide()
             self.setCursor(Qt.BlankCursor)
             self.video.setCursor(Qt.BlankCursor)
