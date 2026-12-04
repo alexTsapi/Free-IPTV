@@ -10,8 +10,8 @@ android {
         applicationId "com.freeiptv.player"
         minSdk 21
         targetSdk 34
-        versionCode 30
-        versionName "1.27"
+        versionCode 31
+        versionName "1.28"
         ndk {
             // TVs, boxes and phones are ARM; x86_64 for emulators / a few boxes. Keeps the APK smaller.
             abiFilters 'armeabi-v7a', 'arm64-v8a', 'x86_64'
@@ -63,4 +63,6 @@ dependencies {
     // 📺 Google Cast from phones / tablets to the TV (Google's free standard player – no account, no key)
     implementation "com.google.android.gms:play-services-cast-framework:21.5.0"
     implementation "androidx.mediarouter:mediarouter:1.6.0"
+    // 🏠 cards on the Fire TV home screen ("Recommended by your apps")
+    implementation "androidx.recommendation:recommendation:1.0.0"
 }

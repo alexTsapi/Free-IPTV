@@ -53,6 +53,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        homeOpen = homeKey(getIntent());                  // 🏠 opened from a card on the TV home screen
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
         web = new WebView(this);
@@ -257,6 +258,25 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() { super.onResume(); web.onResume(); if (cast != null) cast.onResume(); }
 
+    // ───── 🏠 a card on the TV home screen (favorite channel / continue watching) was chosen ─────
+    private volatile String homeOpen = null;
+
+    private static String homeKey(Intent i) {
+        try {
+            Uri d = i == null ? null : i.getData();
+            if (d != null && "freeiptv".equals(d.getScheme())) return d.getQueryParameter("key");
+        } catch (Throwable ignored) { }
+        return null;
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        String k = homeKey(intent);
+        if (k != null) js("window.app && app.openFromHome && app.openFromHome(" + org.json.JSONObject.quote(k) + ")");
+    }
+
     /** LAN requests (find / send to other devices) – done here, not in the WebView, which may block local addresses */
     private final java.util.concurrent.ExecutorService netPool = java.util.concurrent.Executors.newFixedThreadPool(48);
 
@@ -349,6 +369,18 @@ public class MainActivity extends Activity {
                 runOnUiThread(() -> js(js));
             }, "xmltv").start();
         }
+
+        /** 🏠 the rows on the TV home screen: {"fav":[{key,name,logo,now}],"cw":[{key,name,img,pos,dur,series,sub,t}]} */
+        @JavascriptInterface
+        public void homeRows(String json) { HomeRows.update(MainActivity.this, json); }
+
+        /** 🏠 the card the app was opened with (once), or "" */
+        @JavascriptInterface
+        public String takeHomeOpen() { String k = homeOpen; homeOpen = null; return k == null ? "" : k; }
+
+        /** 🔊 does the TV / soundbar take Dolby untouched? (for the settings) */
+        @JavascriptInterface
+        public boolean hdmiDolby() { return DisplayHelper.hdmiDolby(MainActivity.this); }
 
         /** 🧾 for the help log: device, Android, system web view, memory */
         @JavascriptInterface

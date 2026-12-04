@@ -17,6 +17,7 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.media3.common.C;
+import androidx.media3.common.Format;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.MediaMetadata;
 import androidx.media3.common.MimeTypes;
@@ -51,6 +52,7 @@ public class PlayerActivity extends Activity {
     private ExoPlayer player;
     private PlayerView view;
     private TextView overlay;
+    private boolean afr = true;
     private boolean live;
     private final List<String> keys = new ArrayList<>();
     private final List<String> titles = new ArrayList<>();
@@ -95,6 +97,7 @@ public class PlayerActivity extends Activity {
             live = p.optBoolean("live");
             index = p.optInt("index", 0);
             start = p.optLong("startMs", 0);
+            afr = !"off".equals(p.optString("afr", "on"));
             JSONArray arr = p.getJSONArray("items");
             for (int i = 0; i < arr.length(); i++) {
                 JSONObject it = arr.getJSONObject(i);
@@ -144,7 +147,12 @@ public class PlayerActivity extends Activity {
 
             @Override
             public void onPlaybackStateChanged(int state) {
-                if (state == Player.STATE_READY) retries = 0;
+                if (state == Player.STATE_READY) {
+                    retries = 0;
+                    // 🎞 the TV follows the frame rate of the video
+                    Format f = player.getVideoFormat();
+                    if (afr && f != null && f.frameRate > 0) DisplayHelper.matchFrameRate(PlayerActivity.this, f.frameRate);
+                }
                 if (state == Player.STATE_ENDED && !live) finishWithResult();
             }
         });

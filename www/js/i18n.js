@@ -333,6 +333,15 @@ var I18N = (function () {
   add('⏳ One moment – reading the playlist…', '⏳ Μια στιγμή – διαβάζω τη λίστα…', '⏳ Einen Moment – lese die Liste…');
   add('✔ Playlist updated · new: {0}', '✔ Η λίστα ενημερώθηκε · νέα: {0}', '✔ Liste aktualisiert · neu: {0}');
   add('Reading the playlist…', 'Διαβάζω τη λίστα…', 'Lese die Liste…');
+  // ── 🎞 frame rate · 🔊 Dolby · 🏠 home rows ──
+  add('🎞 Smooth picture (frame rate)', '🎞 Ομαλή εικόνα (συχνότητα οθόνης)', '🎞 Flüssiges Bild (Bildfrequenz)');
+  add('🔊 Dolby to the soundbar (passthrough)', '🔊 Dolby στο soundbar (passthrough)', '🔊 Dolby an die Soundbar (Passthrough)');
+  add('The TV switches to the refresh rate of the video – football (25/50 fps) at 50 Hz, films at 24 Hz – so the picture does not stutter. When the channel starts the screen may go black for 1–2 seconds. On Fire TV also turn on: Settings → Display & Sounds → Display → Match original frame rate.', 'Η τηλεόραση γυρίζει στη συχνότητα του βίντεο – ποδόσφαιρο (25/50 fps) στα 50 Hz, ταινίες στα 24 Hz – για να μην «κόβει» η εικόνα. Όταν ξεκινάει το κανάλι, η οθόνη μπορεί να μαυρίσει για 1–2 δευτερόλεπτα. Στο Fire TV άνοιξε επίσης: Ρυθμίσεις → Οθόνη και ήχος → Οθόνη → Αντιστοίχιση αρχικού ρυθμού καρέ.', 'Der Fernseher schaltet auf die Bildfrequenz des Videos – Fußball (25/50 fps) auf 50 Hz, Filme auf 24 Hz – damit das Bild nicht ruckelt. Beim Start kann der Bildschirm 1–2 Sekunden schwarz werden. Am Fire TV zusätzlich einschalten: Einstellungen → Display & Töne → Display → Original-Bildrate anpassen.');
+  add('The Dolby sound (AC3 / E-AC3) goes untouched to the TV / soundbar / receiver – real 5.1. «Auto» does it only when the TV says it can. If you hear no sound with a channel, choose «Off».', 'Ο ήχος Dolby (AC3 / E-AC3) πηγαίνει ατόφιος στην τηλεόραση / soundbar / ενισχυτή – αληθινό 5.1. Το «Αυτόματο» το κάνει μόνο όταν η τηλεόραση λέει ότι μπορεί. Αν σε κάποιο κανάλι δεν ακούγεται ήχος, διάλεξε «Κλειστό».', 'Der Dolby-Ton (AC3 / E-AC3) geht unverändert an Fernseher / Soundbar / Receiver – echtes 5.1. «Auto» macht es nur, wenn der Fernseher es meldet. Hörst du bei einem Sender keinen Ton, wähle «Aus».');
+  add('Auto', 'Αυτόματο', 'Auto');
+  add('✔ your TV / soundbar takes Dolby', '✔ η τηλεόραση / το soundbar παίρνει Dolby', '✔ Fernseher / Soundbar kann Dolby');
+  add('TV does not report Dolby → normal sound', 'η τηλεόραση δεν δηλώνει Dolby → κανονικός ήχος', 'Fernseher meldet kein Dolby → normaler Ton');
+  add('Not in this playlist any more', 'Δεν υπάρχει πια σε αυτή τη λίστα', 'Nicht mehr in dieser Liste');
   // ── 📺 Google Cast ──
   add('TV', 'Τηλεόραση', 'Fernseher');
   add('the TV', 'την τηλεόραση', 'dem Fernseher');

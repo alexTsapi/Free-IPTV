@@ -30,7 +30,7 @@
   var CHUNK = /Android|Tizen|Web0S|webOS/i.test(navigator.userAgent) ? 60 : 120, RECENT_LIMIT = 60, SEARCH_LIMIT = 1000;
   var BACK_KEYS = [8, 27, 10009, 461], CH_UP = [33, 427], CH_DOWN = [34, 428];
   // ⚠ raise this with every new APK (same as versionName in android/app/build.gradle) – shown top right
-  var APP_VERSION = '1.27';
+  var APP_VERSION = '1.28';
   var ZAP_WINDOW = 200;
   // in-app update: GitHub releases of this repository (the build publishes the APK there)
   var UPDATE_REPO = 'alexTsapi/Free-IPTV';
@@ -98,6 +98,7 @@
     if (!id || !data) return;
     var go = function () { Core.store.set('st_' + id, stateOf(data)); };
     if (now) go(); else saveT = setTimeout(go, 600);
+    homeRowsSoon();
   }
   function saveAll(now) {
     clearTimeout(saveAllT);
@@ -1693,6 +1694,14 @@
     $('v-xmltv').textContent = xi && xi.source.type === 'xtream' && !xi.epgUrl ? T('from the Xtream account')
       : !xu ? T('Off') : XMLTV.busy ? T('downloading…') : XMLTV.info && XMLTV.info.err ? '⚠ ' + XMLTV.info.err
       : XMLTV.data ? T('{0} channels', Object.keys(XMLTV.data.ch).length) : '…';
+    var andr = !!(window.AndroidApp && AndroidApp.hdmiDolby);
+    ['row-afr', 'row-pass'].forEach(function (id) { $(id).classList.toggle('hidden', !andr); });
+    if (andr) {
+      $('v-afr').textContent = settings().afr === 'off' ? T('Off') : T('On');
+      var pt = settings().passthrough || 'auto', ok = false;
+      try { ok = AndroidApp.hdmiDolby(); } catch (e) { /* */ }
+      $('v-pass').textContent = pt === 'on' ? T('On') : pt === 'off' ? T('Off') : T('Auto') + ' · ' + (ok ? T('✔ your TV / soundbar takes Dolby') : T('TV does not report Dolby → normal sound'));
+    }
     $('v-saver').textContent = saverMin() ? T('After {0} minutes', saverMin()) : T('Off');
     $('v-autosubs').textContent = autoSubLang() ? T('On') + ' – ' + langName(autoSubLang()) : T('Off');
     $('v-theme').textContent = { dark: T('🌑 Dark (default)'), oled: T('⚫ OLED black'), light: T('☀ Light') }[settings().theme || 'dark'];
@@ -2684,6 +2693,8 @@
     o.lang = I18N.lang(); o.player = settings().player;
     o.audioLang = settings().audioLang || ''; o.subLang = settings().subLang || '';
     o.autoSubs = autoSubLang();
+    o.afr = settings().afr || 'on';                       // 🎞 the TV follows the frame rate
+    o.passthrough = settings().passthrough || 'auto';     // 🔊 Dolby to the soundbar
     return o;
   }
   function playLive(c) {
@@ -3420,6 +3431,8 @@
       case 'set-remote': remoteSetup(); break;
       case 'set-remauto': settings().remoteAuto = !settings().remoteAuto; saveMeta(); renderSettings(); break;
       case 'set-saver': saverMenu(); break;
+      case 'set-afr': afrMenu(); break;
+      case 'set-pass': passMenu(); break;
       case 'season': renderEpisodes(i); break;
       case 'ep': S.epIdx = i; playVod(S.selected, S.seasons[S.season].episodes[i], 'ask'); break;
       case 'set-pin': case 'set-format': case 'set-reset': case 'set-code': case 'set-backup':
@@ -3570,6 +3583,7 @@
       if (it && it.source && (it.source.type === 'xtream' || it.source.type === 'm3u')) receivePlaylists([it]);
     },
     onCast: onCast,
+    openFromHome: function (k) { openFromHome(k); },
     onXmltv: function (id, code, text) { var f = XNET[id]; delete XNET[id]; if (f) f(code, text); },
     onNativeResult: function (json) {
       var r; try { r = JSON.parse(json); } catch (e) { return; }
@@ -3607,6 +3621,61 @@
 
 
 
+
+
+  // ═════════════════════════ 🎞 smooth picture · 🔊 Dolby (settings) ═════════════════════════
+  function afrMenu() {
+    modal({ title: T('🎞 Smooth picture (frame rate)'), text: T('The TV switches to the refresh rate of the video – football (25/50 fps) at 50 Hz, films at 24 Hz – so the picture does not stutter. When the channel starts the screen may go black for 1–2 seconds. On Fire TV also turn on: Settings → Display & Sounds → Display → Match original frame rate.'),
+      list: [{ label: T('On'), value: 'on' }, { label: T('Off'), value: 'off' }] })
+      .then(function (v) { if (!v) return; settings().afr = v; saveMeta(); renderSettings(); });
+  }
+  function passMenu() {
+    modal({ title: T('🔊 Dolby to the soundbar (passthrough)'), text: T('The Dolby sound (AC3 / E-AC3) goes untouched to the TV / soundbar / receiver – real 5.1. «Auto» does it only when the TV says it can. If you hear no sound with a channel, choose «Off».'),
+      list: [{ label: T('Auto'), value: 'auto' }, { label: T('On'), value: 'on' }, { label: T('Off'), value: 'off' }] })
+      .then(function (v) { if (!v) return; settings().passthrough = v; saveMeta(); renderSettings(); });
+  }
+
+  // ═════════════════════════ 🏠 rows on the TV home screen (favorites + continue watching) ═════════════════════════
+  var homeT = 0;
+  function homeRowsSoon() {
+    if (!(window.AndroidApp && AndroidApp.homeRows)) return;
+    clearTimeout(homeT);
+    homeT = setTimeout(homeRowsPush, 4000);
+  }
+  function homeRowsPush() {
+    if (!S.data || S.loadingData || settings().homeRows === 'off') {
+      if (settings().homeRows === 'off') try { AndroidApp.homeRows(JSON.stringify({ fav: [], cw: [] })); } catch (e) { /* */ }
+      return;
+    }
+    var fav = [], now = Date.now() / 1000;
+    S.data.favorites.forEach(function (k) {
+      var e = S.by[k];
+      if (!e || e.g.section !== 'live' || !allowed(e) || fav.length >= 25) return;
+      var g = GUIDE[gk(e.c)], cur = '';
+      (g && g.l || xmltvList(e.c) || []).some(function (p) { if (p.st <= now && p.en > now) { cur = p.t; return true; } return false; });
+      fav.push({ key: e.c.key, name: e.c.name, logo: /^https?:/i.test(e.c.logo || '') ? e.c.logo : '', now: cur });
+    });
+    var cw = cwList().filter(function (x) { var e = S.by[x.key]; return !e || allowed(e); }).slice(0, 12).map(function (x) {
+      return { key: 'cw:' + x.pk, name: x.name, sub: x.ep ? 'S' + x.ep.season + ' · ' + x.ep.label : '', img: /^https?:/i.test(x.img || '') ? x.img : '',
+        pos: x.pos || 0, dur: x.dur || 0, series: !!x.ep, t: x.t || 0 };
+    });
+    try { AndroidApp.homeRows(JSON.stringify({ fav: fav, cw: cw, rowName: '⭐ ' + T('Favorites') + ' · Free IPTV' })); } catch (e) { /* */ }
+  }
+  /** a card on the TV home screen was chosen */
+  function openFromHome(k) {
+    if (!k) return;
+    (S.dataP || Promise.resolve()).then(function () {
+      dlog('opened from the TV home screen: ' + k);
+      if (k.indexOf('cw:') === 0) { cwPlay(k.slice(3)); return; }
+      var e = S.by[k];
+      if (!e || !allowed(e)) { toast(T('Not in this playlist any more')); return; }
+      if (e.g.section === 'live') {
+        var favs = S.data.favorites.map(function (x) { return S.by[x]; }).filter(function (x) { return x && x.g.section === 'live' && allowed(x); }).map(function (x) { return x.c; });
+        S.list = favs.indexOf(e.c) >= 0 ? favs : [e.c];
+        playLive(e.c);
+      } else { S.seasons = []; S.season = 0; playVod(e.c, null, 'resume'); }
+    });
+  }
 
   // ═════════════════════════ 📅 XMLTV guide for M3U lists (url-tvg in the list, or a link you give) ═════════════════════════
   var XMLTV = { data: null, busy: false, info: null, plId: null, cache: {}, idx: {} }, XNET = {}, xSeq = 0;
@@ -4449,6 +4518,9 @@
           dlog('list read from the device in ' + (Date.now() - t0) + ' ms');
           if (S.screen === 'home') renderHome();
           setTimeout(bgRefresh, 45000);
+          homeRowsSoon();
+          var hk = ''; try { hk = window.AndroidApp && AndroidApp.takeHomeOpen ? AndroidApp.takeHomeOpen() : ''; } catch (e) { hk = ''; }
+          if (hk) setTimeout(function () { openFromHome(hk); }, 300);
         }, function (e) { S.loadingData = false; dlog('READ FAILED ' + (e && e.stack || e)); if (S.screen === 'home') renderHome(); });
       } else S.dataP = Promise.resolve();
       return null;

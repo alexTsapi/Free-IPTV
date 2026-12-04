@@ -84,6 +84,9 @@ public class VlcPlayerActivity extends Activity {
     private final ArrayList<String> subLangs = new ArrayList<>();
     // what to search online for this film / episode (Podnapisi.net – free, no key)
     private String subQ = "", subYear = "", subLangsQ = "el,en";
+    private boolean afr = true, passOn = false;         // 🎞 frame rate matching · 🔊 Dolby passthrough
+    private double afrFps = 0;
+    private int afrTries = 0;
     private String autoSubLang = "";          // 💬 find subtitles in this language by itself, in the background
     private boolean autoSubsDone = false;
     private final ArrayList<String> subAlts = new ArrayList<>();
@@ -128,6 +131,9 @@ public class VlcPlayerActivity extends Activity {
             cacheMs = p.optInt("cacheMs", 0);
             introSec = p.optInt("introSec", 0);
             autoSubLang = p.optString("autoSubs", "");
+            afr = !"off".equals(p.optString("afr", "on"));
+            String pt = p.optString("passthrough", "auto");
+            passOn = "on".equals(pt) || ("auto".equals(pt) && DisplayHelper.hdmiDolby(this));
             JSONObject sq = p.optJSONObject("subq");
             if (sq != null) {
                 subQ = sq.optString("query", "");
@@ -214,6 +220,7 @@ public class VlcPlayerActivity extends Activity {
         args.add("--network-caching=2500");
         args.add("--http-reconnect");
         args.add("--audio-time-stretch");
+        if (passOn) args.add("--spdif");                 // 🔊 Dolby (AC3 / E-AC3) straight to the TV / soundbar
         libVLC = new LibVLC(this, args);
         mp = new MediaPlayer(libVLC);
         mp.attachViews(videoLayout, null, true, false);
@@ -388,7 +395,23 @@ public class VlcPlayerActivity extends Activity {
         return live ? (index + 1) + ".  " + titles.get(index) : titles.get(index);
     }
 
+    // 🎞 the TV follows the frame rate of the video (25 fps football → 50 Hz) – only when it changes
+    private final Runnable afrCheck = new Runnable() {
+        @Override public void run() {
+            if (!afr || mp == null) return;
+            Object vt = call(mp, "getCurrentVideoTrack");
+            double fn = num(field(vt, "frameRateNum")), fd = num(field(vt, "frameRateDen"));
+            double fps = fn > 0 && fd > 0 ? fn / fd : 0;
+            if (fps <= 0) { if (++afrTries < 6) handler.postDelayed(this, 1000); return; }
+            if (Math.abs(fps - afrFps) < 0.01) return;
+            afrFps = fps;
+            float hz = DisplayHelper.matchFrameRate(VlcPlayerActivity.this, fps);
+            if (hz > 0) handler.postDelayed(() -> message(String.format(Locale.US, "🎞 %.3f fps → %.2f Hz", fps, hz).replace(".000 fps", " fps").replace(".00 Hz", " Hz"), 2500), 1500);
+        }
+    };
+
     private void play(int i, long fromMs) {
+        afrTries = 0;
         int old = index;
         index = (i % urls.size() + urls.size()) % urls.size();
         if (live && started && old != index) prevIndex = old;
@@ -420,8 +443,14 @@ public class VlcPlayerActivity extends Activity {
             case MediaPlayer.Event.Buffering:
                 if (e.getBuffering() < 100f) { if (osd.getVisibility() != View.VISIBLE) message(t("loading"), 1500); }
                 break;
+            case MediaPlayer.Event.Vout:
+                handler.removeCallbacks(afrCheck);
+                handler.postDelayed(afrCheck, 400);
+                break;
             case MediaPlayer.Event.Playing:
                 lastGoodAt = System.currentTimeMillis();
+                handler.removeCallbacks(afrCheck);
+                handler.postDelayed(afrCheck, 1200);
                 if (!live && !autoSubsDone && !autoSubLang.isEmpty() && !subQ.isEmpty() && subUrls.isEmpty()) {
                     autoSubsDone = true;
                     autoSubs();                                    // usually found already while the episode was chosen
@@ -905,6 +934,9 @@ public class VlcPlayerActivity extends Activity {
                 String codec = String.valueOf(field(vt, "codec"));
                 if (!"null".equals(codec)) b.append("  ·  ").append(codec);
             }
+            String mode = DisplayHelper.currentMode(this);
+            if (!mode.isEmpty()) { if (b.length() > 0) b.append("\n"); b.append("🖥 ").append(mode).append(afr ? "  ·  🎞 auto" : ""); }
+            if (passOn) b.append("  ·  🔊 Dolby → TV / soundbar");
             Object media = call(mp, "getMedia");
             Object st = call(media, "getStats");
             if (media != null) call(media, "release");
