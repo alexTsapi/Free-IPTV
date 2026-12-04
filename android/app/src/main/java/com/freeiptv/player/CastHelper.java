@@ -86,7 +86,7 @@ public class CastHelper {
 
     public boolean available() { return ok; }
 
-    private static boolean isTv(Context c) {
+    public static boolean isTv(Context c) {
         try {
             UiModeManager um = (UiModeManager) c.getSystemService(Context.UI_MODE_SERVICE);
             if (um != null && um.getCurrentModeType() == Configuration.UI_MODE_TYPE_TELEVISION) return true;

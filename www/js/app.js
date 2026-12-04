@@ -10,7 +10,7 @@
   var CHUNK = /Android|Tizen|Web0S|webOS/i.test(navigator.userAgent) ? 60 : 120, RECENT_LIMIT = 60, SEARCH_LIMIT = 1000;
   var BACK_KEYS = [8, 27, 10009, 461], CH_UP = [33, 427], CH_DOWN = [34, 428];
   // ⚠ raise this with every new APK (same as versionName in android/app/build.gradle) – shown top right
-  var APP_VERSION = '1.23';
+  var APP_VERSION = '1.24';
   var ZAP_WINDOW = 200;
   // in-app update: GitHub releases of this repository (the build publishes the APK there)
   var UPDATE_REPO = 'alexTsapi/Free-IPTV';
@@ -3454,8 +3454,13 @@
   // While connected, everything you start (channel, film, episode, catch-up …) goes to the TV.
   var CAST = { avail: false, devices: [], state: 'none', ps: '', pos: 0, dur: 0, pl: null, err: '', saveT: 0, lastKey: '', lastPos: 0, lastDur: 0 };
   function castOn() { return CAST.state === 'connected' || CAST.state === 'connecting'; }
+  var HANDHELD = null;
+  function handheld() {
+    if (HANDHELD === null) { try { HANDHELD = !!(window.AndroidApp && AndroidApp.deviceKind && AndroidApp.deviceKind() === 'handheld'); } catch (e) { HANDHELD = false; } }
+    return HANDHELD;
+  }
   function castBtns() {
-    var show = CAST.avail && (CAST.devices.length > 0 || CAST.state !== 'none');
+    var show = handheld() || (CAST.avail && (CAST.devices.length > 0 || CAST.state !== 'none'));
     ['home-cast', 'b-cast'].forEach(function (id) {
       var b = $(id); if (!b) return;
       b.classList.toggle('hidden', !show);
@@ -3469,18 +3474,33 @@
         .then(function (v) { if (v === 'stop') castDisconnect(); });
       return;
     }
-    if (!CAST.devices.length) {
-      modal({ title: T('📺 Play on the TV'), text: T('No TV found. The phone and the TV must be on the same Wi-Fi, and the TV must support Google Cast (Chromecast, Google TV, LG, Samsung 2023+).') });
-      return;
-    }
-    modal({ title: T('📺 Play on the TV'), text: T('Choose the TV. Then everything you start plays there – the phone is the remote.'),
-      list: CAST.devices.map(function (d) { return { label: '📺 ' + d.name + (d.desc ? '  · ' + d.desc : ''), value: d.id }; }) })
+    var list = CAST.devices.map(function (d) { return { label: '📺 ' + d.name + (d.desc ? '  · ' + d.desc : '') + '  (Google Cast)', value: d.id }; });
+    list.push({ label: T('🪞 Mirror the whole screen (Smart View / Screen cast)'), value: '#mirror' });
+    modal({ title: T('📺 Play on the TV'),
+      text: CAST.devices.length ? T('Google Cast: the TV plays by itself – best picture, the phone is only the remote. Mirror: the TV shows exactly what is on this screen.')
+        : T('No Google Cast TV found on this Wi-Fi. Use «Mirror» – it works with most Samsung, LG, Sony, Philips … TVs.'),
+      list: list })
       .then(function (id) {
         if (!id) return;
+        if (id === '#mirror') { castMirror(); return; }
         try { AndroidApp.castConnect(id); } catch (e) { return; }
         CAST.state = 'connecting'; CAST.err = ''; castBtns();
         toast(T('Connecting to the TV…'));
       });
+  }
+  // 🪞 the phone's own screen mirroring – the TV shows everything, also the built-in player with subtitles
+  function castMirror() {
+    var opened = '';
+    try { opened = AndroidApp.openMirror ? AndroidApp.openMirror() : ''; } catch (e) { /* */ }
+    var how = T('1. Swipe down twice from the top of the screen.') + '\n' +
+      T('2. Tap «Smart View» (Samsung) or «Screen cast» / «Cast» / «Screen mirroring».') + '\n' +
+      T('3. Choose your TV (on the TV allow it once, if asked).') + '\n' +
+      T('4. Come back here and play – turn the tablet / phone sideways for full screen.');
+    setTimeout(function () {
+      modal({ title: T('🪞 Mirror the screen'),
+        text: (opened ? T('The mirroring screen opened – choose your TV there. Then come back and play.') + '\n\n' + T('If it did not work:') + '\n' : '') + how + '\n\n' +
+          T('TV not in the list? On the TV turn on «Screen mirroring» / «Screen Share» (LG) and keep both on the same Wi-Fi.') });
+    }, opened ? 1200 : 0);
   }
   function castDisconnect() {
     castSavePos(true);
@@ -3617,6 +3637,7 @@
         try { if (p && p.live && p.items) p.items.forEach(function (it) { var e = S.by[it.key]; if (e) it.alts = altsFor(e.c); }); } catch (e) { /* */ }
         return np.apply(Player, arguments);
       };
+      castBtns();
       var pp = Player.play;
       Player.play = function () { kidsStartTrack(); return pp.apply(Player, arguments); };
       if (S.meta.items.length) { showScreen('home'); setTimeout(function () { refreshAccount(false); }, 3000); }

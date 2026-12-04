@@ -6,6 +6,15 @@
     <!-- in-app update: lets the app open Android's installer for a new version (the user still confirms) -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
+    <!-- 🪞 screen mirroring: the app may open the phone's own mirroring screen (Android 11+ must list them) -->
+    <queries>
+        <package android:name="com.samsung.android.smartmirroring" />
+        <package android:name="com.milink.service" />
+        <package android:name="com.huawei.android.airsharing" />
+        <intent><action android:name="android.settings.CAST_SETTINGS" /></intent>
+        <intent><action android:name="android.settings.WIFI_DISPLAY_SETTINGS" /></intent>
+    </queries>
+
     <!-- runs on phones, tablets, Android TV and TV boxes -->
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />

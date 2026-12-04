@@ -333,6 +333,32 @@ public class MainActivity extends Activity {
     /** Methods callable from JavaScript as window.AndroidApp.* */
     private class Bridge {
         // ───── 📺 Google Cast ─────
+        /** "tv" (Android TV, Fire TV, boxes) or "handheld" (phone, tablet) */
+        @JavascriptInterface
+        public String deviceKind() { return CastHelper.isTv(MainActivity.this) ? "tv" : "handheld"; }
+
+        /** 🪞 opens the phone's own screen mirroring (Smart View on Samsung, "Cast screen" on others). Returns what opened, "" = nothing. */
+        @JavascriptInterface
+        public String openMirror() {
+            String[][] tries = {
+                    {"pkg", "com.samsung.android.smartmirroring"},          // Samsung Smart View
+                    {"act", "android.settings.CAST_SETTINGS"},              // Android "Cast screen"
+                    {"act", "android.settings.WIFI_DISPLAY_SETTINGS"},      // older phones (Miracast)
+                    {"pkg", "com.milink.service"},                          // Xiaomi Cast
+                    {"pkg", "com.huawei.android.airsharing"},               // Huawei
+            };
+            for (String[] t : tries) {
+                try {
+                    Intent i = t[0].equals("pkg") ? getPackageManager().getLaunchIntentForPackage(t[1]) : new Intent(t[1]);
+                    if (i == null || i.resolveActivity(getPackageManager()) == null) continue;
+                    i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(i);
+                    return t[1];
+                } catch (Throwable ignored) { }
+            }
+            return "";
+        }
+
         @JavascriptInterface
         public boolean castAvailable() { return cast != null && cast.available(); }
 
