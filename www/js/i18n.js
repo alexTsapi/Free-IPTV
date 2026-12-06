@@ -342,6 +342,10 @@ var I18N = (function () {
   add('✔ your TV / soundbar takes Dolby', '✔ η τηλεόραση / το soundbar παίρνει Dolby', '✔ Fernseher / Soundbar kann Dolby');
   add('TV does not report Dolby → normal sound', 'η τηλεόραση δεν δηλώνει Dolby → κανονικός ήχος', 'Fernseher meldet kein Dolby → normaler Ton');
   add('Not in this playlist any more', 'Δεν υπάρχει πια σε αυτή τη λίστα', 'Nicht mehr in dieser Liste');
+  // ── ⏭ next season · 🗣 dubbed ──
+  add('🗣 Dubbed', '🗣 Μεταγλωττισμένο', '🗣 Synchronisiert');
+  add('⏭ Next season', '⏭ Επόμενη σεζόν', '⏭ Nächste Staffel');
+  add('🎉 Season {0} is over – season {1} starts in {2} s', '🎉 Τέλος η σεζόν {0} – η σεζόν {1} ξεκινάει σε {2} δευτ.', '🎉 Staffel {0} ist zu Ende – Staffel {1} startet in {2} s');
   // ── 📺 Google Cast ──
   add('TV', 'Τηλεόραση', 'Fernseher');
   add('the TV', 'την τηλεόραση', 'dem Fernseher');

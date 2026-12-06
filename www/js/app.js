@@ -30,7 +30,7 @@
   var CHUNK = /Android|Tizen|Web0S|webOS/i.test(navigator.userAgent) ? 60 : 120, RECENT_LIMIT = 60, SEARCH_LIMIT = 1000;
   var BACK_KEYS = [8, 27, 10009, 461], CH_UP = [33, 427], CH_DOWN = [34, 428];
   // ⚠ raise this with every new APK (same as versionName in android/app/build.gradle) – shown top right
-  var APP_VERSION = '1.28';
+  var APP_VERSION = '1.29';
   var ZAP_WINDOW = 200;
   // in-app update: GitHub releases of this repository (the build publishes the APK there)
   var UPDATE_REPO = 'alexTsapi/Free-IPTV';
@@ -2540,7 +2540,8 @@
 
   function fillInfo(c, res, series) {
     var info = res.info || {}, meta = [];
-    S.info = info;
+    S.info = info; S.infoKey = c.key;
+    if (isDubbed(c, null)) meta.push(T('🗣 Dubbed'));
     [['releasedate', ''], ['releaseDate', ''], ['genre', ''], ['duration', '⏱ '], ['rating', '★ ']].forEach(function (k) {
       var v = info[k[0]];
       if (v && String(v) !== '0' && meta.indexOf(k[1] + v) < 0) meta.push(k[1] + v);
@@ -2743,7 +2744,7 @@
       S.vodTitle = ep ? c.name + ' · S' + S.seasons[S.season].season + ' ' + ep.label : c.name;
       addRecent(c);
       if (android) {
-        Player.nativePlay(playPrefs({ live: false, index: 0, startMs: st, items: [{ url: url, title: S.vodTitle, key: pk }], introSec: ep ? introOf(c) : 0,
+        Player.nativePlay(playPrefs({ live: false, index: 0, startMs: st, items: [{ url: url, title: S.vodTitle, key: pk }], introSec: ep ? introOf(c) : 0, dubbed: isDubbed(c, ep),
           subs: S.subFor && S.subFor[pk] ? [S.subFor[pk]] : [], subq: subQuery(c, ep) }));
         return;
       }
@@ -2826,9 +2827,28 @@
   // 💬 films / episodes: find subtitles by themselves in the background (on unless switched off)
   // the app already searches while you choose: the player then finds the subtitles ready
   var pfT = null;
+  // 🗣 already spoken in the subtitle language (Greek-dubbed cartoons …) → no subtitles are searched
+  var DUB_RE = {
+    el: /μεταγλ|greek[\s._-]*(dub|audio)|\bgr[\s._-]*(dub|audio)\b|\bdub[\s._-]*gr\b|ελληνικ\S*\s+(ήχ|ηχ|φων|μεταγλ)|\bgreek\s+version\b/i,
+    de: /german[\s._-]*(dub|audio)|\bde[\s._-]*dub\b|\bdeutsch\b|synchronfassung|\bdubbed\s+german\b/i,
+    en: /^\b$/
+  };
+  var LANG3 = { el: /^(el|gr|gre|ell|greek|ελλ)/i, de: /^(de|ger|deu|german)/i, en: /^(en|eng|english)/i };
+  function isDubbed(c, ep) {
+    var lang = autoSubLang() || (I18N.lang() === 'el' ? 'el' : '');
+    var re = DUB_RE[lang];
+    if (!re || !c) return false;
+    var e = S.by[c.key], txt = [c.name, ep && ep.label, e && gname(e.g)].join(' | ');
+    if (re.test(txt)) return true;
+    // the provider says which language the sound is
+    var a = S.infoKey === c.key && S.info && S.info.audio;
+    var al = a && ((a.tags && a.tags.language) || a.language);
+    return !!(al && LANG3[lang] && LANG3[lang].test(String(al)));
+  }
   function prefetchSubs(c, ep, now) {
     var lang = autoSubLang();
     if (!lang || !c || !(window.AndroidApp && AndroidApp.prefetchSubs)) return;
+    if (isDubbed(c, ep)) return;
     clearTimeout(pfT);
     var go = function () {
       try { var q = subQuery(c, ep); q.lang = lang; AndroidApp.prefetchSubs(JSON.stringify(q)); } catch (e) { /* older app */ }
@@ -2930,18 +2950,34 @@
   var nextT = null;
   function offerNext() {
     if (settings().autoNext === 'off') return;
-    var n = nextEpisode(), x = S.epCtx;
-    if (!n) return;
+    var x = S.epCtx;
+    if (!x) return;
+    var n = nextEpisode();
+    if (n) { askNext(x, n); return; }
+    // the list we have ends here (e.g. started from «Continue watching», or a new season came out) → ask the server
+    var src = source(), cur = x.seasons[x.si] && x.seasons[x.si].episodes[x.i];
+    if (!src || src.type !== 'xtream' || !x.c.series_id || !cur) return;
+    Core.xtSeriesInfo(src, x.c.series_id).then(function (r) {
+      var seasons = r.seasons || [], si = -1, i = -1;
+      seasons.forEach(function (s, a) { s.episodes.forEach(function (e, b) { if (e.id === cur.id) { si = a; i = b; } }); });
+      if (si < 0) return;
+      S.epCtx = { c: x.c, seasons: seasons, si: si, i: i };
+      var m = nextEpisode();
+      if (m) askNext(S.epCtx, m);
+    }, function () { /* no internet – nothing to offer */ });
+  }
+  function askNext(x, n) {
     var ep = x.seasons[n.si].episodes[n.i], name = 'S' + x.seasons[n.si].season + ' ' + ep.label, left = 10;
-    var txt = function () { return T('Next episode starts in {0} s', left) + '\n' + name; };
+    var newSeason = n.si !== x.si;
+    var txt = function () { return (newSeason ? T('🎉 Season {0} is over – season {1} starts in {2} s', x.seasons[x.si].season, x.seasons[n.si].season, left) : T('Next episode starts in {0} s', left)) + '\n' + name; };
     clearInterval(nextT);
-    modal({ title: T('⏭ Next episode'), text: txt(), buttons: [{ label: T('▶ Play now'), value: 'go', primary: true }, { label: T('Cancel'), value: null }] })
+    modal({ title: newSeason ? T('⏭ Next season') : T('⏭ Next episode'), text: txt(), buttons: [{ label: T('▶ Play now'), value: 'go', primary: true }, { label: T('Cancel'), value: null }] })
       .then(function (v) {
         clearInterval(nextT); nextT = null;
         if (v !== 'go') return;
         S.selected = x.c; S.seasons = x.seasons; S.season = n.si; S.epIdx = n.i;
         if (S.screen === 'browse' && $('i-title').textContent === x.c.name) renderEpisodes(n.si);
-        playVod(x.c, ep, 'start');
+        playVod(x.c, ep, S.data.positions[x.c.key + '|' + ep.id] ? 'resume' : 'start');
       });
     nextT = setInterval(function () {
       left--;
@@ -3604,14 +3640,14 @@
         }
       } else {
         var p = S.data.positions;
-        if (r.key && nearEnd(r.pos, r.dur)) markWatched(r.key);
+        if (r.key && (r.ended || nearEnd(r.pos, r.dur))) markWatched(r.key);
         if (r.pos > 60000 && (r.dur <= 0 || r.pos < r.dur - 120000)) p[r.key] = r.pos; else delete p[r.key];
         cwPos(r.key, p[r.key] || 0, r.dur, nearEnd(r.pos, r.dur));
         if (S.screen === 'home') renderCW();
         if (S.seasons && S.seasons.length && S.screen === 'browse') renderEpisodes(S.season || 0);
         saveData();
         S.kind = 'vod-done'; closePlayer();
-        if (S.epCtx && r.key && nearEnd(r.pos, r.dur)) offerNext();
+        if (S.epCtx && r.key && (r.ended || nearEnd(r.pos, r.dur))) offerNext();
       }
     },
     _key: handleKey, _state: S, _t: { checkReminders: checkReminders, epCheck: epCheck, buildLog: function () { return buildLog(); }, dlog: dlog }

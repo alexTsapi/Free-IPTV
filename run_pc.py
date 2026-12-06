@@ -657,6 +657,7 @@ class PlayerWindow(QWidget):
         self.setStyleSheet("QWidget#player { background:#000; }")
         self.setFocusPolicy(Qt.StrongFocus)
         self.L = LABELS.get(payload.get("lang"), LABELS["en"])
+        self.payload_lang = payload.get("lang") or "en"
         self.inst = instance
         self.items = payload.get("items") or []
         self.index = max(0, min(int(payload.get("index") or 0), len(self.items) - 1))
@@ -670,6 +671,8 @@ class PlayerWindow(QWidget):
         self.subs = [x for x in (payload.get("subs") or []) if isinstance(x, dict) and x.get("url")]
         self.subq = payload.get("subq") or None          # what to search online for this film / episode
         self.auto_sub_lang = payload.get("autoSubs") or ""   # 💬 find subtitles in the background
+        self.dubbed = bool(payload.get("dubbed"))            # 🗣 already spoken in the subtitle language
+        self.ended_all = False
         self.auto_done = False
         self.sub_urls = [x.get("url") for x in self.subs]
         self.done = False
@@ -1012,6 +1015,9 @@ class PlayerWindow(QWidget):
     def _auto_subs(self):
         if self.done:
             return
+        if self.dubbed:
+            self.osd("🗣 " + {"el": "Μεταγλωττισμένο στη γλώσσα σου – δεν χρειάζονται υπότιτλοι", "de": "In deiner Sprache synchronisiert – keine Untertitel nötig"}.get(self.payload_lang, "Dubbed in your language – no subtitles needed"), 5000)
+            return
         q, lang = self.subq or {}, self.auto_sub_lang
         key = self._cur_key()
         cached = Path(tempfile.gettempdir()) / ("freeiptv-auto-%x.srt" % (hash(key + lang) & 0xffffffff))
@@ -1274,6 +1280,7 @@ class PlayerWindow(QWidget):
             self.osd(self.L["err"], 8000)
             self.show_bar()
         elif what == "end" and not self.live:
+            self.ended_all = True
             QTimer.singleShot(0, self.close)
         elif what == "end" and self.live:
             self.try_backup()
@@ -1367,7 +1374,8 @@ class PlayerWindow(QWidget):
             dur = self.mp.get_length()
             res = {"live": self.live, "index": self.index,
                    "key": self.items[self.index].get("key", "") if self.items else "",
-                   "pos": max(0, self.mp.get_time()), "dur": dur if dur and dur > 0 else -1}
+                   "pos": dur if self.ended_all and dur and dur > 0 else max(0, self.mp.get_time()), "dur": dur if dur and dur > 0 else -1,
+                   "ended": self.ended_all}
             self.close_second()
             self.mp.stop()
             self.mp.release()

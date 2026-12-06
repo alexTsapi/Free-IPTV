@@ -84,6 +84,7 @@ public class VlcPlayerActivity extends Activity {
     private final ArrayList<String> subLangs = new ArrayList<>();
     // what to search online for this film / episode (Podnapisi.net – free, no key)
     private String subQ = "", subYear = "", subLangsQ = "el,en";
+    private boolean endedAll = false, dubbed = false;   // ⏭ played to the end · 🗣 already spoken in the subtitle language
     private boolean afr = true, passOn = false;         // 🎞 frame rate matching · 🔊 Dolby passthrough
     private double afrFps = 0;
     private int afrTries = 0;
@@ -101,15 +102,15 @@ public class VlcPlayerActivity extends Activity {
         String[][] el = {{"audio", "🎧 Ήχος"}, {"subs", "💬 Υπότιτλοι"}, {"off", "Κλειστό"}, {"none", "Δεν υπάρχουν"},
                 {"loading", "Φόρτωση…"}, {"error", "⚠ Αυτή η ροή δεν παίζει\n(εκτός λειτουργίας ή όριο συνδέσεων)"}, {"close", "✕ Κλείσιμο"},
                 {"noprev", "Δεν υπάρχει προηγούμενο κανάλι"}, {"backup", "⚠ Το κανάλι δεν απαντά – δοκιμάζω εφεδρική πηγή"}, {"info", "ℹ Σήμα"}, {"multi", "▣ 2 κανάλια"}, {"pick2", "Δεύτερο κανάλι"}, {"multihelp", "◀ ▶ αλλάζει ποιο ακούγεται · ▲▼ αλλάζει κανάλι · BACK κλείνει το δεύτερο"},
-                {"online", "🌐 Αναζήτηση υποτίτλων στο internet"}, {"autosub", "Υπότιτλοι μπήκαν αυτόματα"}, {"autosearch", "Ψάχνω υπότιτλους…"}, {"autonone", "Δεν βρέθηκαν υπότιτλοι"}, {"autoown", "Το βίντεο έχει ήδη υπότιτλους στη γλώσσα σου"}, {"sync", "⏱ Συγχρονισμός υποτίτλων"}, {"later", "Αργότερα"}, {"earlier", "Νωρίτερα"}, {"reset", "Μηδενισμός"}, {"fixed", "διορθώθηκε αυτόματα ο χρόνος"}, {"searching", "🌐 Ψάχνω υπότιτλους…"}, {"notfound", "Δεν βρέθηκαν υπότιτλοι στο internet"}};
+                {"online", "🌐 Αναζήτηση υποτίτλων στο internet"}, {"autosub", "Υπότιτλοι μπήκαν αυτόματα"}, {"autosearch", "Ψάχνω υπότιτλους…"}, {"autonone", "Δεν βρέθηκαν υπότιτλοι"}, {"dubbed", "Μεταγλωττισμένο στη γλώσσα σου – δεν χρειάζονται υπότιτλοι"}, {"autoown", "Το βίντεο έχει ήδη υπότιτλους στη γλώσσα σου"}, {"sync", "⏱ Συγχρονισμός υποτίτλων"}, {"later", "Αργότερα"}, {"earlier", "Νωρίτερα"}, {"reset", "Μηδενισμός"}, {"fixed", "διορθώθηκε αυτόματα ο χρόνος"}, {"searching", "🌐 Ψάχνω υπότιτλους…"}, {"notfound", "Δεν βρέθηκαν υπότιτλοι στο internet"}};
         String[][] de = {{"audio", "🎧 Ton"}, {"subs", "💬 Untertitel"}, {"off", "Aus"}, {"none", "Keine Spuren"},
                 {"loading", "Wird geladen…"}, {"error", "⚠ Dieser Stream kann nicht abgespielt werden\n(offline oder Verbindungslimit erreicht)"}, {"close", "✕ Schließen"},
                 {"noprev", "Kein vorheriger Sender"}, {"backup", "⚠ Sender antwortet nicht – versuche Ersatzquelle"}, {"info", "ℹ Signal"}, {"multi", "▣ 2 Sender"}, {"pick2", "Zweiter Sender"}, {"multihelp", "◀ ▶ wählt den Ton · ▲▼ wechselt Sender · BACK schließt den zweiten"},
-                {"online", "🌐 Untertitel im Internet suchen"}, {"autosub", "Untertitel automatisch eingeschaltet"}, {"autosearch", "Suche Untertitel…"}, {"autonone", "Keine Untertitel gefunden"}, {"autoown", "Das Video hat schon Untertitel in deiner Sprache"}, {"sync", "⏱ Untertitel synchronisieren"}, {"later", "Später"}, {"earlier", "Früher"}, {"reset", "Zurücksetzen"}, {"fixed", "Timing automatisch korrigiert"}, {"searching", "🌐 Suche Untertitel…"}, {"notfound", "Keine Untertitel im Internet gefunden"}};
+                {"online", "🌐 Untertitel im Internet suchen"}, {"autosub", "Untertitel automatisch eingeschaltet"}, {"autosearch", "Suche Untertitel…"}, {"autonone", "Keine Untertitel gefunden"}, {"dubbed", "In deiner Sprache synchronisiert – keine Untertitel nötig"}, {"autoown", "Das Video hat schon Untertitel in deiner Sprache"}, {"sync", "⏱ Untertitel synchronisieren"}, {"later", "Später"}, {"earlier", "Früher"}, {"reset", "Zurücksetzen"}, {"fixed", "Timing automatisch korrigiert"}, {"searching", "🌐 Suche Untertitel…"}, {"notfound", "Keine Untertitel im Internet gefunden"}};
         String[][] en = {{"audio", "🎧 Audio"}, {"subs", "💬 Subtitles"}, {"off", "Off"}, {"none", "No tracks"},
                 {"loading", "Loading…"}, {"error", "⚠ This stream could not be played\n(offline, or account limit reached)"}, {"close", "✕ Close"},
                 {"noprev", "No previous channel"}, {"backup", "⚠ Channel not answering – trying a backup source"}, {"info", "ℹ Signal"}, {"multi", "▣ 2 channels"}, {"pick2", "Second channel"}, {"multihelp", "◀ ▶ picks the sound · ▲▼ changes channel · BACK closes the second"},
-                {"online", "🌐 Search subtitles on the internet"}, {"autosub", "Subtitles switched on automatically"}, {"autosearch", "Looking for subtitles…"}, {"autonone", "No subtitles found"}, {"autoown", "The video already has subtitles in your language"}, {"sync", "⏱ Subtitle timing"}, {"later", "Later"}, {"earlier", "Earlier"}, {"reset", "Reset"}, {"fixed", "timing fixed automatically"}, {"searching", "🌐 Searching subtitles…"}, {"notfound", "No subtitles found on the internet"}};
+                {"online", "🌐 Search subtitles on the internet"}, {"autosub", "Subtitles switched on automatically"}, {"autosearch", "Looking for subtitles…"}, {"autonone", "No subtitles found"}, {"dubbed", "Dubbed in your language – no subtitles needed"}, {"autoown", "The video already has subtitles in your language"}, {"sync", "⏱ Subtitle timing"}, {"later", "Later"}, {"earlier", "Earlier"}, {"reset", "Reset"}, {"fixed", "timing fixed automatically"}, {"searching", "🌐 Searching subtitles…"}, {"notfound", "No subtitles found on the internet"}};
         String[][] d = "el".equals(lang) ? el : "de".equals(lang) ? de : en;
         for (String[] p : d) if (p[0].equals(key)) return p[1];
         return key;
@@ -131,6 +132,7 @@ public class VlcPlayerActivity extends Activity {
             cacheMs = p.optInt("cacheMs", 0);
             introSec = p.optInt("introSec", 0);
             autoSubLang = p.optString("autoSubs", "");
+            dubbed = p.optBoolean("dubbed");
             afr = !"off".equals(p.optString("afr", "on"));
             String pt = p.optString("passthrough", "auto");
             passOn = "on".equals(pt) || ("auto".equals(pt) && DisplayHelper.hdmiDolby(this));
@@ -229,7 +231,7 @@ public class VlcPlayerActivity extends Activity {
         play(index, startMs);
         handler.post(ticker);
         // 💬 start looking for subtitles together with the picture (not after it)
-        if (!live && !autoSubLang.isEmpty() && !subQ.isEmpty() && subUrls.isEmpty()) {
+        if (!live && !dubbed && !autoSubLang.isEmpty() && !subQ.isEmpty() && subUrls.isEmpty()) {
             List<String> nm = new ArrayList<>();
             nm.add(subQ);
             nm.addAll(subAlts);
@@ -453,7 +455,12 @@ public class VlcPlayerActivity extends Activity {
                 handler.postDelayed(afrCheck, 1200);
                 if (!live && !autoSubsDone && !autoSubLang.isEmpty() && !subQ.isEmpty() && subUrls.isEmpty()) {
                     autoSubsDone = true;
-                    autoSubs();                                    // usually found already while the episode was chosen
+                    // 🗣 dubbed in my language (name / category, or the sound track itself) → no subtitles needed
+                    handler.postDelayed(() -> {
+                        if (finished) return;
+                        if (dubbed || speaks(autoSubLang)) subMsg("🗣 " + t("dubbed"), 5000);
+                        else autoSubs();                           // usually found already while the episode was chosen
+                    }, dubbed ? 0 : 1500);
                 }
                 handler.removeCallbacks(hideOsd);
                 handler.postDelayed(hideOsd, 2500);
@@ -462,7 +469,7 @@ public class VlcPlayerActivity extends Activity {
                 if (!tryOtherFormat() && !tryBackup()) { message(t("error"), 9000); showBar(); }
                 break;
             case MediaPlayer.Event.EndReached:
-                if (!live) finishWithResult();
+                if (!live) { endedAll = true; finishWithResult(); }
                 else if (!tryOtherFormat() && !tryBackup()) message(t("error"), 9000);
                 break;
             default:
@@ -510,6 +517,23 @@ public class VlcPlayerActivity extends Activity {
                 String n = String.valueOf(d.name).toLowerCase(Locale.ROOT);
                 for (String c : codes) if (c.length() >= 3 ? n.contains(c) : n.matches(".*\\b" + c + "\\b.*")) return true;
                 if ("el".equals(lang) && n.contains("ελλην")) return true;
+            }
+        } catch (Throwable ignored) { }
+        return false;
+    }
+
+    /** the sound track that plays is in this language – e.g. a Greek-dubbed cartoon */
+    private boolean speaks(String lang) {
+        try {
+            MediaPlayer.TrackDescription[] tr = mp.getAudioTracks();
+            if (tr == null) return false;
+            int cur = mp.getAudioTrack();
+            String[] codes = langCodes(lang).split(",");
+            for (MediaPlayer.TrackDescription d : tr) {
+                if (d.id < 0 || d.id != cur) continue;
+                String n = String.valueOf(d.name).toLowerCase(Locale.ROOT);
+                for (String c : codes) if (c.length() >= 3 ? n.contains(c) : n.matches(".*\\b" + c + "\\b.*")) return true;
+                if ("el".equals(lang) && (n.contains("ελλην") || n.contains("μεταγλ"))) return true;
             }
         } catch (Throwable ignored) { }
         return false;
@@ -1044,8 +1068,9 @@ public class VlcPlayerActivity extends Activity {
             r.put("live", live);
             r.put("index", index);
             r.put("key", index < keys.size() ? keys.get(index) : "");
-            r.put("pos", mp != null ? Math.max(0, mp.getTime()) : 0);
+            r.put("pos", endedAll && len > 0 ? len : mp != null ? Math.max(0, mp.getTime()) : 0);
             r.put("dur", len > 0 ? len : -1);
+            r.put("ended", endedAll);                     // ⏭ played to the end → the next episode (also of the next season)
             Intent data = new Intent();
             data.putExtra("result", r.toString());
             setResult(RESULT_OK, data);
