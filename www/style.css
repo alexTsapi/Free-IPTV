@@ -640,3 +640,27 @@ body.theme-light .eps .li.epc { background: #fff; }
 }
 .srow.tabhide { display: none; }
 .hero.noimg { height: clamp(11rem, 26vh, 18rem); }
+/* 2.1 · 🧹 Continue watching: clean-up button, ✕ on cards, second hero button */
+.cw-title { display: flex; align-items: center; gap: 1rem; }
+.cw-edit { font-size: 0.85rem; padding: 0.3rem 0.8rem; font-weight: 600; }
+.cw { position: relative; }
+.cw-x { position: absolute; top: 0.35rem; right: 0.35rem; width: 2rem; height: 2rem; border-radius: 50%; background: rgba(0,0,0,0.72); color: #fff; font-size: 1rem; display: none; align-items: center; justify-content: center; cursor: pointer; z-index: 2; }
+body.touchy .cw-x { display: flex; }
+.hbtns { display: flex; gap: 0.8rem; flex-wrap: wrap; }
+/* 2.1 · 📰 What's new / ℹ️ About */
+.app-ver { cursor: pointer; }
+.news { max-height: 58vh; overflow-y: auto; text-align: left; padding-right: 0.5rem; }
+.news .nv-h { font-weight: 800; font-size: 1.15rem; color: #8fb8ff; margin: 0.9rem 0 0.4rem; display: flex; gap: 0.8rem; align-items: baseline; }
+.news .nv-h:first-child { margin-top: 0; }
+.news .nv-h span { font-size: 0.85rem; font-weight: 500; color: #8d97ab; }
+.news ul { margin: 0; padding-left: 1.3rem; }
+.news li { margin: 0.35rem 0; line-height: 1.4; }
+.news-by, .wz-by { color: #8d97ab; font-size: 0.9rem; margin-top: 1rem; }
+.wz-by { margin: -0.4rem 0 1rem; }
+.about { text-align: center; padding: 0.5rem 0 0.2rem; }
+.about .ab-logo { font-size: 3rem; color: #2f6fed; }
+.about .ab-n { font-size: 1.6rem; font-weight: 800; margin-top: 0.3rem; }
+.about .ab-v { color: #8d97ab; margin-top: 0.2rem; }
+.about .ab-by { font-size: 1.2rem; font-weight: 700; margin-top: 1rem; }
+.about .ab-t { color: #8d97ab; margin-top: 0.6rem; }
+body.theme-light .news .nv-h { color: #2f6fed; }

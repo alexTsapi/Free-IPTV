@@ -30,7 +30,36 @@
   var CHUNK = /Android|Tizen|Web0S|webOS/i.test(navigator.userAgent) ? 60 : 120, RECENT_LIMIT = 60, SEARCH_LIMIT = 1000;
   var BACK_KEYS = [8, 27, 10009, 461], CH_UP = [33, 427], CH_DOWN = [34, 428];
   // ⚠ raise this with every new APK (same as versionName in android/app/build.gradle) – shown top right
-  var APP_VERSION = '2.0';
+  var APP_VERSION = '2.2';
+  var APP_AUTHOR = 'Alexandros Tsapournias';
+  /** 📰 What's new – newest first. Every line is English and is translated through i18n.js */
+  var CHANGES = [
+    { v: '2.2', d: '06.12.2026', items: [
+      '📰 New: this «What\'s new» window after every update, and «About» in the settings'] },
+    { v: '2.1', d: '06.12.2026', items: [
+      '🧹 «Continue watching»: new «Clean up» button – remove one by one or everything',
+      '✓ «Finished – remove» button on the big card at the top',
+      '✕ on every card on phones, tablets and PC',
+      '🔧 Fixed: films stopped during the credits no longer stay in «Continue watching»'] },
+    { v: '2.0', d: '06.12.2026', items: [
+      '🏠 New home like Netflix: big card at the top and rows (your channels, my teams, my list, new films and series)',
+      '☰ Menu on the left on TVs, bar at the bottom on phones',
+      '📺 Channel list over the picture: press OK while watching Live TV – logo, what is on now and next',
+      '🎬 Films and series fill the screen with a big picture, season tabs and episode cards',
+      '👆 Phone gestures in the player: brightness, volume, ±10 s, change channel, pinch to fill the screen',
+      '📱 Tablets: list and details side by side',
+      '⚙ Settings in tabs',
+      '👋 Welcome steps on the first start',
+      '👤 Profiles with a face and their own PIN, favorites and «Continue watching»'] },
+    { v: '1.x', d: '', items: [
+      '📡 Google Cast and screen mirroring from phones and tablets to the TV',
+      '⚽ My teams: finds the matches of your teams in the channels',
+      '🔖 My list, 🆕 new episodes and 🎞 trailers',
+      '📅 Full TV guide (also XMLTV), 🎞 frame rate matching and Dolby passthrough',
+      '⏭ Series continue by themselves to the next episode and season',
+      '🇬🇷 Dubbed films are recognised – no subtitle search needed',
+      '🏠 Android TV home screen channels'] }
+  ];
   var ZAP_WINDOW = 200;
   // in-app update: GitHub releases of this repository (the build publishes the APK there)
   var UPDATE_REPO = 'alexTsapi/Free-IPTV';
@@ -1722,6 +1751,7 @@
   function renderSettings() {
     var cp = curProfile();
     $('v-update').textContent = 'v' + APP_VERSION;
+    if ($('v-about')) $('v-about').textContent = 'v' + APP_VERSION + ' · ' + APP_AUTHOR;
     $('v-prof').textContent = profiles().length > 1 ? profAv(cp) + ' ' + profName(cp) + ' · ' + T('{0} profiles', profiles().length) : T('Off');
     var f = settings().liveFormat;
     $('v-format').textContent = f === 'auto' ? T('Auto ({0})', autoFormat()) : f.toUpperCase();
@@ -2534,17 +2564,28 @@
   function cwPos(pk, pos, dur, done) {
     var i = cwFind(pk);
     if (i < 0) return;
-    if (done || !(pos > 60000)) { S.data.cw.splice(i, 1); return; }
+    if (done || cwDone(pos, dur) || !(pos > 60000)) { S.data.cw.splice(i, 1); return; }
     S.data.cw[i].pos = pos; S.data.cw[i].dur = dur > 0 ? dur : S.data.cw[i].dur; S.data.cw[i].t = Date.now();
   }
+  /** seen to the end: the last 8 % or, for films, the last 6 minutes (credits) */
+  function cwDone(pos, dur) { return dur > 0 && (pos >= dur * 0.92 || (dur > 3600000 && dur - pos < 360000)); }
+  function cwClean() {
+    if (!S.data || !S.data.cw) return;
+    var n = S.data.cw.length;
+    S.data.cw = S.data.cw.filter(function (x) { return !cwDone(x.pos, x.dur); });
+    if (S.data.cw.length !== n) saveData();
+  }
   function renderCW() {
+    cwClean();
     var box = $('home-cw'), l = cwList().filter(function (x) { var e = S.by[x.key]; return !e || allowed(e); });
     document.body.classList.toggle('has-cw', l.length > 0);
     if (!l.length) { box.innerHTML = ''; return; }
-    box.innerHTML = '<div class="cw-title">' + esc(T('⏯ Continue watching')) + '</div><div class="cw-row">' + l.map(function (x) {
+    box.innerHTML = '<div class="cw-title">' + esc(T('⏯ Continue watching')) +
+      '<span class="btn cw-edit" data-f data-zone="cwe" data-act="cw-edit">' + esc(T('🧹 Clean up')) + '</span></div><div class="cw-row">' + l.map(function (x) {
       var pct = x.dur > 0 ? Math.min(100, Math.round(100 * x.pos / x.dur)) : 0;
       return '<div class="cw" data-f data-zone="cw" data-act="cw" data-arg="' + esc(x.pk) + '"><div class="cw-img">' +
-        (x.img ? '<img src="' + esc(x.img) + '" alt="">' : '🎬') + '<div class="cw-bar"><i style="width:' + pct + '%"></i></div></div>' +
+        (x.img ? '<img src="' + esc(x.img) + '" alt="">' : '🎬') + '<div class="cw-bar"><i style="width:' + pct + '%"></i></div>' +
+        '<span class="cw-x" data-act="cw-x" data-arg="' + esc(x.pk) + '" title="' + esc(T('✕ Remove from the row')) + '">✕</span></div>' +
         '<div class="cw-n">' + esc(x.name) + '</div><div class="cw-s">' + esc((x.ep ? 'S' + x.ep.season + ' · ' + x.ep.label + ' · ' : '') + fmt(x.pos)) + '</div></div>';
     }).join('') + '</div>';
   }
@@ -2566,10 +2607,38 @@
       Core.xtSeriesInfo(src, x.series_id).then(function (r) { go(r.seasons); }, function () { go([]); });
     } else go([]);
   }
-  function cwRemove(pk) {
+  function cwRemove(pk, keepFocus) {
     var i = cwFind(pk); if (i < 0) return;
-    S.data.cw.splice(i, 1); saveData(); renderCW();
-    Nav.reset($('s-home').querySelector('[data-act="cw"]') || $('s-home').querySelector('[data-act="section"]'));
+    var x = S.data.cw.splice(i, 1)[0];
+    if (x && S.data.positions) delete S.data.positions[pk];            // next time it starts from the beginning
+    saveData(); renderCW(); renderHero();
+    toast('✕ ' + x.name);
+    if (!keepFocus && S.screen === 'home') Nav.reset($('s-home').querySelector('[data-act="cw"]') || $('home-hero').querySelector('[data-f]') || $('s-home').querySelector('[data-act="section"]'));
+  }
+  /** 🧹 one list with everything in «Continue watching»: pick what goes, or clear all */
+  function cwEdit(focus) {
+    var l = cwList();
+    if (!l.length) { renderCW(); return; }
+    var list = l.map(function (x) {
+      var pct = x.dur > 0 ? ' · ' + Math.min(100, Math.round(100 * x.pos / x.dur)) + '%' : '';
+      return { label: '✕  ' + x.name + (x.ep ? '  · S' + x.ep.season + ' ' + x.ep.label : '') + '  · ' + fmt(x.pos) + pct, value: x.pk };
+    });
+    list.push({ label: T('🗑 Remove everything ({0})', l.length), value: '__all' });
+    modal({ title: T('🧹 Clean up «Continue watching»'), text: T('Pick what you have finished or don\'t want to see again.'), list: list, focus: Math.min(focus || 0, list.length - 1),
+      buttons: [{ label: T('Done'), value: null }] }).then(function (v) {
+      if (!v) return;
+      if (v === '__all') {
+        confirmBox(T('🗑 Remove everything ({0})', l.length), T('⏯ Continue watching'), T('Delete')).then(function (ok) {
+          if (!ok) { cwEdit(); return; }
+          S.data.cw = []; saveData(); renderCW(); renderHero(); toast(T('🧹 Done'));
+          if (S.screen === 'home') Nav.reset($('home-hero').querySelector('[data-f]') || $('s-home').querySelector('[data-act="section"]'));
+        });
+        return;
+      }
+      var at = cwFind(v);
+      cwRemove(v, true);
+      if (cwList().length) cwEdit(at); else if (S.screen === 'home') Nav.reset($('home-hero').querySelector('[data-f]') || $('s-home').querySelector('[data-act="section"]'));
+    });
   }
 
   function addRecent(c) {
@@ -3567,6 +3636,8 @@
       case 'set-teams': teamsMenu(); break;
       case 'set-xmltv': xmltvMenu(); break;
       case 'set-log': logMenu(); break;
+      case 'set-news': whatsNew(null); break;
+      case 'set-about': aboutBox(); break;
       case 'nav-more': navMore(); break;
       case 'hc': homeCard(arg, el); break;
       case 'hero': heroGo(arg); break;
@@ -3576,6 +3647,8 @@
       case 'i-intro': cycleIntro(); break;
       case 'filter': filterMenu(); break;
       case 'cw': cwPlay(arg); break;
+      case 'cw-x': cwRemove(arg); break;
+      case 'cw-edit': cwEdit(); break;
       case 'set-check': checkChannels(); break;
       case 'guide': openGuide(); break;
       case 'gsearch': globalSearch(); break;
@@ -3796,11 +3869,48 @@
       el.classList.toggle('on', k === on || (k === 'more' && /guide|settings|playlists/.test(on)));
     });
   }
+  function verNewer(a, b) {           // is version a newer than b? ('2.1' > '2.0', '2.10' > '2.9')
+    var x = String(a).split('.'), y = String(b || '0').split('.');
+    for (var i = 0; i < Math.max(x.length, y.length); i++) { var p = +x[i] || 0, q = +y[i] || 0; if (p !== q) return p > q; }
+    return false;
+  }
+  /** 📰 What's new: only what came since the version seen last time, or the whole history */
+  function whatsNew(sinceVer) {
+    var list = CHANGES.filter(function (c) { return !sinceVer || (c.v !== '1.x' && verNewer(c.v, sinceVer)); });
+    if (!list.length) list = CHANGES.slice(0, 1);
+    var html = '<div class="news">' + list.map(function (c) {
+      return '<div class="nv-h">' + (c.v === '1.x' ? esc(T('Earlier versions')) : 'v' + esc(c.v)) + (c.d ? '<span>' + esc(c.d) + '</span>' : '') + '</div><ul>' +
+        c.items.map(function (t) { return '<li>' + esc(T(t)) + '</li>'; }).join('') + '</ul>';
+    }).join('') + '</div><div class="news-by">' + esc(T('Made by {0}', APP_AUTHOR)) + '</div>';
+    return modal({ title: sinceVer ? T('🎉 Updated to v{0} – what\'s new', APP_VERSION) : T('📰 What\'s new'), html: html, wide: true,
+      buttons: sinceVer ? [{ label: T('OK'), value: true, primary: true }, { label: T('📰 Earlier versions'), value: 'all' }] : [{ label: T('OK'), value: true, primary: true }] })
+      .then(function (v) { if (v === 'all') whatsNew(null); });
+  }
+  function aboutBox() {
+    modal({ title: 'ℹ️ ' + T('About'), wide: true,
+      html: '<div class="about"><div class="ab-logo">▶</div><div class="ab-n">Free IPTV Player</div><div class="ab-v">' + esc(T('Version {0}', APP_VERSION)) + '</div>' +
+        '<div class="ab-by">' + esc(T('Made by {0}', APP_AUTHOR)) + '</div><div class="ab-t">' + esc(T('Free – no MAC, no activation, no account.')) + '</div></div>',
+      buttons: [{ label: T('📰 What\'s new'), value: 'news', primary: true }, { label: T('OK'), value: null }] })
+      .then(function (v) { if (v === 'news') whatsNew(null); });
+  }
+  /** after an update: show once what changed (fresh installs just remember the version) */
+  function newsAtStart() {
+    var st = settings(), seen = st.seenVer;
+    if (seen === APP_VERSION) return;
+    if (!seen && !S.meta.items.length) { st.seenVer = APP_VERSION; saveMeta(); return; }
+    var tries = 0;
+    var go = function () {
+      if ((modalOpen() || S.full || S.nativeOn || S.screen === 'welcome') && tries++ < 60) { setTimeout(go, 2000); return; }
+      st.seenVer = APP_VERSION; saveMeta();
+      whatsNew(seen || '2.0');
+    };
+    setTimeout(go, 2500);
+  }
   function navMore() {
     modal({ title: T('More'), list: [
       { label: T('📅 TV guide'), value: 'guide' }, { label: T('⚽ My teams'), value: 'sports' }, { label: T('🔖 My list'), value: 'mylist' },
       { label: T('📋 Playlists'), value: 'playlists' }, { label: T('👤 Who is watching?'), value: 'profile' }, { label: T('🔄 Reload'), value: 'reload' },
-      { label: T('⚙ Settings'), value: 'settings' }] })
+      { label: T('⚙ Settings'), value: 'settings' }, { label: T('📰 What\'s new'), value: 'set-news' }, { label: 'ℹ️ ' + T('About'), value: 'set-about' }] })
       .then(function (v) { if (v) act(v, document.createElement('div')); });
   }
   /** movies / series: when the cursor is in the details they fill the screen (TV, tablets across) */
@@ -3842,7 +3952,8 @@
     box.innerHTML = (h.logo && h.img ? '<img class="hlogo" src="' + esc(h.img) + '" alt="" onerror="this.remove()">' : '') +
       '<div class="hb"><div class="hk">' + esc(h.k) + '</div><div class="ht">' + esc(h.t) + '</div>' + (h.s ? '<div class="hs">' + esc(h.s) + '</div>' : '') +
       (h.pct ? '<div class="hbar"><i style="width:' + h.pct + '%"></i></div>' : '') +
-      '<div class="btn primary" data-f data-zone="hero" data-act="hero" data-arg="' + esc(h.go) + '">' + esc(h.btn) + '</div></div>';
+      '<div class="hbtns"><div class="btn primary" data-f data-zone="hero" data-act="hero" data-arg="' + esc(h.go) + '">' + esc(h.btn) + '</div>' +
+      (h.kind === 'cw' ? '<div class="btn" data-f data-zone="hero" data-act="cw-x" data-arg="' + esc(h.go.slice(3)) + '">' + esc(T('✓ Finished – remove')) + '</div>' : '') + '</div></div>';
   }
   function heroGo(arg) {
     if (!arg) return;
@@ -3933,7 +4044,7 @@
     $('wz-dots').innerHTML = [0, 1, 2].map(function (i) { return '<i class="' + (i === st ? 'on' : '') + '"></i>'; }).join('');
     var opt = function (arg, ic, t, d, on) { return '<div class="wz-opt' + (on ? ' on' : '') + '" data-f data-zone="wz" data-act="wz" data-arg="' + arg + '"><div class="wi">' + ic + '</div><div class="wt">' + esc(t) + '</div>' + (d ? '<div class="wd">' + esc(d) + '</div>' : '') + '</div>'; };
     if (st === 0) {
-      b.push('<h1>▶ Free IPTV Player</h1><div class="wz-s">' + esc(T('Welcome! Free – no MAC, no activation, no account. Choose your language:')) + '</div><div class="wz-grid">');
+      b.push('<h1>▶ Free IPTV Player</h1><div class="wz-by">' + esc(T('Made by {0}', APP_AUTHOR)) + '</div><div class="wz-s">' + esc(T('Welcome! Free – no MAC, no activation, no account. Choose your language:')) + '</div><div class="wz-grid">');
       b.push(opt('lang:el', '🇬🇷', 'Ελληνικά', '', I18N.lang() === 'el'), opt('lang:en', '🇬🇧', 'English', '', I18N.lang() === 'en'), opt('lang:de', '🇩🇪', 'Deutsch', '', I18N.lang() === 'de'));
       b.push('</div>');
     } else if (st === 1) {
@@ -4844,8 +4955,10 @@
   function start() {
     document.body.classList.add(Player.platform);
     if (Player.platform === 'android' || Player.platform === 'tizen' || Player.platform === 'webos') document.body.classList.add('tv-lite');
+    if (handheld() || Player.platform === 'web' || Player.platform === 'pc') document.body.classList.add('touchy');
     Player.init($('player'), $('video'));
     $('app-ver').textContent = 'v' + APP_VERSION;
+    $('app-ver').title = T('Made by {0}', APP_AUTHOR) + ' · ' + T('📰 What\'s new');
     Core.store.get('meta').then(function (m) {
       S.meta = m || { active: null, items: [], settings: {} };
       if (!S.meta.settings) S.meta.settings = {};
@@ -4910,6 +5023,7 @@
       else if (!settings().onboarded) wizardStart();                       // 2.0 · first start: language, look, playlist
       else { showScreen('playlists'); toast(T('Welcome! Add your first playlist.')); }
       if (S.meta.items.length && profiles().length > 1 && settings().askWho !== 'off') setTimeout(function () { whoIsWatching(true); }, 600);
+      newsAtStart();
       setTimeout(function () { if (canUpdate()) checkUpdate(false); }, 8000);
       setInterval(function () { if (canUpdate()) checkUpdate(false); }, 5 * 60 * 1000);     // every 5 minutes – a new version shows up by itself
     })['catch'](function (e) { document.body.innerHTML = '<pre style="color:#fff;padding:2em">Start error: ' + esc(e && e.stack || e) + '</pre>'; });
