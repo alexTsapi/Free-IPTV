@@ -30,7 +30,7 @@
   var CHUNK = /Android|Tizen|Web0S|webOS/i.test(navigator.userAgent) ? 60 : 120, RECENT_LIMIT = 60, SEARCH_LIMIT = 1000;
   var BACK_KEYS = [8, 27, 10009, 461], CH_UP = [33, 427], CH_DOWN = [34, 428];
   // ⚠ raise this with every new APK (same as versionName in android/app/build.gradle) – shown top right
-  var APP_VERSION = '1.29';
+  var APP_VERSION = '2.0';
   var ZAP_WINDOW = 200;
   // in-app update: GitHub releases of this repository (the build publishes the APK there)
   var UPDATE_REPO = 'alexTsapi/Free-IPTV';
@@ -92,11 +92,25 @@
       return o;
     });
   }
+  // 2.0 · every profile has its own favorites, continue watching, my list, watched … (the main profile keeps the old record)
+  var PERSONAL = ['favorites', 'recent', 'positions', 'vod', 'watched', 'cw', 'wl', 'epn'];
+  function personalKey(id) { var p = curProfile(), ps = profiles(); return p && ps.length && p.id !== ps[0].id ? 'st_' + id + '~' + p.id : null; }
+  function applyPersonal(data, pst) {
+    var e = emptyData();
+    PERSONAL.forEach(function (k) { data[k] = pst && pst[k] ? pst[k] : (e[k] !== undefined ? e[k] : null); });
+  }
   function saveData(now) {
     clearTimeout(saveT);
     var id = S.meta.active, data = S.data;
     if (!id || !data) return;
-    var go = function () { Core.store.set('st_' + id, stateOf(data)); };
+    var pk = personalKey(id);
+    var go = function () {
+      if (!pk) { Core.store.set('st_' + id, stateOf(data)); return; }
+      var all = stateOf(data), mine = {};
+      PERSONAL.forEach(function (k) { mine[k] = all[k]; });
+      Core.store.set(pk, mine);
+      Core.store.get('st_' + id).then(function (b) { b = b || {}; b.removed = all.removed; Core.store.set('st_' + id, b); });
+    };
     if (now) go(); else saveT = setTimeout(go, 600);
     homeRowsSoon();
   }
@@ -110,10 +124,12 @@
   }
   function saveMeta() { Core.store.set('meta', S.meta); }
   function loadData(id) {
-    return Promise.all([Core.store.get('pl_' + id), Core.store.get('st_' + id)]).then(function (r) {
+    var pk = personalKey(id);
+    return Promise.all([Core.store.get('pl_' + id), Core.store.get('st_' + id), pk ? Core.store.get(pk) : null]).then(function (r) {
       var d = r[0], st = r[1], data = emptyData();
       if (d) for (var k in d) if (d.hasOwnProperty(k)) data[k] = d[k];          // older versions kept everything here
       if (st) ['favorites', 'recent', 'positions', 'removed', 'vod', 'watched', 'cw', 'visit', 'wl', 'epn'].forEach(function (k) { if (st[k]) data[k] = st[k]; });
+      if (pk) applyPersonal(data, r[2]);
       data.groups.forEach(function (g) { if (!g.section) g.section = 'live'; if (g.locked == null) g.locked = false; if (g.lazy) g.channels = []; });
       lazyLoaded = [];
       S.data = data;
@@ -205,12 +221,18 @@
   var Nav = {
     cur: null, last: {},
     root: function () { return modalOpen() ? $('modal') : $('s-' + S.screen); },
-    cands: function () { return [].slice.call(this.root().querySelectorAll('[data-f]')).filter(visible); },
+    cands: function () {
+      var l = [].slice.call(this.root().querySelectorAll('[data-f]'));
+      if (!modalOpen() && document.body.classList.contains('has-nav')) l = l.concat([].slice.call($('nav').querySelectorAll('[data-f]')));
+      return l.filter(visible);
+    },
     focus: function (el) {
       if (this.cur && this.cur !== el) this.cur.classList.remove('focus');
       this.cur = el || null;
       if (!el) return;
       el.classList.add('focus');
+      document.body.classList.toggle('nav-open', !!el.closest('#nav') && !isMobile());     // the menu opens with its names
+      fullDetail(el);
       var z = el.getAttribute('data-zone');
       if (z) this.last[S.screen + ':' + z] = el;
       ensureVisible(el);
@@ -249,6 +271,22 @@
           }
         }
       }
+      // 2.0 menu: ◀ at the left edge of a screen opens the menu, ▶ from the menu goes back
+      if (c && document.body.classList.contains('has-nav') && !modalOpen() && !isMobile()) {
+        var inNav = !!c.closest('#nav');
+        if (dir === 'left' && !inNav) {
+          var rc = c.getBoundingClientRect(), anyLeft = this.cands().some(function (el) { if (el === c || el.closest('#nav')) return false; var q = el.getBoundingClientRect(); return q.right <= rc.left + 2 && q.bottom > rc.top - rc.height && q.top < rc.bottom + rc.height; });
+          if (!anyLeft) { this.backTo = c; this.focus($('nav').querySelector('.nv.on') || $('nav').querySelector('.nv')); return; }
+        } else if (dir === 'right' && inNav) {
+          var bt = this.backTo && visible(this.backTo) && $('s-' + S.screen).contains(this.backTo) ? this.backTo : null;
+          this.focus(bt || this.cands().filter(function (el) { return !el.closest('#nav'); })[0] || c);
+          return;
+        } else if (inNav && (dir === 'up' || dir === 'down')) {
+          var nvs = [].slice.call($('nav').querySelectorAll('.nv')).filter(visible), ix = nvs.indexOf(c) + (dir === 'down' ? 1 : -1);
+          if (nvs[ix]) this.focus(nvs[ix]);
+          return;
+        }
+      }
       if (c && (dir === 'up' || dir === 'down') && !c.classList.contains('card') && visible(c)) {
         var z0 = c.getAttribute('data-zone'), sib = c;
         do { sib = dir === 'down' ? sib.nextElementSibling : sib.previousElementSibling; }
@@ -280,6 +318,18 @@
   };
 
   function ensureVisible(el) {
+    // rows that scroll sideways (home): keep the card in view
+    var h = el.parentElement;
+    while (h && h !== document.body) {
+      var ox = getComputedStyle(h).overflowX;
+      if ((ox === 'auto' || ox === 'scroll') && h.scrollWidth > h.clientWidth + 2) {
+        var r1 = el.getBoundingClientRect(), r2 = h.getBoundingClientRect(), mg = 24;
+        if (r1.left < r2.left + mg) h.scrollLeft -= (r2.left + mg - r1.left);
+        else if (r1.right > r2.right - mg) h.scrollLeft += (r1.right - (r2.right - mg));
+        break;
+      }
+      h = h.parentElement;
+    }
     var p = el.parentElement;
     while (p && p !== document.body) {
       var oy = getComputedStyle(p).overflowY;
@@ -347,11 +397,12 @@
   function showScreen(name, focusEl) {
     if (name !== 'browse') stopPreview();
     S.screen = name;
-    ['home', 'playlists', 'add', 'browse', 'settings', 'manage', 'guide', 'search'].forEach(function (n) { $('s-' + n).classList.toggle('active', n === name); });
+    ['home', 'playlists', 'add', 'browse', 'settings', 'manage', 'guide', 'search', 'welcome'].forEach(function (n) { $('s-' + n).classList.toggle('active', n === name); });
+    navUpdate();
     if (name === 'home') renderHome();
     if (name === 'playlists') { renderPlaylists(); renderPair(); }
     if (name === 'settings') renderSettings();
-    if (focusEl !== false) Nav.reset(focusEl || Nav.last[name + ':' + (name === 'home' ? 'tiles' : '')]);
+    if (focusEl !== false) Nav.reset(focusEl || (name === 'home' ? Nav.last['home:tiles'] || $('home-hero').querySelector('[data-f]') : Nav.last[name + ':']));
   }
 
   // ⏳ days left on the IPTV subscription + expiry date (top right)
@@ -402,6 +453,8 @@
     $('home-pl').textContent = item ? T('Playlist: {0}', item.name) : T('No playlist yet – open 📋 Playlists');
     renderCW();
     renderMyListBtn();
+    renderHero();
+    renderRows();
     setTimeout(warnExpiry, 1500);
     var cnt = {};
     Object.keys(counts).forEach(function (k) {
@@ -450,7 +503,8 @@
         return '<div class="btn' + (b.primary ? ' primary' : '') + '" data-f data-zone="m" data-act="m-btn" data-i="' + i + '">' + esc(b.label) + '</div>';
       }).join('');
       $('modal').classList.remove('hidden');
-      var first = o.input ? inp : (o.focus != null ? $('m-list').children[o.focus] : null) || $('m-list').firstChild || $('m-btns').firstChild;
+      $('modal').querySelector('.mbox').classList.toggle('wide', !!o.wide);
+      var first = o.input ? inp : (o.focusSel ? $('m-text').querySelector(o.focusSel) : null) || (o.focus != null ? $('m-list').children[o.focus] : null) || $('m-list').firstChild || $('m-btns').firstChild;
       Nav.focus(first || null);
       if (o.input && (Player.platform === 'web' || Player.platform === 'pc' || isMobile())) setTimeout(function () { inp.focus(); }, 60);
     });
@@ -1668,7 +1722,7 @@
   function renderSettings() {
     var cp = curProfile();
     $('v-update').textContent = 'v' + APP_VERSION;
-    $('v-prof').textContent = profiles().length > 1 ? (cp.kids ? '👶 ' : '👤 ') + profName(cp) + ' · ' + T('{0} profiles', profiles().length) : T('Off');
+    $('v-prof').textContent = profiles().length > 1 ? profAv(cp) + ' ' + profName(cp) + ' · ' + T('{0} profiles', profiles().length) : T('Off');
     var f = settings().liveFormat;
     $('v-format').textContent = f === 'auto' ? T('Auto ({0})', autoFormat()) : f.toUpperCase();
     var pl = settings().player;
@@ -1694,6 +1748,7 @@
     $('v-xmltv').textContent = xi && xi.source.type === 'xtream' && !xi.epgUrl ? T('from the Xtream account')
       : !xu ? T('Off') : XMLTV.busy ? T('downloading…') : XMLTV.info && XMLTV.info.err ? '⚠ ' + XMLTV.info.err
       : XMLTV.data ? T('{0} channels', Object.keys(XMLTV.data.ch).length) : '…';
+    settingsTab(S.setTab || 'gen', true);
     var andr = !!(window.AndroidApp && AndroidApp.hdmiDolby);
     ['row-afr', 'row-pass'].forEach(function (id) { $(id).classList.toggle('hidden', !andr); });
     if (andr) {
@@ -1804,40 +1859,80 @@
     var a = (p.allow && p.allow[S.meta.active]) || [];
     return a.indexOf(g.orig_name) >= 0;
   }
+  var AVATARS = ['😀', '😎', '🧔', '👩', '👨', '👵', '👴', '👧', '👦', '👶', '🧒', '🐻', '🐱', '🐶', '🦊', '🐼', '🦁', '🐸', '🦄', '🚀', '⚽', '🎮', '🎬', '⭐'];
+  function profAv(p) { return p.av || (p.kids ? '👶' : '👤'); }
   function renderProfileBtn() {
     var many = profiles().length > 1, p = curProfile();
     $('home-prof').classList.toggle('hidden', !many);
-    $('home-prof').textContent = (p.kids ? '👶 ' : '👤 ') + profName(p);
+    $('home-prof').textContent = profAv(p) + ' ' + profName(p);
     document.body.classList.toggle('kids', kidsMode());
   }
-  function switchProfile() {
+  /** «Who is watching?» – big faces, like Netflix */
+  function whoIsWatching(atStart) {
     var ps = profiles(), cur = curProfile();
-    modal({ title: T('👤 Who is watching?'), list: ps.map(function (p) {
-      return { label: (p === cur ? '✓ ' : '') + (p.kids ? '👶 ' : '👤 ') + profName(p), value: p.id };
-    }) }).then(function (id) {
-      if (!id || id === cur.id) return;
-      var to = ps.filter(function (p) { return p.id === id; })[0];
-      var go = function () {
-        settings().profile = id; saveMeta();
-        S.unlocked = false; S.cur = null;
-        renderProfileBtn(); renderHome();
-        toast((to.kids ? '👶 ' : '👤 ') + profName(to));
-      };
-      if (cur.kids) askPin().then(function (ok) { if (ok) go(); }); else go();
+    var html = '<div class="who">' + ps.map(function (p) {
+      return '<div class="who-av" data-f data-zone="m" data-act="who" data-arg="' + esc(p.id) + '"><div class="wa">' + profAv(p) + '</div><div class="wn">' + esc(profName(p)) + '</div>' +
+        '<div class="wl">' + (p.kids ? esc(T('Kids')) : '&nbsp;') + (p.pin ? ' 🔒' : '') + (p === cur ? ' ✓' : '') + '</div></div>';
+    }).join('') + '</div>';
+    modal({ title: T('👤 Who is watching?'), html: html, wide: true, focusSel: '.who-av[data-arg="' + cur.id + '"]',
+      buttons: [{ label: T('⚙ Manage profiles'), value: '__manage' }, { label: atStart ? T('Continue') : T('Cancel'), value: null }] })
+      .then(function (id) {
+        if (id === '__manage') { guardKids(function () { profileSettings(); }); return; }
+        if (id) switchTo(id);
+      });
+  }
+  function switchProfile() { whoIsWatching(false); }
+  function switchTo(id) {
+    var ps = profiles(), cur = curProfile();
+    if (!id || id === cur.id) return;
+    var to = ps.filter(function (p) { return p.id === id; })[0];
+    if (!to) return;
+    var go = function () {
+      saveData(true);                                   // what the old profile did stays with it
+      settings().profile = id; saveMeta();
+      S.unlocked = false; S.cur = null;
+      reloadPersonal().then(function () { renderProfileBtn(); if (S.screen === 'home') renderHome(); else showScreen('home'); homeRowsSoon(); });
+      toast(profAv(to) + ' ' + profName(to));
+    };
+    var pinOf = function () {
+      if (!to.pin) { go(); return; }
+      askText(T('🔒 PIN of {0}', profName(to)), '', 'password').then(function (v) { if (v == null) return; if (v === to.pin) go(); else toast(T('Wrong PIN')); });
+    };
+    if (cur.kids) askPin().then(function (ok) { if (ok) pinOf(); }); else pinOf();
+  }
+  function reloadPersonal() {
+    var id = S.meta.active, data = S.data;
+    if (!id || !data) return Promise.resolve();
+    var pk = personalKey(id);
+    return Promise.all([Core.store.get('st_' + id), pk ? Core.store.get(pk) : null]).then(function (r) {
+      if (S.data !== data) return;
+      if (pk) applyPersonal(data, r[1]);
+      else { var st = r[0] || {}; applyPersonal(data, st); }
+      rebuild();
     });
+  }
+  function pickAvatar(cur) {
+    return modal({ title: T('😀 Choose a face'), wide: true, focusSel: '.btn',
+      html: '<div class="avs">' + AVATARS.map(function (a) { return '<div class="btn' + (a === cur ? ' on' : '') + '" data-f data-zone="m" data-act="who" data-arg="' + a + '">' + a + '</div>'; }).join('') + '</div>',
+      buttons: [{ label: T('Cancel'), value: null }] });
   }
   function profileSettings() {
     var ps = profiles();
-    var list = ps.map(function (p) { return { label: (p.kids ? '👶 ' : '👤 ') + profName(p) + (p.kids ? '  · ' + T('{0} categories allowed', kidsCount(p)) : ''), value: p.id }; });
-    list.push({ label: T('➕ New kids profile'), value: '__new' });
-    modal({ title: T('👤 Profiles'), text: T('A kids profile only sees the categories you allow. Leaving it needs the PIN.'), list: list }).then(function (v) {
+    var list = ps.map(function (p) { return { label: profAv(p) + '  ' + profName(p) + (p.kids ? '  · ' + T('{0} categories allowed', kidsCount(p)) : '') + (p.pin ? '  🔒' : ''), value: p.id }; });
+    list.push({ label: T('➕ New profile'), value: '__new' }, { label: T('➕ New kids profile'), value: '__newkids' },
+      { label: T('👀 Ask «Who is watching?» at start: {0}', settings().askWho === 'off' ? T('Off') : T('On')), value: '__ask' });
+    modal({ title: T('👤 Profiles'), text: T('Every profile has its own favorites, «Continue watching» and «My list». A kids profile only sees the categories you allow; leaving it needs the PIN.'), list: list }).then(function (v) {
       if (!v) return;
-      if (v === '__new') {
-        askText(T('Name of the kids profile'), T('Kids')).then(function (n) {
+      if (v === '__ask') { settings().askWho = settings().askWho === 'off' ? 'on' : 'off'; saveMeta(); profileSettings(); return; }
+      if (v === '__new' || v === '__newkids') {
+        var kids = v === '__newkids';
+        askText(kids ? T('Name of the kids profile') : T('Name of the profile'), kids ? T('Kids') : '').then(function (n) {
           if (!n) return;
-          var p = { id: uid(), name: n, kids: true, allow: {} };
-          ps.push(p); saveMeta(); renderSettings(); renderProfileBtn();
-          editProfile(p);
+          pickAvatar(kids ? '🧒' : '😀').then(function (av) {
+            var p = { id: uid(), name: n, kids: kids, allow: {}, av: av || (kids ? '🧒' : '😀') };
+            ps.push(p); saveMeta(); renderSettings(); renderProfileBtn();
+            editProfile(p);
+          });
         });
         return;
       }
@@ -1847,19 +1942,28 @@
   function kidsCount(p) { return ((p.allow && p.allow[S.meta.active]) || []).length; }
   function editProfile(p) {
     if (!p) return;
-    var list = [{ label: T('✏️ Rename'), value: 'ren' }];
+    var list = [{ label: T('✏️ Rename'), value: 'ren' }, { label: T('😀 Face: {0}', profAv(p)), value: 'av' },
+      { label: p.pin ? T('🔓 Remove the PIN of this profile') : T('🔒 PIN for this profile'), value: 'pin' }];
     if (p.kids) {
       list.push({ label: T('⏱ Daily limit and bedtime'), value: 'time' }, { label: T('📺 Allowed Live TV categories'), value: 'live' }, { label: T('🎬 Allowed movie categories'), value: 'movie' },
-        { label: T('📼 Allowed series categories'), value: 'series' }, { label: T('🗑 Delete profile'), value: 'del' });
+        { label: T('📼 Allowed series categories'), value: 'series' });
     }
+    if (p !== profiles()[0]) list.push({ label: T('🗑 Delete profile'), value: 'del' });
     modal({ title: (p.kids ? '👶 ' : '👤 ') + profName(p), list: list }).then(function (v) {
       if (v === 'ren') askText(T('✏️ Rename'), profName(p)).then(function (n) { if (n) { p.name = n; saveMeta(); renderSettings(); renderProfileBtn(); } });
+      else if (v === 'av') pickAvatar(profAv(p)).then(function (a) { if (a) { p.av = a; saveMeta(); renderSettings(); renderProfileBtn(); } editProfile(p); });
+      else if (v === 'pin') {
+        if (p.pin) { p.pin = ''; saveMeta(); toast(T('🔓 No PIN')); editProfile(p); }
+        else askText(T('🔒 New PIN (4 digits)'), '', 'password').then(function (n) { if (n && /^\d{4,8}$/.test(n)) { p.pin = n; saveMeta(); toast(T('🔒 PIN set')); } else if (n != null) toast(T('Use 4–8 digits')); editProfile(p); });
+      }
       else if (v === 'time') kidsTimeMenu(p);
       else if (v === 'del') confirmBox(T('🗑 Delete profile'), profName(p), T('Delete')).then(function (ok) {
         if (!ok) return;
-        var ps = profiles(); ps.splice(ps.indexOf(p), 1);
-        if (settings().profile === p.id) settings().profile = ps[0].id;
+        var ps = profiles(), was = settings().profile === p.id; ps.splice(ps.indexOf(p), 1);
+        if (was) settings().profile = ps[0].id;
+        (S.meta.items || []).forEach(function (it) { Core.store.del && Core.store.del('st_' + it.id + '~' + p.id); });
         saveMeta(); renderSettings(); renderProfileBtn();
+        if (was) reloadPersonal().then(function () { renderHome(); });
       });
       else if (v) { if (!S.data) { toast(T('Add or load a playlist first')); return; } openManage('kids', null, v, 'settings', null, p); }
     });
@@ -2486,10 +2590,17 @@
     $('i-title').textContent = T('Choose a title');
     $('i-meta').textContent = ''; $('i-plot').textContent = '';
     $('i-poster').removeAttribute('src');
+    setBackdrop('');
     ['i-play', 'i-resume', 'i-fav', 'i-subs', 'i-wl', 'i-trailer'].forEach(function (id) { $(id).classList.add('hidden'); });
     $('i-seasons').innerHTML = ''; $('i-eps').innerHTML = '';
   }
 
+  /** the big picture behind the details (backdrop of the film, else the poster) */
+  function setBackdrop(url) {
+    var box = $('d-info'), bd = box.querySelector('.bd');
+    if (!bd) { bd = document.createElement('div'); bd.className = 'bd'; box.insertBefore(bd, box.firstChild); }
+    bd.style.backgroundImage = url && /^https?:|^data:/i.test(url) ? 'url("' + String(url).replace(/"/g, '%22') + '")' : 'none';
+  }
   function setPoster(url) {
     var im = $('i-poster');
     im.style.visibility = 'visible';
@@ -2514,6 +2625,7 @@
     $('i-title').textContent = c.name;
     $('i-meta').textContent = ''; $('i-plot').textContent = '';
     setPoster(c.logo);
+    setBackdrop(c.logo);
     $('i-play').classList.toggle('hidden', series);
     $('i-subs').classList.remove('hidden');          // 💬 subtitles online: movies and series
     $('i-intro').classList.toggle('hidden', !series);
@@ -2552,6 +2664,8 @@
     $('i-plot').textContent = info.plot || info.description || '';
     var big = info.movie_image || info.cover_big || info.cover;
     if (big) setPoster(big);
+    var bd = info.backdrop_path, bdu = (Array.isArray(bd) ? bd[0] : bd) || big || c.logo || '';
+    setBackdrop(bdu);
     S.trailer = trailerId(info.youtube_trailer || info.trailer || '');
     $('i-trailer').classList.toggle('hidden', !S.trailer);
     if (series && res.seasons) epBaseline(c.key, res.seasons);
@@ -2580,10 +2694,13 @@
     [].forEach.call($('i-seasons').children, function (el, j) { el.classList.toggle('on', j === si); });
     var s = S.seasons[si];
     $('i-eps').innerHTML = s ? s.episodes.map(function (e, i) {
-      var pos = S.data.positions[S.selected.key + '|' + e.id];
-      var seen = isWatched(S.selected.key + '|' + e.id);
-      return '<div class="li' + (seen ? ' seen' : '') + '" data-f data-zone="eps" data-act="ep" data-i="' + i + '"><span class="tx">' + esc(e.label) + '</span>' +
-        (e.added && e.added > newSince() ? '<span class="nb inl">' + esc(T('NEW')) + '</span>' : '') +
+      var pk = S.selected.key + '|' + e.id, pos = S.data.positions[pk], seen = isWatched(pk);
+      var cw = cwList()[cwFind(pk)], pct = cw && cw.dur > 0 ? Math.min(100, Math.round(100 * pos / cw.dur)) : (pos ? 50 : (seen ? 100 : 0));
+      var m = /^(E[^·]*)·\s*(.*)$/.exec(e.label), num = m ? m[1].trim() : '', name = m ? m[2] : e.label;
+      return '<div class="li epc' + (seen ? ' seen' : '') + '" data-f data-zone="eps" data-act="ep" data-i="' + i + '">' +
+        '<div class="et">' + (e.img ? '<img loading="lazy" src="' + esc(e.img) + '" alt="">' : '▶') + (pct ? '<div class="hpb"><i style="width:' + pct + '%"></i></div>' : '') + '</div>' +
+        '<div class="ep-b"><div class="ep-n">' + esc('S' + s.season + ' · ' + num) +
+        (e.added && e.added > newSince() ? ' <span class="nb inl">' + esc(T('NEW')) + '</span>' : '') + '</div><div class="tx">' + esc(name) + '</div></div>' +
         (pos ? '<span class="ct">⏯ ' + fmt(pos) + '</span>' : (seen ? '<span class="ct ok">✓</span>' : '')) + '</div>';
     }).join('') : '';
   }
@@ -3450,6 +3567,12 @@
       case 'set-teams': teamsMenu(); break;
       case 'set-xmltv': xmltvMenu(); break;
       case 'set-log': logMenu(); break;
+      case 'nav-more': navMore(); break;
+      case 'hc': homeCard(arg, el); break;
+      case 'hero': heroGo(arg); break;
+      case 'set-tab': settingsTab(arg); break;
+      case 'wz': wizard(arg); break;
+      case 'who': closeModal(arg); break;
       case 'i-intro': cycleIntro(); break;
       case 'filter': filterMenu(); break;
       case 'cw': cwPlay(arg); break;
@@ -3658,6 +3781,190 @@
 
 
 
+
+
+  // ═════════════════════════ 2.0 · menu (rail on TV, bar on phones) ═════════════════════════
+  var NAV_SCREENS = { home: 1, browse: 1, guide: 1, search: 1, settings: 1, playlists: 1 };
+  function navUpdate() {
+    var show = !!NAV_SCREENS[S.screen] && !!(S.meta && S.meta.items && S.meta.items.length);
+    $('nav').classList.toggle('hidden', !show);
+    document.body.classList.toggle('has-nav', show);
+    if (!show) document.body.classList.remove('nav-open');
+    var on = S.screen === 'browse' ? S.section : S.screen === 'search' ? 'search' : S.screen;
+    [].forEach.call($('nav').querySelectorAll('.nv'), function (el) {
+      var k = el.getAttribute('data-nav');
+      el.classList.toggle('on', k === on || (k === 'more' && /guide|settings|playlists/.test(on)));
+    });
+  }
+  function navMore() {
+    modal({ title: T('More'), list: [
+      { label: T('📅 TV guide'), value: 'guide' }, { label: T('⚽ My teams'), value: 'sports' }, { label: T('🔖 My list'), value: 'mylist' },
+      { label: T('📋 Playlists'), value: 'playlists' }, { label: T('👤 Who is watching?'), value: 'profile' }, { label: T('🔄 Reload'), value: 'reload' },
+      { label: T('⚙ Settings'), value: 'settings' }] })
+      .then(function (v) { if (v) act(v, document.createElement('div')); });
+  }
+  /** movies / series: when the cursor is in the details they fill the screen (TV, tablets across) */
+  function fullDetail(el) {
+    var b = $('s-browse');
+    var on = S.screen === 'browse' && S.section !== 'live' && !isMobile() && !S.edit && !!el && $('p-detail').contains(el) && !modalOpen();
+    if (modalOpen()) return;
+    b.classList.toggle('full-detail', on);
+  }
+
+  // ═════════════════════════ 2.0 · home: big picture on top + rows ═════════════════════════
+  var HERO = null;
+  function nowProg(c) {
+    var nw = Date.now() / 1000, l = (GUIDE[gk(c)] && GUIDE[gk(c)].l) || xmltvList(c) || [], r = null;
+    l.some(function (p) { if (p.st <= nw && p.en > nw) { r = p; return true; } return false; });
+    if (!r && c.stream_id && EPG[c.stream_id] && EPG[c.stream_id].l[0]) { var e = EPG[c.stream_id].l[0]; r = { t: e.t, st: 0, en: e.end }; }
+    return r;
+  }
+  function progPct(p) { var nw = Date.now() / 1000; return p && p.st && p.en > p.st ? Math.max(0, Math.min(100, Math.round(100 * (nw - p.st) / (p.en - p.st)))) : 0; }
+  function renderHero() {
+    var box = $('home-hero'), h = null, nw = Date.now() / 1000;
+    if (S.data && !S.loadingData) {
+      var m = (SP.res || []).filter(function (x) { return x.st <= nw && x.en > nw; })[0];
+      var cw = cwList().filter(function (x) { var e = S.by[x.key]; return !e || allowed(e); })[0];
+      if (m) h = { kind: 'match', k: '⚽ ' + T('LIVE now'), t: m.t, s: '📺 ' + m.chans[0].name, img: m.chans[0].logo, logo: true, go: 'match', btn: T('▶ Watch') };
+      else if (cw) {
+        var pct = cw.dur > 0 ? Math.min(100, Math.round(100 * cw.pos / cw.dur)) : 0;
+        h = { kind: 'cw', k: T('⏯ Continue watching'), t: cw.name, s: (cw.ep ? 'S' + cw.ep.season + ' · ' + cw.ep.label + ' · ' : '') + T('stopped at {0}', fmt(cw.pos)), img: cw.img, pct: pct, go: 'cw:' + cw.pk, btn: T('▶ Continue') };
+      } else {
+        var f = S.data.favorites.map(function (k) { return S.by[k]; }).filter(function (e) { return e && e.g.section === 'live' && allowed(e); })[0];
+        if (f) { var pr = nowProg(f.c); h = { kind: 'fav', k: '⭐ ' + T('Your channel'), t: f.c.name, s: pr ? T('Now: {0}', pr.t) : '', img: f.c.logo, logo: true, go: 'live:' + f.c.key, btn: T('▶ Watch') }; }
+      }
+    }
+    HERO = h;
+    box.classList.toggle('hidden', !h);
+    if (!h) { box.innerHTML = ''; return; }
+    box.style.backgroundImage = h.img && !h.logo ? 'url("' + String(h.img).replace(/"/g, '%22') + '")' : 'none';
+    box.classList.toggle('noimg', !h.img);
+    box.innerHTML = (h.logo && h.img ? '<img class="hlogo" src="' + esc(h.img) + '" alt="" onerror="this.remove()">' : '') +
+      '<div class="hb"><div class="hk">' + esc(h.k) + '</div><div class="ht">' + esc(h.t) + '</div>' + (h.s ? '<div class="hs">' + esc(h.s) + '</div>' : '') +
+      (h.pct ? '<div class="hbar"><i style="width:' + h.pct + '%"></i></div>' : '') +
+      '<div class="btn primary" data-f data-zone="hero" data-act="hero" data-arg="' + esc(h.go) + '">' + esc(h.btn) + '</div></div>';
+  }
+  function heroGo(arg) {
+    if (!arg) return;
+    if (arg === 'match') { var nw = Date.now() / 1000, m = (SP.res || []).filter(function (x) { return x.st <= nw && x.en > nw; })[0]; if (m) { S.list = m.chans; playLive(m.chans[0]); } return; }
+    homeCard(arg);
+  }
+  function hcImg(url, fb) { return url && /^https?:|^data:/i.test(url) ? '<img loading="lazy" src="' + esc(url) + '" alt="" onerror="this.remove()">' : fb; }
+  function renderRows() {
+    var box = $('home-rows'), html = [];
+    if (!S.data || S.loadingData) { box.innerHTML = ''; return; }
+    var row = function (title, cards) { if (cards.length) html.push('<div class="hrow-t">' + esc(title) + '</div><div class="hrow">' + cards.join('') + '</div>'); };
+    var nw = Date.now() / 1000;
+    // ⭐ favorite channels with what is on now
+    row(T('⭐ Your channels'), S.data.favorites.map(function (k) { return S.by[k]; }).filter(function (e) { return e && e.g.section === 'live' && allowed(e); }).slice(0, 30).map(function (e) {
+      var p = nowProg(e.c), pct = progPct(p);
+      return '<div class="hc ch" data-f data-zone="hr-fav" data-act="hc" data-arg="live:' + esc(e.c.key) + '"><div class="hi">' + hcImg(e.c.logo, '📺') +
+        (pct ? '<div class="hpb"><i style="width:' + pct + '%"></i></div>' : '') + '</div><div class="hn">' + esc(e.c.name) + '</div><div class="hs2">' + esc(p ? p.t : '') + '</div></div>';
+    }));
+    // ⚽ matches of my teams
+    row(T('⚽ My teams'), (SP.res || []).filter(function (m) { return m.en > nw; }).slice(0, 12).map(function (m, i) {
+      var live = m.st <= nw;
+      return '<div class="hc w" data-f data-zone="hr-sp" data-act="hc" data-arg="match:' + i + '"><div class="hi">' + hcImg(m.chans[0].logo, '⚽') + (live ? '<span class="live">' + esc(T('LIVE')) + '</span>' : '') +
+        '</div><div class="hn">' + esc(m.t) + '</div><div class="hs2">' + esc((live ? '🔴 ' : dayLabel(m.st) + ' ' + fmtHM(m.st) + ' · ') + m.chans[0].name) + '</div></div>';
+    }));
+    // 🔖 my list
+    row(T('🔖 My list'), (S.data.wl || []).map(function (x) { return S.by[x.key]; }).filter(function (e) { return e && allowed(e); }).slice(0, 30).map(function (e) {
+      var nn = S.data.epn && S.data.epn[e.c.key] && S.data.epn[e.c.key].nw;
+      return '<div class="hc p" data-f data-zone="hr-wl" data-act="hc" data-arg="vod:' + esc(e.c.key) + '"><div class="hi">' + hcImg(e.c.logo, '🎬') + (nn ? '<span class="nb">🆕 ' + nn + '</span>' : '') +
+        '</div><div class="hn">' + esc(e.c.name) + '</div></div>';
+    }));
+    // 🆕 new films / series (of the categories already on the device)
+    ['movie', 'series'].forEach(function (sec) {
+      var l = [];
+      S.data.groups.forEach(function (g) { if (g.section === sec && !g.hidden && kidsOK(g) && !(g.locked && !S.unlocked)) g.channels.forEach(function (c) { if (!c.hidden && c.added) l.push(c); }); });
+      l.sort(function (a, b) { return (b.added || 0) - (a.added || 0); });
+      row(sec === 'movie' ? T('🆕 New movies') : T('🆕 New series'), l.slice(0, 24).map(function (c) {
+        return '<div class="hc p" data-f data-zone="hr-' + sec + '" data-act="hc" data-arg="vod:' + esc(c.key) + '"><div class="hi">' + hcImg(c.logo, sec === 'movie' ? '🎬' : '📼') +
+          (isNew(c) ? '<span class="nb">' + esc(T('NEW')) + '</span>' : '') + (c.rating ? '<span class="rb">★ ' + esc(String(c.rating).slice(0, 3)) + '</span>' : '') + '</div><div class="hn">' + esc(c.name) + '</div></div>';
+      }));
+    });
+    // 📺 last watched channels
+    row(T('🕘 Watched lately'), S.data.recent.map(function (k) { return S.by[k]; }).filter(function (e) { return e && e.g.section === 'live' && allowed(e) && S.data.favorites.indexOf(e.c.key) < 0; }).slice(0, 20).map(function (e) {
+      var p = nowProg(e.c);
+      return '<div class="hc ch" data-f data-zone="hr-rec" data-act="hc" data-arg="live:' + esc(e.c.key) + '"><div class="hi">' + hcImg(e.c.logo, '📺') + '</div><div class="hn">' + esc(e.c.name) + '</div><div class="hs2">' + esc(p ? p.t : '') + '</div></div>';
+    }));
+    box.innerHTML = html.join('');
+  }
+  function homeCard(arg) {
+    if (!arg) return;
+    var i = arg.indexOf(':'), kind = arg.slice(0, i), key = arg.slice(i + 1);
+    if (kind === 'cw') { cwPlay(key); return; }
+    if (kind === 'match') { var m = (SP.res || []).filter(function (x) { return x.en > Date.now() / 1000; })[+key]; if (!m) return;
+      if (m.st <= Date.now() / 1000) { S.list = m.chans; playLive(m.chans[0]); } else sportsMenu(); return; }
+    var e = S.by[key];
+    if (!e || !allowed(e)) { toast(T('Not in this playlist any more')); return; }
+    if (kind === 'live') {
+      var favs = S.data.favorites.map(function (x) { return S.by[x]; }).filter(function (x) { return x && x.g.section === 'live' && allowed(x); }).map(function (x) { return x.c; });
+      S.list = favs.indexOf(e.c) >= 0 ? favs : [e.c];
+      playLive(e.c);
+      return;
+    }
+    // a film / series: open its page
+    openSection(e.g.section);
+    S.cur = { v: 'gsearch', q: e.c.name, list: [e.c] };
+    renderItems();
+    setMPane('items');
+    var el = $('items').querySelector('[data-act="item"][data-i="0"]');
+    if (el) Nav.focus(el);
+    S.wantDetail = true;
+    showInfo(e.c); setMPane('detail');
+    setTimeout(function () { var t = detailTarget() || $('i-fav'); if (t) Nav.focus(t); }, e.c.series_id && !e.c.url ? 900 : 50);
+  }
+
+  // ═════════════════════════ 2.0 · settings in sections ═════════════════════════
+  function settingsTab(t, quiet) {
+    S.setTab = t || 'gen';
+    [].forEach.call($('s-settings').querySelectorAll('.srow[data-sec]'), function (r) { r.classList.toggle('tabhide', r.getAttribute('data-sec') !== S.setTab); });
+    [].forEach.call($('set-tabs').children, function (b) { b.classList.toggle('on', b.getAttribute('data-arg') === S.setTab); });
+    $('about').classList.toggle('hidden', S.setTab !== 'gen' && S.setTab !== 'adv');
+    if (!quiet) $('s-settings').querySelector('.settings').scrollTop = 0;
+  }
+
+  // ═════════════════════════ 2.0 · first start ═════════════════════════
+  var WZ = { step: 0 };
+  function wizardStart() { WZ.step = 0; showScreen('welcome', false); wizardRender(); }
+  function wizardRender() {
+    var st = WZ.step, steps = 3, b = [];
+    $('wz-dots').innerHTML = [0, 1, 2].map(function (i) { return '<i class="' + (i === st ? 'on' : '') + '"></i>'; }).join('');
+    var opt = function (arg, ic, t, d, on) { return '<div class="wz-opt' + (on ? ' on' : '') + '" data-f data-zone="wz" data-act="wz" data-arg="' + arg + '"><div class="wi">' + ic + '</div><div class="wt">' + esc(t) + '</div>' + (d ? '<div class="wd">' + esc(d) + '</div>' : '') + '</div>'; };
+    if (st === 0) {
+      b.push('<h1>▶ Free IPTV Player</h1><div class="wz-s">' + esc(T('Welcome! Free – no MAC, no activation, no account. Choose your language:')) + '</div><div class="wz-grid">');
+      b.push(opt('lang:el', '🇬🇷', 'Ελληνικά', '', I18N.lang() === 'el'), opt('lang:en', '🇬🇧', 'English', '', I18N.lang() === 'en'), opt('lang:de', '🇩🇪', 'Deutsch', '', I18N.lang() === 'de'));
+      b.push('</div>');
+    } else if (st === 1) {
+      var th = settings().theme || 'dark', tx = settings().textSize || 'm';
+      b.push('<h1>' + esc(T('🎨 How should it look?')) + '</h1><div class="wz-s">' + esc(T('You can change it later in ⚙ Settings → Look.')) + '</div><div class="wz-grid">');
+      b.push(opt('theme:dark', '🌙', T('Dark'), T('the classic'), th === 'dark'), opt('theme:oled', '⚫', T('Black (OLED)'), T('for OLED TVs'), th === 'oled'), opt('theme:light', '☀️', T('Light'), T('for bright rooms'), th === 'light'));
+      b.push('</div><div class="wz-s" style="margin:1.4rem 0 0.8rem">' + esc(T('Text size')) + '</div><div class="wz-grid">');
+      b.push(opt('text:m', 'Aa', T('Normal'), '', tx === 'm'), opt('text:l', '<span style="font-size:1.3em">Aa</span>', T('Large'), '', tx === 'l'), opt('text:xl', '<span style="font-size:1.6em">Aa</span>', T('Very large'), T('for grandma and grandpa'), tx === 'xl'));
+      b.push('</div>');
+    } else {
+      b.push('<h1>' + esc(T('📋 Add your playlist')) + '</h1><div class="wz-s">' + esc(T('The playlist (M3U or Xtream) comes from your IPTV provider. The easiest: send it from the phone.')) + '</div><div class="wz-grid">');
+      b.push(opt('add:phone', '📱', T('From the phone'), T('scan a QR code – any network'), true), opt('add:remote', '⌨️', T('With the remote'), T('type the link or Xtream login'), false), opt('add:code', '📥', T('With a code'), T('somebody sent it to you'), false));
+      b.push('</div>');
+    }
+    b.push('<div class="wz-nav">' + (st > 0 ? '<div class="btn" data-f data-zone="wzn" data-act="wz" data-arg="back">' + esc(T('← Back')) + '</div>' : '') +
+      (st < steps - 1 ? '<div class="btn primary" data-f data-zone="wzn" data-act="wz" data-arg="next">' + esc(T('Next →')) + '</div>' : '<div class="btn" data-f data-zone="wzn" data-act="wz" data-arg="done">' + esc(T('Later')) + '</div>') + '</div>');
+    $('wz-body').innerHTML = b.join('');
+    Nav.reset($('wz-body').querySelector('.wz-opt.on') || $('wz-body').querySelector('[data-f]'));
+  }
+  function wizard(arg) {
+    var a = String(arg || ''), v = a.split(':')[1];
+    if (a === 'next') { WZ.step++; wizardRender(); return; }
+    if (a === 'back') { WZ.step = Math.max(0, WZ.step - 1); wizardRender(); return; }
+    if (a.indexOf('lang:') === 0) { settings().lang = v; I18N.set(v); I18N.apply(document); saveMeta(); WZ.step = 1; wizardRender(); return; }
+    if (a.indexOf('theme:') === 0) { settings().theme = v; saveMeta(); applyLook(); wizardRender(); return; }
+    if (a.indexOf('text:') === 0) { settings().textSize = v; saveMeta(); applyLook(); wizardRender(); return; }
+    settings().onboarded = 1; saveMeta();
+    if (a === 'add:remote') { act('pl-add', document.createElement('div')); return; }
+    if (a === 'add:code') { showScreen('playlists'); act('rx-code', document.createElement('div')); return; }
+    showScreen('playlists');                    // 📱 phone (QR) – and «Later»
+  }
 
   // ═════════════════════════ 🎞 smooth picture · 🔊 Dolby (settings) ═════════════════════════
   function afrMenu() {
@@ -4578,13 +4885,31 @@
         if (castOn()) { castPlay(p); return; }       // 📺 connected to a TV → it plays there
         S.nativeOn = true; saverOff(); kidsStartTrack();
         try { if (p && p.live && p.items) p.items.forEach(function (it) { var e = S.by[it.key]; if (e) it.alts = altsFor(e.c); }); } catch (e) { /* */ }
+        // 2.0 · the channel list inside the player: logo, what is on now, and where to ask for it
+        try {
+          if (p && p.live && p.items) {
+            var src0 = source(), b0 = src0 && src0.type === 'xtream' ? Core.xtBase(src0) : null;
+            var e0 = p.items[p.index] && S.by[p.items[p.index].key];
+            p.group = S.cur && S.cur.g ? gname(S.cur.g) : (S.cur && S.cur.v === 'fav' ? T('⭐ Favorites') : (e0 ? gname(e0.g) : ''));
+            p.items.forEach(function (it) {
+              var e = S.by[it.key]; if (!e) return;
+              if (/^https?:/i.test(e.c.logo || '')) it.logo = e.c.logo;
+              var pr = nowProg(e.c);
+              if (pr) { it.now = pr.t; if (pr.st) { it.nst = pr.st; it.nen = pr.en; } }
+              if (b0 && e.c.stream_id) it.epg = b0.base + '/player_api.php?username=' + b0.u + '&password=' + b0.p + '&action=get_short_epg&stream_id=' + e.c.stream_id + '&limit=2';
+            });
+            p.labels = { channels: T('Channels'), now: T('Now'), next: T('Next') };
+          }
+        } catch (e) { /* */ }
         return np.apply(Player, arguments);
       };
       castBtns();
       var pp = Player.play;
       Player.play = function () { kidsStartTrack(); return pp.apply(Player, arguments); };
       if (S.meta.items.length) { showScreen('home'); setTimeout(function () { refreshAccount(false); }, 3000); }
+      else if (!settings().onboarded) wizardStart();                       // 2.0 · first start: language, look, playlist
       else { showScreen('playlists'); toast(T('Welcome! Add your first playlist.')); }
+      if (S.meta.items.length && profiles().length > 1 && settings().askWho !== 'off') setTimeout(function () { whoIsWatching(true); }, 600);
       setTimeout(function () { if (canUpdate()) checkUpdate(false); }, 8000);
       setInterval(function () { if (canUpdate()) checkUpdate(false); }, 5 * 60 * 1000);     // every 5 minutes – a new version shows up by itself
     })['catch'](function (e) { document.body.innerHTML = '<pre style="color:#fff;padding:2em">Start error: ' + esc(e && e.stack || e) + '</pre>'; });

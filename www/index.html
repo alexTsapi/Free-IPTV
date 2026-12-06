@@ -13,6 +13,23 @@
 <body>
 <div id="app">
 
+  <!-- ═════════ 2.0: menu – a rail on the left (TV, tablet across), a bar at the bottom (phones) ═════════ -->
+  <nav id="nav" class="hidden">
+    <div class="nv-logo">▶</div>
+    <div class="nv" data-f data-zone="nav" data-act="home" data-nav="home"><span class="ni">🏠</span><span class="nl" data-i18n>Home</span></div>
+    <div class="nv" data-f data-zone="nav" data-act="gsearch" data-nav="search"><span class="ni">🔍</span><span class="nl" data-i18n>Search</span></div>
+    <div class="nv" data-f data-zone="nav" data-act="section" data-arg="live" data-nav="live"><span class="ni">📺</span><span class="nl" data-i18n>Live TV</span></div>
+    <div class="nv" data-f data-zone="nav" data-act="section" data-arg="movie" data-nav="movie"><span class="ni">🎬</span><span class="nl" data-i18n>Movies</span></div>
+    <div class="nv" data-f data-zone="nav" data-act="section" data-arg="series" data-nav="series"><span class="ni">📼</span><span class="nl" data-i18n>Series</span></div>
+    <div class="nv nv-x" data-f data-zone="nav" data-act="guide" data-nav="guide"><span class="ni">📅</span><span class="nl" data-i18n>TV guide</span></div>
+    <div class="nv nv-x" data-f data-zone="nav" data-act="sports" data-nav="sports"><span class="ni">⚽</span><span class="nl" data-i18n>My teams</span></div>
+    <div class="nv nv-x" data-f data-zone="nav" data-act="mylist" data-nav="mylist"><span class="ni">🔖</span><span class="nl" data-i18n>My list</span></div>
+    <div class="nv-sp"></div>
+    <div class="nv nv-x" data-f data-zone="nav" data-act="playlists" data-nav="playlists"><span class="ni">📋</span><span class="nl" data-i18n>Playlists</span></div>
+    <div class="nv nv-x" data-f data-zone="nav" data-act="settings" data-nav="settings"><span class="ni">⚙</span><span class="nl" data-i18n>Settings</span></div>
+    <div class="nv nv-more" data-f data-zone="nav" data-act="nav-more" data-nav="more"><span class="ni">☰</span><span class="nl" data-i18n>More</span></div>
+  </nav>
+
   <!-- ═════════ HOME ═════════ -->
   <section id="s-home" class="screen">
     <header class="home-top">
@@ -26,22 +43,27 @@
       <div id="clock" class="clock"></div>
       <div id="app-ver" class="app-ver"></div>
     </header>
-    <div class="tiles">
-      <div class="tile" data-f data-zone="tiles" data-act="section" data-arg="live"><div class="ti">📺</div><div class="tt" data-i18n>LIVE TV</div><div class="tc" id="cnt-live"></div></div>
-      <div class="tile" data-f data-zone="tiles" data-act="section" data-arg="movie"><div class="ti">🎬</div><div class="tt" data-i18n>MOVIES</div><div class="tc" id="cnt-movie"></div></div>
-      <div class="tile" data-f data-zone="tiles" data-act="section" data-arg="series"><div class="ti">📼</div><div class="tt" data-i18n>SERIES</div><div class="tc" id="cnt-series"></div></div>
+    <div class="home-body" id="home-body">
+      <div id="home-hero" class="hero hidden"></div>
+      <div class="hrow-t" data-i18n>Watch</div>
+      <div class="tiles">
+        <div class="tile" data-f data-zone="tiles" data-act="section" data-arg="live"><div class="ti">📺</div><div class="tw"><div class="tt" data-i18n>LIVE TV</div><div class="tc" id="cnt-live"></div></div></div>
+        <div class="tile" data-f data-zone="tiles" data-act="section" data-arg="movie"><div class="ti">🎬</div><div class="tw"><div class="tt" data-i18n>MOVIES</div><div class="tc" id="cnt-movie"></div></div></div>
+        <div class="tile" data-f data-zone="tiles" data-act="section" data-arg="series"><div class="ti">📼</div><div class="tw"><div class="tt" data-i18n>SERIES</div><div class="tc" id="cnt-series"></div></div></div>
+      </div>
+      <div id="home-cw"></div>
+      <div id="home-rows"></div>
+      <div class="smalls">
+        <div class="sbtn" data-f data-zone="smalls" data-act="gsearch" data-i18n>🔍 Search</div>
+        <div class="sbtn" data-f data-zone="smalls" data-act="guide" data-i18n>📅 TV guide</div>
+        <div class="sbtn" data-f data-zone="smalls" data-act="sports" data-i18n>⚽ My teams</div>
+        <div class="sbtn" id="home-mylist" data-f data-zone="smalls" data-act="mylist" data-i18n>🔖 My list</div>
+        <div class="sbtn" data-f data-zone="smalls" data-act="playlists" data-i18n>📋 Playlists</div>
+        <div class="sbtn" data-f data-zone="smalls" data-act="settings" data-i18n>⚙ Settings</div>
+        <div class="sbtn" data-f data-zone="smalls" data-act="reload" data-i18n>🔄 Reload</div>
+      </div>
     </div>
-    <div id="home-cw"></div>
-    <div class="smalls">
-      <div class="sbtn" data-f data-zone="smalls" data-act="gsearch" data-i18n>🔍 Search</div>
-      <div class="sbtn" data-f data-zone="smalls" data-act="guide" data-i18n>📅 TV guide</div>
-      <div class="sbtn" data-f data-zone="smalls" data-act="sports" data-i18n>⚽ My teams</div>
-      <div class="sbtn" id="home-mylist" data-f data-zone="smalls" data-act="mylist" data-i18n>🔖 My list</div>
-      <div class="sbtn" data-f data-zone="smalls" data-act="playlists" data-i18n>📋 Playlists</div>
-      <div class="sbtn" data-f data-zone="smalls" data-act="settings" data-i18n>⚙ Settings</div>
-      <div class="sbtn" data-f data-zone="smalls" data-act="reload" data-i18n>🔄 Reload</div>
-    </div>
-    <div class="hint" data-i18n>Arrows / OK on the remote · Back to return · free – no MAC, no activation</div>
+
   </section>
 
   <!-- ═════════ PLAYLISTS ═════════ -->
@@ -173,38 +195,55 @@
       <div class="btn" data-f data-zone="head" data-act="home" data-i18n>← Back</div>
       <h1 data-i18n>Settings</h1>
     </header>
+    <div id="set-tabs" class="set-tabs">
+      <div class="btn" data-f data-zone="settabs" data-act="set-tab" data-arg="gen" data-i18n>⚙ General</div>
+      <div class="btn" data-f data-zone="settabs" data-act="set-tab" data-arg="play" data-i18n>▶ Player</div>
+      <div class="btn" data-f data-zone="settabs" data-act="set-tab" data-arg="subs" data-i18n>💬 Subtitles</div>
+      <div class="btn" data-f data-zone="settabs" data-act="set-tab" data-arg="guide" data-i18n>📅 Guide &amp; sports</div>
+      <div class="btn" data-f data-zone="settabs" data-act="set-tab" data-arg="family" data-i18n>👨‍👩‍👧 Family</div>
+      <div class="btn" data-f data-zone="settabs" data-act="set-tab" data-arg="look" data-i18n>🎨 Look</div>
+      <div class="btn" data-f data-zone="settabs" data-act="set-tab" data-arg="adv" data-i18n>🛠 Advanced</div>
+    </div>
     <div class="list settings">
-      <div class="srow" data-f data-zone="set" data-act="set-lang"><span data-i18n>🌐 Language</span><span class="val" id="v-lang"></span></div>
-      <div class="srow" data-f data-zone="set" data-act="set-pin"><span data-i18n>🔒 Change parental PIN</span><span class="val" data-i18n>default 0000</span></div>
-      <div class="srow" id="row-player" data-f data-zone="set" data-act="set-player"><span data-i18n>▶ Player</span><span class="val" id="v-player"></span></div>
-      <div class="srow" data-f data-zone="set" data-act="set-format"><span data-i18n>📡 Live stream format</span><span class="val" id="v-format"></span></div>
-      <div class="srow" data-f data-zone="set" data-act="set-code"><span data-i18n>📱 TV code (send playlists from phone)</span><span class="val" id="v-code"></span></div>
-      <div class="srow" data-f data-zone="set" data-act="set-prof"><span data-i18n>👤 Profiles (e.g. a kids profile)</span><span class="val" id="v-prof"></span></div>
-      <div class="srow" data-f data-zone="set" data-act="set-buffer"><span data-i18n>⏳ Buffer (against stuttering)</span><span class="val" id="v-buffer"></span></div>
-      <div class="srow" data-f data-zone="set" data-act="set-preview"><span data-i18n>📺 Live TV preview on the right</span><span class="val" id="v-preview"></span></div>
-      <div class="srow" data-f data-zone="set" data-act="set-next"><span data-i18n>⏭ Next episode automatically</span><span class="val" id="v-next"></span></div>
-      <div class="srow" data-f data-zone="set" data-act="set-alang"><span data-i18n>🎧 Preferred audio language</span><span class="val" id="v-alang"></span></div>
-      <div class="srow" data-f data-zone="set" data-act="set-slang"><span data-i18n>💬 Preferred subtitles</span><span class="val" id="v-slang"></span></div>
-      <div class="srow" data-f data-zone="set" data-act="set-autosubs"><span data-i18n>💬 Automatic subtitles (found in the background, fitting the video)</span><span class="val" id="v-autosubs"></span></div>
-      <div class="srow" data-f data-zone="set" data-act="set-epg"><span data-i18n>📺 Now / next under channels</span><span class="val" id="v-epg"></span></div>
-      <div class="srow" data-f data-zone="set" data-act="set-sleep"><span data-i18n>🌙 Sleep timer</span><span class="val" id="v-sleep"></span></div>
-      <div class="srow" data-f data-zone="set" data-act="set-theme"><span data-i18n>🎨 Theme</span><span class="val" id="v-theme"></span></div>
-      <div class="srow" data-f data-zone="set" data-act="set-text"><span data-i18n>🔠 Text size</span><span class="val" id="v-text"></span></div>
-      <div class="srow" data-f data-zone="set" data-act="set-remote"><span data-i18n>🛟 Set up a TV far away (parents, friends)</span><span class="val"></span></div>
-      <div class="srow" data-f data-zone="set" data-act="set-remauto"><span data-i18n>🛟 Remote help on this TV</span><span class="val" id="v-remauto"></span></div>
-      <div class="srow" data-f data-zone="set" data-act="set-xmltv"><span data-i18n>📅 TV guide link (XMLTV) for M3U</span><span class="val" id="v-xmltv"></span></div>
-      <div class="srow" data-f data-zone="set" data-act="set-teams"><span data-i18n>⚽ My teams (match reminders)</span><span class="val" id="v-teams"></span></div>
-      <div class="srow hidden" id="row-afr" data-f data-zone="set" data-act="set-afr"><span data-i18n>🎞 Smooth picture (frame rate)</span><span class="val" id="v-afr"></span></div>
-      <div class="srow hidden" id="row-pass" data-f data-zone="set" data-act="set-pass"><span data-i18n>🔊 Dolby to the soundbar (passthrough)</span><span class="val" id="v-pass"></span></div>
-      <div class="srow" data-f data-zone="set" data-act="set-saver"><span data-i18n>🌙 Screen saver (clock)</span><span class="val" id="v-saver"></span></div>
-      <div class="srow" data-f data-zone="set" data-act="set-check"><span data-i18n>🩺 Check live channels (find dead ones)</span><span class="val"></span></div>
-      <div class="srow" data-f data-zone="set" data-act="set-send"><span data-i18n>📤 Send my lists to another TV / phone</span><span class="val"></span></div>
-      <div class="srow" data-f data-zone="set" data-act="set-log"><span data-i18n>🧾 Send the log (for help)</span><span class="val"></span></div>
-      <div class="srow" data-f data-zone="set" data-act="set-backup"><span data-i18n>💾 Backup / restore with your phone</span><span class="val"></span></div>
-      <div class="srow" data-f data-zone="set" data-act="set-update"><span data-i18n>⬆ Check for a new version</span><span class="val" id="v-update"></span></div>
-      <div class="srow" data-f data-zone="set" data-act="set-reset"><span data-i18n>🧹 Delete all playlists and data</span><span class="val"></span></div>
+      <div data-sec="gen" class="srow" data-f data-zone="set" data-act="set-lang"><span data-i18n>🌐 Language</span><span class="val" id="v-lang"></span></div>
+      <div data-sec="family" class="srow" data-f data-zone="set" data-act="set-pin"><span data-i18n>🔒 Change parental PIN</span><span class="val" data-i18n>default 0000</span></div>
+      <div data-sec="play" class="srow" id="row-player" data-f data-zone="set" data-act="set-player"><span data-i18n>▶ Player</span><span class="val" id="v-player"></span></div>
+      <div data-sec="play" class="srow" data-f data-zone="set" data-act="set-format"><span data-i18n>📡 Live stream format</span><span class="val" id="v-format"></span></div>
+      <div data-sec="gen" class="srow" data-f data-zone="set" data-act="set-code"><span data-i18n>📱 TV code (send playlists from phone)</span><span class="val" id="v-code"></span></div>
+      <div data-sec="family" class="srow" data-f data-zone="set" data-act="set-prof"><span data-i18n>👤 Profiles (e.g. a kids profile)</span><span class="val" id="v-prof"></span></div>
+      <div data-sec="play" class="srow" data-f data-zone="set" data-act="set-buffer"><span data-i18n>⏳ Buffer (against stuttering)</span><span class="val" id="v-buffer"></span></div>
+      <div data-sec="play" class="srow" data-f data-zone="set" data-act="set-preview"><span data-i18n>📺 Live TV preview on the right</span><span class="val" id="v-preview"></span></div>
+      <div data-sec="play" class="srow" data-f data-zone="set" data-act="set-next"><span data-i18n>⏭ Next episode automatically</span><span class="val" id="v-next"></span></div>
+      <div data-sec="play" class="srow" data-f data-zone="set" data-act="set-alang"><span data-i18n>🎧 Preferred audio language</span><span class="val" id="v-alang"></span></div>
+      <div data-sec="subs" class="srow" data-f data-zone="set" data-act="set-slang"><span data-i18n>💬 Preferred subtitles</span><span class="val" id="v-slang"></span></div>
+      <div data-sec="subs" class="srow" data-f data-zone="set" data-act="set-autosubs"><span data-i18n>💬 Automatic subtitles (found in the background, fitting the video)</span><span class="val" id="v-autosubs"></span></div>
+      <div data-sec="guide" class="srow" data-f data-zone="set" data-act="set-epg"><span data-i18n>📺 Now / next under channels</span><span class="val" id="v-epg"></span></div>
+      <div data-sec="play" class="srow" data-f data-zone="set" data-act="set-sleep"><span data-i18n>🌙 Sleep timer</span><span class="val" id="v-sleep"></span></div>
+      <div data-sec="look" class="srow" data-f data-zone="set" data-act="set-theme"><span data-i18n>🎨 Theme</span><span class="val" id="v-theme"></span></div>
+      <div data-sec="look" class="srow" data-f data-zone="set" data-act="set-text"><span data-i18n>🔠 Text size</span><span class="val" id="v-text"></span></div>
+      <div data-sec="gen" class="srow" data-f data-zone="set" data-act="set-remote"><span data-i18n>🛟 Set up a TV far away (parents, friends)</span><span class="val"></span></div>
+      <div data-sec="gen" class="srow" data-f data-zone="set" data-act="set-remauto"><span data-i18n>🛟 Remote help on this TV</span><span class="val" id="v-remauto"></span></div>
+      <div data-sec="guide" class="srow" data-f data-zone="set" data-act="set-xmltv"><span data-i18n>📅 TV guide link (XMLTV) for M3U</span><span class="val" id="v-xmltv"></span></div>
+      <div data-sec="guide" class="srow" data-f data-zone="set" data-act="set-teams"><span data-i18n>⚽ My teams (match reminders)</span><span class="val" id="v-teams"></span></div>
+      <div data-sec="play" class="srow hidden" id="row-afr" data-f data-zone="set" data-act="set-afr"><span data-i18n>🎞 Smooth picture (frame rate)</span><span class="val" id="v-afr"></span></div>
+      <div data-sec="play" class="srow hidden" id="row-pass" data-f data-zone="set" data-act="set-pass"><span data-i18n>🔊 Dolby to the soundbar (passthrough)</span><span class="val" id="v-pass"></span></div>
+      <div data-sec="look" class="srow" data-f data-zone="set" data-act="set-saver"><span data-i18n>🌙 Screen saver (clock)</span><span class="val" id="v-saver"></span></div>
+      <div data-sec="adv" class="srow" data-f data-zone="set" data-act="set-check"><span data-i18n>🩺 Check live channels (find dead ones)</span><span class="val"></span></div>
+      <div data-sec="adv" class="srow" data-f data-zone="set" data-act="set-send"><span data-i18n>📤 Send my lists to another TV / phone</span><span class="val"></span></div>
+      <div data-sec="adv" class="srow" data-f data-zone="set" data-act="set-log"><span data-i18n>🧾 Send the log (for help)</span><span class="val"></span></div>
+      <div data-sec="adv" class="srow" data-f data-zone="set" data-act="set-backup"><span data-i18n>💾 Backup / restore with your phone</span><span class="val"></span></div>
+      <div data-sec="gen" class="srow" data-f data-zone="set" data-act="set-update"><span data-i18n>⬆ Check for a new version</span><span class="val" id="v-update"></span></div>
+      <div data-sec="adv" class="srow" data-f data-zone="set" data-act="set-reset"><span data-i18n>🧹 Delete all playlists and data</span><span class="val"></span></div>
     </div>
     <p class="hint left" id="about"></p>
+  </section>
+
+  <!-- ═════════ 2.0: first start – language, look, playlist ═════════ -->
+  <section id="s-welcome" class="screen">
+    <div class="wz">
+      <div class="wz-dots" id="wz-dots"></div>
+      <div id="wz-body" class="wz-body"></div>
+    </div>
   </section>
 
   <!-- ═════════ TV GUIDE ═════════ -->

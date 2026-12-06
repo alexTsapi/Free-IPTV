@@ -15,7 +15,25 @@ import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.WindowManager;
+import android.widget.BaseAdapter;
 import android.widget.Button;
+import android.widget.ImageView;
+import android.widget.ListView;
+import android.widget.ProgressBar;
+import android.view.GestureDetector;
+import android.view.MotionEvent;
+import android.view.ScaleGestureDetector;
+import android.view.ViewGroup;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.media.AudioManager;
+import android.util.Base64;
+import android.util.LruCache;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.SeekBar;
@@ -95,22 +113,43 @@ public class VlcPlayerActivity extends Activity {
     private static final int ONLINE = -999, SYNC = -998;
     private long subDelayMs = 0;
     private int introSec = 0;
-    private Button introBtn;               // video kept in advance (ms) – bigger = fewer stops, slower start
+    private Button introBtn;
+    // 2.0 · ☰ channel list over the picture: logo, what is on now (with progress) and next
+    private final List<String> chLogo = new ArrayList<>(), chNow = new ArrayList<>(), chNext = new ArrayList<>(), chEpg = new ArrayList<>();
+    private final List<Long> chSt = new ArrayList<>(), chEn = new ArrayList<>();
+    private final Set<Integer> chAsked = new HashSet<>();
+    private String chGroup = "", lblChannels = "", lblNow = "", lblNext = "";
+    private LinearLayout chPanel;
+    private ListView chList;
+    private BaseAdapter chAdapter;
+    private ExecutorService pool;
+    private final LruCache<String, Bitmap> logoCache = new LruCache<>(120);
+    private final Set<String> logoAsked = new HashSet<>();
+    private static final int LIST_MS = 12000;
+    private final Runnable hideListTask = this::hideList;
+    // 2.0 · touch: tap = bar, double tap = ±10 s / pause, swipe = light / volume / channel / seek, pinch = fill
+    private GestureDetector gest;
+    private ScaleGestureDetector pinch;
+    private int swipeMode = 0;              // 0 none · 1 brightness · 2 volume · 3 channel · 4 seek
+    private float swipeStartY, swipeStartX, startBright, pinchScale = 1f;
+    private int startVol;
+    private long seekTarget = -1;
+    private boolean filled = false, pinching = false;               // video kept in advance (ms) – bigger = fewer stops, slower start
 
     // ───────────── texts ─────────────
     private String t(String key) {
         String[][] el = {{"audio", "🎧 Ήχος"}, {"subs", "💬 Υπότιτλοι"}, {"off", "Κλειστό"}, {"none", "Δεν υπάρχουν"},
                 {"loading", "Φόρτωση…"}, {"error", "⚠ Αυτή η ροή δεν παίζει\n(εκτός λειτουργίας ή όριο συνδέσεων)"}, {"close", "✕ Κλείσιμο"},
                 {"noprev", "Δεν υπάρχει προηγούμενο κανάλι"}, {"backup", "⚠ Το κανάλι δεν απαντά – δοκιμάζω εφεδρική πηγή"}, {"info", "ℹ Σήμα"}, {"multi", "▣ 2 κανάλια"}, {"pick2", "Δεύτερο κανάλι"}, {"multihelp", "◀ ▶ αλλάζει ποιο ακούγεται · ▲▼ αλλάζει κανάλι · BACK κλείνει το δεύτερο"},
-                {"online", "🌐 Αναζήτηση υποτίτλων στο internet"}, {"autosub", "Υπότιτλοι μπήκαν αυτόματα"}, {"autosearch", "Ψάχνω υπότιτλους…"}, {"autonone", "Δεν βρέθηκαν υπότιτλοι"}, {"dubbed", "Μεταγλωττισμένο στη γλώσσα σου – δεν χρειάζονται υπότιτλοι"}, {"autoown", "Το βίντεο έχει ήδη υπότιτλους στη γλώσσα σου"}, {"sync", "⏱ Συγχρονισμός υποτίτλων"}, {"later", "Αργότερα"}, {"earlier", "Νωρίτερα"}, {"reset", "Μηδενισμός"}, {"fixed", "διορθώθηκε αυτόματα ο χρόνος"}, {"searching", "🌐 Ψάχνω υπότιτλους…"}, {"notfound", "Δεν βρέθηκαν υπότιτλοι στο internet"}};
+                {"online", "🌐 Αναζήτηση υποτίτλων στο internet"}, {"autosub", "Υπότιτλοι μπήκαν αυτόματα"}, {"autosearch", "Ψάχνω υπότιτλους…"}, {"autonone", "Δεν βρέθηκαν υπότιτλοι"}, {"dubbed", "Μεταγλωττισμένο στη γλώσσα σου – δεν χρειάζονται υπότιτλοι"}, {"autoown", "Το βίντεο έχει ήδη υπότιτλους στη γλώσσα σου"}, {"sync", "⏱ Συγχρονισμός υποτίτλων"}, {"later", "Αργότερα"}, {"earlier", "Νωρίτερα"}, {"reset", "Μηδενισμός"}, {"fixed", "διορθώθηκε αυτόματα ο χρόνος"}, {"searching", "🌐 Ψάχνω υπότιτλους…"}, {"notfound", "Δεν βρέθηκαν υπότιτλοι στο internet"}, {"channels", "☰ Κανάλια"}, {"fill", "⛶ Γεμίζει την οθόνη"}, {"fit", "▭ Κανονικό μέγεθος"}, {"bright", "☀ Φωτεινότητα"}, {"vol", "🔊 Ένταση"}};
         String[][] de = {{"audio", "🎧 Ton"}, {"subs", "💬 Untertitel"}, {"off", "Aus"}, {"none", "Keine Spuren"},
                 {"loading", "Wird geladen…"}, {"error", "⚠ Dieser Stream kann nicht abgespielt werden\n(offline oder Verbindungslimit erreicht)"}, {"close", "✕ Schließen"},
                 {"noprev", "Kein vorheriger Sender"}, {"backup", "⚠ Sender antwortet nicht – versuche Ersatzquelle"}, {"info", "ℹ Signal"}, {"multi", "▣ 2 Sender"}, {"pick2", "Zweiter Sender"}, {"multihelp", "◀ ▶ wählt den Ton · ▲▼ wechselt Sender · BACK schließt den zweiten"},
-                {"online", "🌐 Untertitel im Internet suchen"}, {"autosub", "Untertitel automatisch eingeschaltet"}, {"autosearch", "Suche Untertitel…"}, {"autonone", "Keine Untertitel gefunden"}, {"dubbed", "In deiner Sprache synchronisiert – keine Untertitel nötig"}, {"autoown", "Das Video hat schon Untertitel in deiner Sprache"}, {"sync", "⏱ Untertitel synchronisieren"}, {"later", "Später"}, {"earlier", "Früher"}, {"reset", "Zurücksetzen"}, {"fixed", "Timing automatisch korrigiert"}, {"searching", "🌐 Suche Untertitel…"}, {"notfound", "Keine Untertitel im Internet gefunden"}};
+                {"online", "🌐 Untertitel im Internet suchen"}, {"autosub", "Untertitel automatisch eingeschaltet"}, {"autosearch", "Suche Untertitel…"}, {"autonone", "Keine Untertitel gefunden"}, {"dubbed", "In deiner Sprache synchronisiert – keine Untertitel nötig"}, {"autoown", "Das Video hat schon Untertitel in deiner Sprache"}, {"sync", "⏱ Untertitel synchronisieren"}, {"later", "Später"}, {"earlier", "Früher"}, {"reset", "Zurücksetzen"}, {"fixed", "Timing automatisch korrigiert"}, {"searching", "🌐 Suche Untertitel…"}, {"notfound", "Keine Untertitel im Internet gefunden"}, {"channels", "☰ Sender"}, {"fill", "⛶ Bildschirm füllen"}, {"fit", "▭ Normale Größe"}, {"bright", "☀ Helligkeit"}, {"vol", "🔊 Lautstärke"}};
         String[][] en = {{"audio", "🎧 Audio"}, {"subs", "💬 Subtitles"}, {"off", "Off"}, {"none", "No tracks"},
                 {"loading", "Loading…"}, {"error", "⚠ This stream could not be played\n(offline, or account limit reached)"}, {"close", "✕ Close"},
                 {"noprev", "No previous channel"}, {"backup", "⚠ Channel not answering – trying a backup source"}, {"info", "ℹ Signal"}, {"multi", "▣ 2 channels"}, {"pick2", "Second channel"}, {"multihelp", "◀ ▶ picks the sound · ▲▼ changes channel · BACK closes the second"},
-                {"online", "🌐 Search subtitles on the internet"}, {"autosub", "Subtitles switched on automatically"}, {"autosearch", "Looking for subtitles…"}, {"autonone", "No subtitles found"}, {"dubbed", "Dubbed in your language – no subtitles needed"}, {"autoown", "The video already has subtitles in your language"}, {"sync", "⏱ Subtitle timing"}, {"later", "Later"}, {"earlier", "Earlier"}, {"reset", "Reset"}, {"fixed", "timing fixed automatically"}, {"searching", "🌐 Searching subtitles…"}, {"notfound", "No subtitles found on the internet"}};
+                {"online", "🌐 Search subtitles on the internet"}, {"autosub", "Subtitles switched on automatically"}, {"autosearch", "Looking for subtitles…"}, {"autonone", "No subtitles found"}, {"dubbed", "Dubbed in your language – no subtitles needed"}, {"autoown", "The video already has subtitles in your language"}, {"sync", "⏱ Subtitle timing"}, {"later", "Later"}, {"earlier", "Earlier"}, {"reset", "Reset"}, {"fixed", "timing fixed automatically"}, {"searching", "🌐 Searching subtitles…"}, {"notfound", "No subtitles found on the internet"}, {"channels", "☰ Channels"}, {"fill", "⛶ Fill screen"}, {"fit", "▭ Normal size"}, {"bright", "☀ Brightness"}, {"vol", "🔊 Volume"}};
         String[][] d = "el".equals(lang) ? el : "de".equals(lang) ? de : en;
         for (String[] p : d) if (p[0].equals(key)) return p[1];
         return key;
@@ -155,12 +194,21 @@ public class VlcPlayerActivity extends Activity {
                     subLangs.add(so.optString("lang", ""));
                 }
             }
+            chGroup = p.optString("group", "");
+            JSONObject lb = p.optJSONObject("labels");
+            if (lb != null) { lblChannels = lb.optString("channels", ""); lblNow = lb.optString("now", ""); lblNext = lb.optString("next", ""); }
             JSONArray arr = p.getJSONArray("items");
             for (int i = 0; i < arr.length(); i++) {
                 JSONObject it = arr.getJSONObject(i);
                 urls.add(it.getString("url"));
                 titles.add(it.optString("title"));
                 keys.add(it.optString("key"));
+                chLogo.add(it.optString("logo", ""));
+                chNow.add(it.optString("now", ""));
+                chNext.add("");
+                chEpg.add(it.optString("epg", ""));
+                chSt.add(it.optLong("nst", 0));
+                chEn.add(it.optLong("nen", 0));
                 ArrayList<String> al = new ArrayList<>();
                 JSONArray aa = it.optJSONArray("alts");
                 if (aa != null) for (int q = 0; q < aa.length(); q++) al.add(aa.optString(q));
@@ -213,6 +261,8 @@ public class VlcPlayerActivity extends Activity {
 
         bar = buildBar();
         root.addView(bar, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
+        if (live && urls.size() > 1) buildChannelList(root);
+        setupGestures();
         bar.setVisibility(View.GONE);
         handler.postDelayed(this::showBar, 300);      // shown at start, then hides by itself after 3 s
         setContentView(root);
@@ -324,7 +374,8 @@ public class VlcPlayerActivity extends Activity {
         Button bIntro = button("⏭ Intro", x -> { if (introSec > 0) { seekBy(introSec); message("⏭ +" + introSec + " s", 1500); } });
         Button bInfo = button(t("info"), x -> toggleInfo());
         Button bMulti = button(t("multi"), x -> pickSecond());
-        if (live && urls.size() > 1) { row.addView(bPrev); row.addView(bPause); row.addView(bNext); row.addView(bLast); }
+        Button bList = button(t("channels"), x -> showList());
+        if (live && urls.size() > 1) { row.addView(bList); row.addView(bPrev); row.addView(bPause); row.addView(bNext); row.addView(bLast); }
         else row.addView(bPause);
         if (!live) { row.addView(bBack); row.addView(bFwd); }
         if (!live && introSec > 0) { row.addView(bIntro); introBtn = bIntro; }
@@ -851,6 +902,13 @@ public class VlcPlayerActivity extends Activity {
         if (e.getAction() != KeyEvent.ACTION_DOWN) return super.dispatchKeyEvent(e);
         int k = e.getKeyCode();
         boolean barOn = bar.getVisibility() == View.VISIBLE;
+        if (listOn()) {                          // ☰ channel list open: ▲▼ moves, OK plays, BACK / ◀ closes
+            if (k == KeyEvent.KEYCODE_BACK || k == KeyEvent.KEYCODE_ESCAPE || k == KeyEvent.KEYCODE_DPAD_LEFT) { hideList(); return true; }
+            handler.removeCallbacks(hideListTask);
+            handler.postDelayed(hideListTask, LIST_MS);
+            if (k == KeyEvent.KEYCODE_DPAD_RIGHT) return true;
+            return super.dispatchKeyEvent(e);
+        }
         if (k == KeyEvent.KEYCODE_BACK || k == KeyEvent.KEYCODE_ESCAPE) {
             if (barOn) { handler.removeCallbacks(hideBarTask); bar.setVisibility(View.GONE); hideSystemUi(); }
             else if (mp2 != null) closeSecond();
@@ -892,9 +950,11 @@ public class VlcPlayerActivity extends Activity {
                 case KeyEvent.KEYCODE_DPAD_DOWN: if (live) { zap(1); return true; } break;
                 case KeyEvent.KEYCODE_DPAD_LEFT: if (!live) { seekBy(-10); return true; } lastChannel(); return true;
                 case KeyEvent.KEYCODE_DPAD_RIGHT: if (!live) { seekBy(30); return true; } break;
+                case KeyEvent.KEYCODE_DPAD_CENTER: case KeyEvent.KEYCODE_ENTER: case KeyEvent.KEYCODE_NUMPAD_ENTER:
+                    if (live && chPanel != null && mp2 == null) { showList(); return true; } break;
                 default: break;
             }
-            showBar();       // any other key (OK, arrows) shows the bar
+            showBar();       // any other key (▶, OK on films) shows the bar
             if (live) message(title(), 2500);
             return true;
         }
@@ -911,12 +971,312 @@ public class VlcPlayerActivity extends Activity {
     };
 
     @Override
-    public boolean onTouchEvent(android.view.MotionEvent ev) {
-        if (ev.getAction() == android.view.MotionEvent.ACTION_UP) {
-            if (bar.getVisibility() == View.VISIBLE) { bar.setVisibility(View.GONE); hideSystemUi(); }
-            else showBar();
+    public boolean onTouchEvent(MotionEvent ev) {
+        if (gest == null) return true;
+        pinch.onTouchEvent(ev);
+        if (!pinching) gest.onTouchEvent(ev);
+        int a = ev.getActionMasked();
+        if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) {
+            endSwipe(ev);
+            if (ev.getPointerCount() <= 1) pinching = false;
         }
         return true;
+    }
+
+    private void setupGestures() {
+        gest = new GestureDetector(this, new GestureDetector.SimpleOnGestureListener() {
+            @Override public boolean onDown(MotionEvent e) {
+                swipeMode = 0; seekTarget = -1;
+                swipeStartX = e.getX(); swipeStartY = e.getY();
+                return true;
+            }
+            @Override public boolean onSingleTapConfirmed(MotionEvent e) {
+                if (listOn()) { hideList(); return true; }
+                if (bar.getVisibility() == View.VISIBLE) { handler.removeCallbacks(hideBarTask); bar.setVisibility(View.GONE); hideSystemUi(); }
+                else showBar();
+                return true;
+            }
+            @Override public boolean onDoubleTap(MotionEvent e) {
+                float w = rootView.getWidth();
+                if (!live && e.getX() < w / 3f) seekBy(-10);
+                else if (!live && e.getX() > w * 2f / 3f) seekBy(10);
+                else { togglePause(); message(mp.isPlaying() ? "▶" : "⏸", 900); }
+                return true;
+            }
+            @Override public boolean onScroll(MotionEvent e1, MotionEvent e2, float dx, float dy) {
+                if (e1 == null || listOn()) return false;
+                float mx = e2.getX() - swipeStartX, my = e2.getY() - swipeStartY;
+                float w = rootView.getWidth(), h = rootView.getHeight();
+                if (swipeMode == 0) {
+                    if (Math.abs(my) < dp(18) && Math.abs(mx) < dp(18)) return true;
+                    if (Math.abs(my) > Math.abs(mx)) {
+                        if (swipeStartX < w / 3f) {
+                            swipeMode = 1;
+                            float b = getWindow().getAttributes().screenBrightness;
+                            if (b < 0) { try { b = android.provider.Settings.System.getInt(getContentResolver(), android.provider.Settings.System.SCREEN_BRIGHTNESS) / 255f; } catch (Exception ex) { b = 0.5f; } }
+                            startBright = b;
+                        } else if (swipeStartX > w * 2f / 3f) {
+                            swipeMode = 2;
+                            startVol = ((AudioManager) getSystemService(AUDIO_SERVICE)).getStreamVolume(AudioManager.STREAM_MUSIC);
+                        } else swipeMode = live ? 3 : 0;
+                    } else if (!live) swipeMode = 4;
+                    if (swipeMode == 0) return true;
+                }
+                float frac = -my / Math.max(1f, h * 0.7f);       // up = more
+                if (swipeMode == 1) {
+                    float b = Math.max(0.02f, Math.min(1f, startBright + frac));
+                    WindowManager.LayoutParams lp = getWindow().getAttributes();
+                    lp.screenBrightness = b;
+                    getWindow().setAttributes(lp);
+                    message(t("bright") + "  " + Math.round(b * 100) + "%", 900);
+                } else if (swipeMode == 2) {
+                    AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
+                    int max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
+                    int v = Math.max(0, Math.min(max, startVol + Math.round(frac * max)));
+                    am.setStreamVolume(AudioManager.STREAM_MUSIC, v, 0);
+                    message(t("vol") + "  " + Math.round(v * 100f / Math.max(1, max)) + "%", 900);
+                } else if (swipeMode == 4) {
+                    long len = mp.getLength();
+                    long span = Math.min(len > 0 ? len : 600000, 10 * 60000);   // a full-width swipe = up to 10 min
+                    long base = mp.getTime();
+                    seekTarget = Math.max(0, base + (long) (mx / Math.max(1f, w) * span));
+                    if (len > 0) seekTarget = Math.min(len - 1000, seekTarget);
+                    long d = (seekTarget - base) / 1000;
+                    message((d < 0 ? "⏪ " : "⏩ ") + fmt(seekTarget) + "   (" + (d < 0 ? "" : "+") + d + " s)", 1200);
+                }
+                return true;
+            }
+        });
+        gest.setIsLongpressEnabled(false);
+        pinch = new ScaleGestureDetector(this, new ScaleGestureDetector.SimpleOnScaleGestureListener() {
+            @Override public boolean onScaleBegin(ScaleGestureDetector d) { pinching = true; pinchScale = 1f; swipeMode = 0; return true; }
+            @Override public boolean onScale(ScaleGestureDetector d) { pinchScale *= d.getScaleFactor(); return true; }
+            @Override public void onScaleEnd(ScaleGestureDetector d) {
+                if (pinchScale > 1.12f && !filled) setFill(true);
+                else if (pinchScale < 0.9f && filled) setFill(false);
+            }
+        });
+    }
+
+    private void endSwipe(MotionEvent e) {
+        if (swipeMode == 3) {                     // live, middle: swipe up = next channel, down = previous
+            float my = e.getY() - swipeStartY;
+            if (Math.abs(my) > dp(70)) { zap(my < 0 ? 1 : -1); message(title(), 2500); }
+        } else if (swipeMode == 4 && seekTarget >= 0) {
+            mp.setTime(seekTarget);
+        }
+        swipeMode = 0;
+        seekTarget = -1;
+    }
+
+    /** ⛶ pinch out: the picture fills the whole screen (edges cut) · pinch in: back to normal */
+    private void setFill(boolean on) {
+        filled = on;
+        try { mp.setVideoScale(on ? MediaPlayer.ScaleType.SURFACE_FIT_SCREEN : MediaPlayer.ScaleType.SURFACE_BEST_FIT); } catch (Throwable ignored) { }
+        message(on ? t("fill") : t("fit"), 1200);
+    }
+
+    // ───────────── ☰ channel list over the picture ─────────────
+    private boolean listOn() { return chPanel != null && chPanel.getVisibility() == View.VISIBLE; }
+
+    private void buildChannelList(FrameLayout root) {
+        pool = Executors.newFixedThreadPool(3);
+        chPanel = new LinearLayout(this);
+        chPanel.setOrientation(LinearLayout.VERTICAL);
+        GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{0xF20B0E14, 0xE60B0E14});
+        chPanel.setBackground(bg);
+        chPanel.setPadding(dp(12), dp(16), dp(12), dp(12));
+        TextView head = new TextView(this);
+        head.setText((lblChannels.isEmpty() ? t("channels") : "☰ " + lblChannels) + (chGroup.isEmpty() ? "" : "  ·  " + chGroup));
+        head.setTextColor(Color.WHITE);
+        head.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+        head.setSingleLine(true);
+        head.setPadding(dp(8), 0, dp(8), dp(10));
+        chPanel.addView(head);
+        chList = new ListView(this);
+        chList.setDivider(null);
+        chList.setDividerHeight(dp(4));
+        chList.setItemsCanFocus(false);
+        chList.setFocusable(true);
+        GradientDrawable sel = new GradientDrawable();
+        sel.setColor(0xFF2F6FED);
+        sel.setCornerRadius(dp(10));
+        chList.setSelector(sel);
+        chList.setDrawSelectorOnTop(false);
+        chAdapter = new BaseAdapter() {
+            @Override public int getCount() { return urls.size(); }
+            @Override public Object getItem(int i) { return titles.get(i); }
+            @Override public long getItemId(int i) { return i; }
+            @Override public View getView(int i, View cv, ViewGroup parent) { return channelRow(i, cv); }
+        };
+        chList.setAdapter(chAdapter);
+        chList.setOnItemClickListener((a, v, i, id) -> { hideList(); if (i != index) play(i, 0); message(title(), 2500); });
+        chList.setOnScrollListener(new android.widget.AbsListView.OnScrollListener() {
+            @Override public void onScrollStateChanged(android.widget.AbsListView v, int st) { handler.removeCallbacks(hideListTask); handler.postDelayed(hideListTask, LIST_MS); }
+            @Override public void onScroll(android.widget.AbsListView v, int f, int n, int t2) { }
+        });
+        chPanel.addView(chList, new LinearLayout.LayoutParams(-1, 0, 1));
+        int sw = getResources().getDisplayMetrics().widthPixels;
+        int pw = Math.min(sw, Math.max(dp(340), (int) (sw * 0.42f)));
+        root.addView(chPanel, new FrameLayout.LayoutParams(pw, -1, Gravity.START));
+        chPanel.setVisibility(View.GONE);
+    }
+
+    private View channelRow(int i, View cv) {
+        LinearLayout row;
+        if (cv instanceof LinearLayout && cv.getTag() instanceof Object[]) row = (LinearLayout) cv;
+        else {
+            row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(dp(10), dp(8), dp(12), dp(8));
+            TextView num = new TextView(this);
+            num.setTextColor(0xFF9AA4B8);
+            num.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+            num.setGravity(Gravity.END);
+            row.addView(num, new LinearLayout.LayoutParams(dp(40), -2));
+            ImageView logo = new ImageView(this);
+            logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            GradientDrawable lbg = new GradientDrawable();
+            lbg.setColor(0xFF1B2030);
+            lbg.setCornerRadius(dp(6));
+            logo.setBackground(lbg);
+            logo.setPadding(dp(4), dp(4), dp(4), dp(4));
+            LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(dp(64), dp(42));
+            llp.setMargins(dp(10), 0, dp(12), 0);
+            row.addView(logo, llp);
+            LinearLayout col = new LinearLayout(this);
+            col.setOrientation(LinearLayout.VERTICAL);
+            TextView name = new TextView(this);
+            name.setTextColor(Color.WHITE);
+            name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
+            name.setSingleLine(true);
+            name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            TextView now = new TextView(this);
+            now.setTextColor(0xFFCFD5E2);
+            now.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+            now.setSingleLine(true);
+            now.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            ProgressBar pb = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+            pb.setMax(1000);
+            LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(-1, dp(4));
+            plp.setMargins(0, dp(4), 0, dp(3));
+            TextView next = new TextView(this);
+            next.setTextColor(0xFF8D97AB);
+            next.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+            next.setSingleLine(true);
+            next.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            col.addView(name);
+            col.addView(now);
+            col.addView(pb, plp);
+            col.addView(next);
+            row.addView(col, new LinearLayout.LayoutParams(0, -2, 1));
+            row.setTag(new Object[]{num, logo, name, now, pb, next});
+        }
+        Object[] h = (Object[]) row.getTag();
+        TextView num = (TextView) h[0], name = (TextView) h[2], now = (TextView) h[3], next = (TextView) h[5];
+        ImageView logo = (ImageView) h[1];
+        ProgressBar pb = (ProgressBar) h[4];
+        num.setText(String.valueOf(i + 1));
+        name.setText((i == index ? "▶ " : "") + titles.get(i));
+        name.setTextColor(i == index ? 0xFF8FB8FF : Color.WHITE);
+        String nw = chNow.get(i), nx = chNext.get(i);
+        now.setText(nw.isEmpty() ? "" : (lblNow.isEmpty() ? "" : lblNow + ": ") + nw);
+        now.setVisibility(nw.isEmpty() ? View.GONE : View.VISIBLE);
+        next.setText(nx.isEmpty() ? "" : (lblNext.isEmpty() ? "› " : lblNext + ": ") + nx);
+        next.setVisibility(nx.isEmpty() ? View.GONE : View.VISIBLE);
+        long st = chSt.get(i), en = chEn.get(i), sec = System.currentTimeMillis() / 1000;
+        if (st > 0 && en > st && sec >= st && sec <= en) { pb.setVisibility(View.VISIBLE); pb.setProgress((int) ((sec - st) * 1000 / (en - st))); }
+        else pb.setVisibility(View.GONE);
+        // logo
+        String lu = chLogo.get(i);
+        logo.setTag(lu);
+        Bitmap bm = lu.isEmpty() ? null : logoCache.get(lu);
+        logo.setImageBitmap(bm);
+        if (bm == null && !lu.isEmpty()) loadLogo(lu);
+        // what is on: ask the provider once per channel when the row is seen
+        if (!chEpg.get(i).isEmpty() && !chAsked.contains(i)) { chAsked.add(i); fetchEpg(i); }
+        return row;
+    }
+
+    private void loadLogo(String u) {
+        if (pool == null || logoAsked.contains(u)) return;
+        logoAsked.add(u);
+        pool.execute(() -> {
+            Bitmap b = null;
+            try {
+                HttpURLConnection c = (HttpURLConnection) new URL(u).openConnection();
+                c.setConnectTimeout(6000); c.setReadTimeout(8000);
+                c.setInstanceFollowRedirects(true);
+                InputStream in = c.getInputStream();
+                BitmapFactory.Options o = new BitmapFactory.Options();
+                o.inSampleSize = 1;
+                Bitmap raw = BitmapFactory.decodeStream(in, null, o);
+                in.close();
+                if (raw != null) {
+                    int mh = dp(42), w = raw.getWidth(), h = raw.getHeight();
+                    b = h > mh * 2 ? Bitmap.createScaledBitmap(raw, Math.max(1, w * mh * 2 / h), mh * 2, true) : raw;
+                }
+            } catch (Throwable ignored) { }
+            final Bitmap fb = b;
+            if (fb != null) handler.post(() -> { logoCache.put(u, fb); if (listOn() && chAdapter != null) chAdapter.notifyDataSetChanged(); });
+        });
+    }
+
+    private static String b64(String s) {
+        try { return new String(Base64.decode(s, Base64.DEFAULT), "UTF-8").trim(); } catch (Throwable e) { return s; }
+    }
+
+    private void fetchEpg(int i) {
+        if (pool == null) return;
+        final String u = chEpg.get(i);
+        pool.execute(() -> {
+            try {
+                HttpURLConnection c = (HttpURLConnection) new URL(u).openConnection();
+                c.setConnectTimeout(6000); c.setReadTimeout(10000);
+                InputStream in = c.getInputStream();
+                java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+                byte[] buf = new byte[8192]; int n;
+                while ((n = in.read(buf)) > 0 && bo.size() < 512 * 1024) bo.write(buf, 0, n);
+                in.close();
+                JSONArray ls = new JSONObject(bo.toString("UTF-8")).optJSONArray("epg_listings");
+                if (ls == null) return;
+                long sec = System.currentTimeMillis() / 1000;
+                String nw = "", nx = ""; long st = 0, en = 0;
+                for (int q = 0; q < ls.length(); q++) {
+                    JSONObject o = ls.optJSONObject(q);
+                    if (o == null) continue;
+                    long a = o.optLong("start_timestamp", 0), b = o.optLong("stop_timestamp", 0);
+                    String tt = b64(o.optString("title", ""));
+                    if (a <= sec && sec < b && nw.isEmpty()) { nw = tt; st = a; en = b; }
+                    else if (a >= sec && nx.isEmpty()) nx = tt;
+                }
+                final String fnw = nw, fnx = nx; final long fst = st, fen = en;
+                handler.post(() -> {
+                    if (!fnw.isEmpty()) { chNow.set(i, fnw); chSt.set(i, fst); chEn.set(i, fen); }
+                    if (!fnx.isEmpty()) chNext.set(i, fnx);
+                    if (chAdapter != null) chAdapter.notifyDataSetChanged();
+                });
+            } catch (Throwable ignored) { }
+        });
+    }
+
+    private void showList() {
+        if (chPanel == null) return;
+        handler.removeCallbacks(hideBarTask);
+        bar.setVisibility(View.GONE);
+        chAdapter.notifyDataSetChanged();
+        chPanel.setVisibility(View.VISIBLE);
+        chList.requestFocus();
+        chList.setSelectionFromTop(index, dp(120));
+        handler.removeCallbacks(hideListTask);
+        handler.postDelayed(hideListTask, LIST_MS);
+    }
+
+    private void hideList() {
+        handler.removeCallbacks(hideListTask);
+        if (chPanel != null) chPanel.setVisibility(View.GONE);
+        hideSystemUi();
     }
 
     private void hideSystemUi() {
@@ -1093,6 +1453,7 @@ public class VlcPlayerActivity extends Activity {
             mp = null;
         }
         if (libVLC != null) { libVLC.release(); libVLC = null; }
+        if (pool != null) { pool.shutdownNow(); pool = null; }
     }
 
     @Override
