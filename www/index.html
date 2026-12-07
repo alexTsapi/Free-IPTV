@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>Free IPTV Player</title>
+<title>Thea – IPTV Player</title>
 <link rel="stylesheet" href="style.css">
 <script>
   // Samsung Tizen: load the TV APIs (AVPlay, remote keys) only on the TV
@@ -15,7 +15,7 @@
 
   <!-- ═════════ 2.0: menu – a rail on the left (TV, tablet across), a bar at the bottom (phones) ═════════ -->
   <nav id="nav" class="hidden">
-    <div class="nv-logo">▶</div>
+    <div class="nv-logo"><img src="icon.png" alt="Thea"></div>
     <div class="nv" data-f data-zone="nav" data-act="home" data-nav="home"><span class="ni">🏠</span><span class="nl" data-i18n>Home</span></div>
     <div class="nv" data-f data-zone="nav" data-act="gsearch" data-nav="search"><span class="ni">🔍</span><span class="nl" data-i18n>Search</span></div>
     <div class="nv" data-f data-zone="nav" data-act="section" data-arg="live" data-nav="live"><span class="ni">📺</span><span class="nl" data-i18n>Live TV</span></div>
@@ -33,7 +33,7 @@
   <!-- ═════════ HOME ═════════ -->
   <section id="s-home" class="screen">
     <header class="home-top">
-      <div class="logo">▶ Free IPTV Player</div>
+      <div class="logo"><img src="icon.png" alt=""> Thea</div>
       <div id="home-pl" class="sub"></div>
       <div id="home-prof" class="btn prof hidden" data-f data-zone="top" data-act="profile"></div>
       <div id="home-upd" class="btn primary upd hidden" data-f data-zone="top" data-act="update"></div>
@@ -221,6 +221,7 @@
       <div data-sec="play" class="srow" data-f data-zone="set" data-act="set-sleep"><span data-i18n>🌙 Sleep timer</span><span class="val" id="v-sleep"></span></div>
       <div data-sec="look" class="srow" data-f data-zone="set" data-act="set-theme"><span data-i18n>🎨 Theme</span><span class="val" id="v-theme"></span></div>
       <div data-sec="look" class="srow" data-f data-zone="set" data-act="set-text"><span data-i18n>🔠 Text size</span><span class="val" id="v-text"></span></div>
+      <div data-sec="gen" class="srow" data-f data-zone="set" data-act="set-sync"><span data-i18n>🔗 Same on all my TVs</span><span class="val" id="v-sync"></span></div>
       <div data-sec="gen" class="srow" data-f data-zone="set" data-act="set-remote"><span data-i18n>🛟 Set up a TV far away (parents, friends)</span><span class="val"></span></div>
       <div data-sec="gen" class="srow" data-f data-zone="set" data-act="set-remauto"><span data-i18n>🛟 Remote help on this TV</span><span class="val" id="v-remauto"></span></div>
       <div data-sec="guide" class="srow" data-f data-zone="set" data-act="set-xmltv"><span data-i18n>📅 TV guide link (XMLTV) for M3U</span><span class="val" id="v-xmltv"></span></div>

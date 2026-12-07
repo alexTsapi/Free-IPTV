@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Send playlist to TV – Free IPTV Player</title>
+<title>Send playlist to TV – Thea</title>
 <style>
 *{box-sizing:border-box}body{margin:0;font-family:Roboto,"Segoe UI",Arial,sans-serif;background:#0e1016;color:#e8e8e8}
 main{max-width:480px;margin:0 auto;padding:22px 18px 40px}
@@ -17,7 +17,7 @@ input:focus{border-color:#2f6fed}#k{letter-spacing:6px;font-weight:700;font-size
 .hide{display:none}.f{color:#6f7889;font-size:12px;margin-top:22px;text-align:center}
 </style></head><body><main>
 <h1 data-t="h">▶ Send playlist to your TV</h1>
-<p class="s" data-t="s">Free IPTV Player – type here instead of on the remote.</p>
+<p class="s" data-t="s">Thea – type here instead of on the remote.</p>
 <div id="g-k" class="hide"><label for="k" data-t="k">Code shown on the TV</label><input id="k" maxlength="4" inputmode="numeric" autocomplete="off"></div>
 <div class="seg"><button type="button" id="b-xt" class="on" data-t="xt">Xtream account</button><button type="button" id="b-m3u" data-t="m3u">M3U link</button></div>
 <label for="name" data-t="name">Playlist name</label><input id="name" placeholder="e.g. Home TV" data-tp="eg" autocomplete="off">
@@ -31,9 +31,9 @@ input:focus{border-color:#2f6fed}#k{letter-spacing:6px;font-weight:700;font-size
 </main>
 <script>
 var type='xtream',$=function(i){return document.getElementById(i)};
-var L={el:{h:'▶ Στείλε λίστα στην TV σου',s:'Free IPTV Player – γράψε εδώ αντί για το τηλεκοντρόλ.',k:'Κωδικός που δείχνει η TV',xt:'Λογαριασμός Xtream',m3u:'Link M3U',name:'Όνομα λίστας',eg:'π.χ. TV σπιτιού',srv:'Διεύθυνση server',user:'Όνομα χρήστη',pass:'Κωδικός',send:'📺 Αποστολή στην TV',f:'Πάει κατευθείαν στην TV σου μέσα από το Wi-Fi. Δεν περνάει από το internet – χωρίς λογαριασμό, MAC ή πληρωμή.',
+var L={el:{h:'▶ Στείλε λίστα στην TV σου',s:'Thea – γράψε εδώ αντί για το τηλεκοντρόλ.',k:'Κωδικός που δείχνει η TV',xt:'Λογαριασμός Xtream',m3u:'Link M3U',name:'Όνομα λίστας',eg:'π.χ. TV σπιτιού',srv:'Διεύθυνση server',user:'Όνομα χρήστη',pass:'Κωδικός',send:'📺 Αποστολή στην TV',f:'Πάει κατευθείαν στην TV σου μέσα από το Wi-Fi. Δεν περνάει από το internet – χωρίς λογαριασμό, MAC ή πληρωμή.',
  e1:'Συμπλήρωσε server, όνομα χρήστη και κωδικό.',e2:'Γράψε link που ξεκινά με http:// ή https://',ok:'✔ Στάλθηκε! Η TV φορτώνει τη λίστα τώρα.',e3:'Κάτι πήγε στραβά.',e4:'Δεν βρέθηκε η TV. Είναι το κινητό στο ίδιο Wi-Fi και ανοιχτή η εφαρμογή;',sending:'Αποστολή…'},
- de:{h:'▶ Playlist an den Fernseher senden',s:'Free IPTV Player – hier tippen statt mit der Fernbedienung.',k:'Code auf dem Fernseher',xt:'Xtream-Konto',m3u:'M3U-Link',name:'Name der Playlist',eg:'z. B. Wohnzimmer-TV',srv:'Server-Adresse',user:'Benutzername',pass:'Passwort',send:'📺 An den Fernseher senden',f:'Wird direkt über dein WLAN an den Fernseher gesendet – nicht über das Internet. Kein Konto, keine MAC, keine Zahlung.',
+ de:{h:'▶ Playlist an den Fernseher senden',s:'Thea – hier tippen statt mit der Fernbedienung.',k:'Code auf dem Fernseher',xt:'Xtream-Konto',m3u:'M3U-Link',name:'Name der Playlist',eg:'z. B. Wohnzimmer-TV',srv:'Server-Adresse',user:'Benutzername',pass:'Passwort',send:'📺 An den Fernseher senden',f:'Wird direkt über dein WLAN an den Fernseher gesendet – nicht über das Internet. Kein Konto, keine MAC, keine Zahlung.',
  e1:'Server, Benutzername und Passwort ausfüllen.',e2:'Gib einen Link ein, der mit http:// oder https:// beginnt',ok:'✔ Gesendet! Der Fernseher lädt die Playlist jetzt.',e3:'Etwas ist schiefgelaufen.',e4:'Fernseher nicht erreichbar. Ist das Handy im gleichen WLAN und die App geöffnet?',sending:'Wird gesendet…'}};
 var EN={e1:'Fill in server, username and password.',e2:'Enter a link starting with http:// or https://',ok:'✔ Sent! Your TV is loading the playlist now.',e3:'Something went wrong.',e4:'Cannot reach the TV. Is the phone on the same Wi-Fi and the app open?',sending:'Sending…'};
 var lm=/[?&]l=(el|de)/.exec(location.search),D=lm?L[lm[1]]:null;

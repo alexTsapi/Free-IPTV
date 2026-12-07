@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<title>Send playlist to TV – Free IPTV Player</title>
+<title>Send playlist to TV – Thea</title>
 <style>
 *{box-sizing:border-box}body{margin:0;font-family:Roboto,"Segoe UI",Arial,sans-serif;background:#0e1016;color:#e8e8e8}
 main{max-width:480px;margin:0 auto;padding:22px 18px 40px}
@@ -19,7 +19,7 @@ input:focus{border-color:#2f6fed}input[type=file]{font-size:15px}
 .lock{display:inline-block;background:#123a22;color:#8ee6a8;border-radius:999px;padding:3px 10px;font-size:12px;margin:6px 0 0}
 </style></head><body><main>
 <h1 data-t="h">▶ Send playlist to your TV</h1>
-<p class="s" data-t="s">Free IPTV Player – type here instead of on the remote.</p>
+<p class="s" data-t="s">Thea – type here instead of on the remote.</p>
 <span class="lock" data-t="lock">🔒 Encrypted on this phone – only your TV can open it</span>
 <div id="form">
 <div id="g-code" class="hide"><label for="tvcode" data-t="code">Code of the TV (on the TV: 📋 Playlists)</label><input id="tvcode" maxlength="9" placeholder="ABCD-EFGH" autocomplete="off" autocapitalize="characters" style="letter-spacing:4px;font-weight:700;font-size:22px;text-align:center"></div>
@@ -29,7 +29,7 @@ input:focus{border-color:#2f6fed}input[type=file]{font-size:15px}
 <label for="user" data-t="user">Username</label><input id="user" autocomplete="off" autocapitalize="off">
 <label for="pass" data-t="pass">Password</label><input id="pass" autocomplete="off" autocapitalize="off"></div>
 <div id="g-m3u" class="hide"><label for="url" data-t="m3u">M3U link</label><input id="url" placeholder="http://…/get.php?username=…&amp;password=…" autocomplete="off" autocapitalize="off" inputmode="url"></div>
-<div id="g-bk" class="hide"><label for="file" data-t="file">Backup file (.json) from Free IPTV Player</label><input id="file" type="file" accept=".json,application/json">
+<div id="g-bk" class="hide"><label for="file" data-t="file">Backup file (.json) from Thea</label><input id="file" type="file" accept=".json,application/json">
 <p class="s" data-t="bkhint">All playlists with categories, order and favorites. Make the file in the app: ⚙ Settings → Backup.</p></div>
 <button id="send" data-t="send">📺 Send to TV</button>
 </div>
@@ -39,21 +39,21 @@ input:focus{border-color:#2f6fed}input[type=file]{font-size:15px}
 <script>
 (function(){
 var $=function(i){return document.getElementById(i)},type='xtream',RELAY='https://ntfy.sh/';
-var L={el:{h:'▶ Στείλε λίστα στην TV σου',s:'Free IPTV Player – γράψε εδώ αντί για το τηλεκοντρόλ.',lock:'🔒 Κρυπτογραφείται σε αυτό το κινητό – μόνο η TV σου μπορεί να το ανοίξει',
+var L={el:{h:'▶ Στείλε λίστα στην TV σου',s:'Thea – γράψε εδώ αντί για το τηλεκοντρόλ.',lock:'🔒 Κρυπτογραφείται σε αυτό το κινητό – μόνο η TV σου μπορεί να το ανοίξει',
  code:'Κωδικός της TV (στην TV: 📋 Λίστες)',e8:'Γράψε τον κωδικό της TV (8 χαρακτήρες).',xt:'Λογαριασμός Xtream',m3u:'Link M3U',bk:'📦 Backup',name:'Όνομα λίστας',eg:'π.χ. TV σπιτιού',srv:'Διεύθυνση server',user:'Όνομα χρήστη',pass:'Κωδικός',
- file:'Αρχείο backup (.json) του Free IPTV Player',bkhint:'Όλες οι λίστες με κατηγορίες, σειρά και αγαπημένα. Το αρχείο το φτιάχνεις στην εφαρμογή: ⚙ Ρυθμίσεις → Backup.',send:'📺 Αποστολή στην TV',
+ file:'Αρχείο backup (.json) του Thea',bkhint:'Όλες οι λίστες με κατηγορίες, σειρά και αγαπημένα. Το αρχείο το φτιάχνεις στην εφαρμογή: ⚙ Ρυθμίσεις → Backup.',send:'📺 Αποστολή στην TV',
  f:'Κλειδώνεται με κλειδί που υπάρχει μόνο στο QR της TV και περνάει από το ntfy.sh (δωρεάν, ανοιχτός ταχυδρόμος – χωρίς λογαριασμό). Ο ταχυδρόμος βλέπει μόνο ακατανόητα σύμβολα.',
- e1:'Συμπλήρωσε server, όνομα χρήστη και κωδικό.',e2:'Γράψε link που ξεκινά με http:// ή https://',e5:'Διάλεξε αρχείο backup.',e6:'Αυτό δεν είναι αρχείο backup του Free IPTV Player.',
+ e1:'Συμπλήρωσε server, όνομα χρήστη και κωδικό.',e2:'Γράψε link που ξεκινά με http:// ή https://',e5:'Διάλεξε αρχείο backup.',e6:'Αυτό δεν είναι αρχείο backup του Thea.',
  sending:'Αποστολή…',waiting:'✔ Στάλθηκε. Περιμένω την TV…',ok:'✔ Η TV το παρέλαβε! Η λίστα φορτώνει τώρα.',later:'✔ Στάλθηκε. Η TV το φορτώνει μόλις ανοίξει η εφαρμογή (ισχύει 12 ώρες).',
  e3:'Δεν στάλθηκε: ',e7:'Αυτός ο browser δεν μπορεί να κρυπτογραφήσει. Δοκίμασε Chrome ή Safari.'},
- de:{h:'▶ Playlist an den Fernseher senden',s:'Free IPTV Player – hier tippen statt mit der Fernbedienung.',lock:'🔒 Auf diesem Handy verschlüsselt – nur dein Fernseher kann es öffnen',
+ de:{h:'▶ Playlist an den Fernseher senden',s:'Thea – hier tippen statt mit der Fernbedienung.',lock:'🔒 Auf diesem Handy verschlüsselt – nur dein Fernseher kann es öffnen',
  code:'Code des Fernsehers (am Fernseher: 📋 Playlists)',e8:'Gib den Code des Fernsehers ein (8 Zeichen).',xt:'Xtream-Konto',m3u:'M3U-Link',bk:'📦 Backup',name:'Name der Playlist',eg:'z. B. Wohnzimmer-TV',srv:'Server-Adresse',user:'Benutzername',pass:'Passwort',
- file:'Backup-Datei (.json) von Free IPTV Player',bkhint:'Alle Playlists mit Kategorien, Reihenfolge und Favoriten. Die Datei erstellst du in der App: ⚙ Einstellungen → Backup.',send:'📺 An den Fernseher senden',
+ file:'Backup-Datei (.json) von Thea',bkhint:'Alle Playlists mit Kategorien, Reihenfolge und Favoriten. Die Datei erstellst du in der App: ⚙ Einstellungen → Backup.',send:'📺 An den Fernseher senden',
  f:'Mit einem Schlüssel verschlüsselt, den nur der QR-Code des Fernsehers kennt, dann über ntfy.sh gesendet (kostenloses, offenes Relay – kein Konto). Das Relay sieht nur unlesbaren Text.',
- e1:'Server, Benutzername und Passwort ausfüllen.',e2:'Gib einen Link ein, der mit http:// oder https:// beginnt',e5:'Backup-Datei wählen.',e6:'Das ist keine Backup-Datei von Free IPTV Player.',
+ e1:'Server, Benutzername und Passwort ausfüllen.',e2:'Gib einen Link ein, der mit http:// oder https:// beginnt',e5:'Backup-Datei wählen.',e6:'Das ist keine Backup-Datei von Thea.',
  sending:'Wird gesendet…',waiting:'✔ Gesendet. Warte auf den Fernseher…',ok:'✔ Der Fernseher hat es empfangen! Die Playlist lädt jetzt.',later:'✔ Gesendet. Der Fernseher lädt es, sobald die App geöffnet ist (gilt 12 Stunden).',
  e3:'Nicht gesendet: ',e7:'Dieser Browser kann nicht verschlüsseln. Versuche Chrome oder Safari.'}};
-var EN={e8:'Type the code of the TV (8 characters).',e1:'Fill in server, username and password.',e2:'Enter a link starting with http:// or https://',e5:'Choose a backup file.',e6:'This is not a Free IPTV Player backup file.',
+var EN={e8:'Type the code of the TV (8 characters).',e1:'Fill in server, username and password.',e2:'Enter a link starting with http:// or https://',e5:'Choose a backup file.',e6:'This is not a Thea backup file.',
  sending:'Sending…',waiting:'✔ Sent. Waiting for the TV…',ok:'✔ Your TV received it! The playlist is loading now.',later:'✔ Sent. The TV loads it as soon as the app is open (valid 12 hours).',
  e3:'Not sent: ',e7:'This browser cannot encrypt. Try Chrome or Safari.'};
 var P={};location.hash.replace(/^#/,'').split('&').forEach(function(kv){var i=kv.indexOf('=');if(i>0)P[kv.slice(0,i)]=decodeURIComponent(kv.slice(i+1))});

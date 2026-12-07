@@ -1,10 +1,10 @@
 {
     "id": "com.freeiptv.player",
     "version": "1.0.0",
-    "vendor": "Free IPTV Player",
+    "vendor": "Thea",
     "type": "web",
     "main": "index.html",
-    "title": "Free IPTV Player",
+    "title": "Thea",
     "icon": "icon.png",
     "largeIcon": "largeIcon.png",
     "bgColor": "#0e1016",

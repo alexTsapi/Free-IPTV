@@ -1,4 +1,6 @@
-# ▶ Free IPTV Player
+# <img src="www/icon.png" width="56" align="center"> Thea – IPTV Player
+
+*Made by Alexandros Tsapournias*
 
 **A free IPTV player for Android TV, Fire TV, Android boxes, phones, tablets, Samsung & LG TVs and Windows PCs.**
 No MAC address, no activation, no account, no payment – you add your own playlist (M3U link or Xtream login) and watch.

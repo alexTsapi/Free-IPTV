@@ -664,3 +664,16 @@ body.touchy .cw-x { display: flex; }
 .about .ab-by { font-size: 1.2rem; font-weight: 700; margin-top: 1rem; }
 .about .ab-t { color: #8d97ab; margin-top: 0.6rem; }
 body.theme-light .news .nv-h { color: #2f6fed; }
+/* 2.3 · 🔗 Same on all my TVs */
+.sync-box { text-align: center; }
+.sync-code { font-size: 2.4rem; font-weight: 800; letter-spacing: 0.18em; color: #8fb8ff; margin: 0.6rem 0 1rem; font-family: ui-monospace, Menlo, Consolas, monospace; }
+.sync-l { margin: 0.4rem 0; }
+.sync-l.dim { color: #8d97ab; font-size: 0.9rem; }
+body.theme-light .sync-code { color: #2f6fed; }
+/* 2.3 · Thea logo */
+.nv-logo img { width: 2.4rem; height: 2.4rem; border-radius: 0.6rem; display: block; margin: 0 auto; }
+.logo img { width: 1.3em; height: 1.3em; border-radius: 0.3em; vertical-align: -0.25em; margin-right: 0.15em; }
+.wz-brand { display: flex; align-items: center; justify-content: center; gap: 0.6rem; margin-bottom: 0.2rem; }
+.wz-brand img { width: 1.4em; height: 1.4em; border-radius: 0.32em; }
+.wz-tag { letter-spacing: 0.3em; font-size: 0.85rem; color: #8d97ab; text-transform: uppercase; margin-bottom: 0.8rem; }
+.about .ab-logo img { width: 5.5rem; height: 5.5rem; border-radius: 1.25rem; box-shadow: 0 0.6rem 1.8rem rgba(47,111,237,0.35); }

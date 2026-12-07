@@ -31,7 +31,7 @@ import java.util.concurrent.Executors;
 
 /**
  * 🏠 Rows on the TV's own home screen, without opening the app:
- *  • Android TV / Google TV: a "⭐ Free IPTV" channel row with the favorite channels + films / episodes in "Continue watching" (Watch Next)
+ *  • Android TV / Google TV: a "⭐ Thea" channel row with the favorite channels + films / episodes in "Continue watching" (Watch Next)
  *  • Fire TV: the same as cards in "Recommended by your apps"
  * A card opens the app straight on that channel / film (freeiptv://open?key=…).
  */
@@ -50,7 +50,7 @@ public final class HomeRows {
                 JSONObject o = new JSONObject(json);
                 if (isFireTv(c)) fireTv(c, o);
                 else if (Build.VERSION.SDK_INT >= 26 && c.getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK)) {
-                    favoritesRow(c, o.optJSONArray("fav"), o.optString("rowName", "Free IPTV"));
+                    favoritesRow(c, o.optJSONArray("fav"), o.optString("rowName", "Thea"));
                     watchNext(c, o.optJSONArray("cw"));
                 }
             } catch (Throwable ignored) { }
@@ -163,7 +163,7 @@ public final class HomeRows {
         if (Build.VERSION.SDK_INT < 23) return;
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm == null) return;
-        if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(new NotificationChannel(FIRE_CH, "Free IPTV", NotificationManager.IMPORTANCE_LOW));
+        if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(new NotificationChannel(FIRE_CH, "Thea", NotificationManager.IMPORTANCE_LOW));
         for (int id = 7100; id < 7120; id++) nm.cancel(id);
         JSONArray all = new JSONArray();
         JSONArray cw = o.optJSONArray("cw"), fav = o.optJSONArray("fav");
@@ -178,14 +178,14 @@ public final class HomeRows {
                 ContentRecommendation.Builder b = new ContentRecommendation.Builder()
                         .setIdTag("fiptv" + i)
                         .setTitle(f.optString("name"))
-                        .setText(f.optString("now", f.optString("sub", "Free IPTV")))
+                        .setText(f.optString("now", f.optString("sub", "Thea")))
                         .setContentImage(bmp)
                         .setBadgeIcon(R.mipmap.ic_launcher)
                         .setContentIntentData(ContentRecommendation.INTENT_TYPE_ACTIVITY, openIntent(c, f.optString("key")), 7100 + i, null);
                 if (f.optLong("dur") > 0) b.setProgress((int) (f.optLong("dur") / 1000), (int) (f.optLong("pos") / 1000));
                 Notification n = b.build().getNotificationObject(c);
                 if (Build.VERSION.SDK_INT >= 26) n = Notification.Builder.recoverBuilder(c, n).setChannelId(FIRE_CH).build();
-                n.extras.putString("com.amazon.extra.DISPLAY_NAME", "Free IPTV Player");
+                n.extras.putString("com.amazon.extra.DISPLAY_NAME", "Thea");
                 n.extras.putInt("com.amazon.extra.RANK", i);
                 if (f.has("pos")) n.extras.putLong("com.amazon.extra.LAST_WATCHED_DATETIME", f.optLong("t", System.currentTimeMillis()));
                 nm.notify(7100 + i, n);

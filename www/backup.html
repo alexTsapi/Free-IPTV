@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Backup – Free IPTV Player</title>
+<title>Backup – Thea</title>
 <style>
 *{box-sizing:border-box}body{margin:0;font-family:Roboto,"Segoe UI",Arial,sans-serif;background:#0e1016;color:#e8e8e8}
 main{max-width:480px;margin:0 auto;padding:22px 18px 40px}
@@ -34,12 +34,12 @@ var $=function(i){return document.getElementById(i)};
 var L={el:{h:'💾 Αντίγραφο της εφαρμογής TV',s:'Κράτα στο κινητό τις λίστες, τα αγαπημένα, τη σειρά και τα κρυμμένα κανάλια – και στείλ’ τα πίσω σε οποιαδήποτε TV με την εφαρμογή.',k:'Κωδικός που δείχνει η TV',
  h1:'⬇ Αποθήκευση αντιγράφου στο κινητό',dl:'⬇ Αποθήκευση αντιγράφου',h2:'⬆ Αποστολή αντιγράφου στην TV',pick:'📂 Επιλογή αρχείου αντιγράφου…',
  f:'Πάει κατευθείαν ανάμεσα σε κινητό και TV μέσα από το Wi-Fi – τίποτα δεν ανεβαίνει στο internet. Το αρχείο περιέχει τους κωδικούς των λιστών σου: κράτα το για σένα.',
- sending:'Αποστολή…',ok:'✔ Στάλθηκε! Επιβεβαίωσε την επαναφορά στην TV.',e3:'Κάτι πήγε στραβά.',e4:'Δεν βρέθηκε η TV. Είναι το κινητό στο ίδιο Wi-Fi και ανοιχτή η εφαρμογή;',e5:'Αυτό δεν είναι αρχείο αντιγράφου του Free IPTV Player.',e6:'Στην TV άνοιξε πρώτα Ρυθμίσεις → Αντίγραφο ασφαλείας.'},
+ sending:'Αποστολή…',ok:'✔ Στάλθηκε! Επιβεβαίωσε την επαναφορά στην TV.',e3:'Κάτι πήγε στραβά.',e4:'Δεν βρέθηκε η TV. Είναι το κινητό στο ίδιο Wi-Fi και ανοιχτή η εφαρμογή;',e5:'Αυτό δεν είναι αρχείο αντιγράφου του Thea.',e6:'Στην TV άνοιξε πρώτα Ρυθμίσεις → Αντίγραφο ασφαλείας.'},
  de:{h:'💾 Sicherung deiner TV-App',s:'Playlists, Favoriten, Senderreihenfolge und ausgeblendete Sender auf dem Handy speichern – und auf jeden Fernseher mit der App zurückschicken.',k:'Code auf dem Fernseher',
  h1:'⬇ Sicherung auf dem Handy speichern',dl:'⬇ Sicherung speichern',h2:'⬆ Gespeicherte Sicherung an den Fernseher senden',pick:'📂 Sicherungsdatei wählen…',
  f:'Läuft direkt zwischen Handy und Fernseher über dein WLAN – nichts wird ins Internet hochgeladen. Die Datei enthält die Zugangsdaten deiner Playlists: privat halten.',
- sending:'Wird gesendet…',ok:'✔ Gesendet! Bestätige die Wiederherstellung am Fernseher.',e3:'Etwas ist schiefgelaufen.',e4:'Fernseher nicht erreichbar. Ist das Handy im gleichen WLAN und die App geöffnet?',e5:'Das ist keine Sicherungsdatei von Free IPTV Player.',e6:'Öffne am Fernseher zuerst Einstellungen → Sicherung.'}};
-var EN={sending:'Sending…',ok:'✔ Sent! Confirm the restore on the TV.',e3:'Something went wrong.',e4:'Cannot reach the TV. Is the phone on the same Wi-Fi and the app open?',e5:'This is not a Free IPTV Player backup file.',e6:'On the TV, open Settings → Backup first.'};
+ sending:'Wird gesendet…',ok:'✔ Gesendet! Bestätige die Wiederherstellung am Fernseher.',e3:'Etwas ist schiefgelaufen.',e4:'Fernseher nicht erreichbar. Ist das Handy im gleichen WLAN und die App geöffnet?',e5:'Das ist keine Sicherungsdatei von Thea.',e6:'Öffne am Fernseher zuerst Einstellungen → Sicherung.'}};
+var EN={sending:'Sending…',ok:'✔ Sent! Confirm the restore on the TV.',e3:'Something went wrong.',e4:'Cannot reach the TV. Is the phone on the same Wi-Fi and the app open?',e5:'This is not a Thea backup file.',e6:'On the TV, open Settings → Backup first.'};
 var lm=/[?&]l=(el|de)/.exec(location.search),D=lm?L[lm[1]]:null;
 function tt(k){return (D&&D[k])||EN[k]||k}
 if(D){document.documentElement.lang=lm[1];[].forEach.call(document.querySelectorAll('[data-t]'),function(e){var k=e.getAttribute('data-t');if(D[k])e.textContent=D[k]})}

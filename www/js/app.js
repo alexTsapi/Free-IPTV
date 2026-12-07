@@ -1,4 +1,4 @@
-/* Free IPTV Player – user interface, remote-control navigation, playlists, browsing, player */
+/* Thea – user interface, remote-control navigation, playlists, browsing, player */
 (function () {
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
@@ -30,10 +30,13 @@
   var CHUNK = /Android|Tizen|Web0S|webOS/i.test(navigator.userAgent) ? 60 : 120, RECENT_LIMIT = 60, SEARCH_LIMIT = 1000;
   var BACK_KEYS = [8, 27, 10009, 461], CH_UP = [33, 427], CH_DOWN = [34, 428];
   // ⚠ raise this with every new APK (same as versionName in android/app/build.gradle) – shown top right
-  var APP_VERSION = '2.2';
+  var APP_VERSION = '2.3';
   var APP_AUTHOR = 'Alexandros Tsapournias';
   /** 📰 What's new – newest first. Every line is English and is translated through i18n.js */
   var CHANGES = [
+    { v: '2.3', d: '07.12.2026', items: [
+      '🔗 New: «Same on all my TVs» – continue watching, favorites, my list and playlists shared between your TVs with one home code',
+      '👁 New name and icon: Thea (θέα – «view» in ancient Greek)'] },
     { v: '2.2', d: '06.12.2026', items: [
       '📰 New: this «What\'s new» window after every update, and «About» in the settings'] },
     { v: '2.1', d: '06.12.2026', items: [
@@ -96,7 +99,7 @@
   // Two records per playlist: 'pl_<id>' = the (big) channel list, 'st_<id>' = small state.
   // Changing channel / favorites only writes the small one – important for speed on TV boxes.
   var saveT, saveAllT;
-  function stateOf(d) { pruneVod(d); return { favorites: d.favorites, recent: d.recent, positions: d.positions, removed: d.removed || null, vod: d.vod || null, watched: d.watched || null, cw: d.cw || null, visit: d.visit || null, wl: d.wl || null, epn: d.epn || null }; }
+  function stateOf(d) { pruneVod(d); return { favorites: d.favorites, recent: d.recent, positions: d.positions, removed: d.removed || null, vod: d.vod || null, watched: d.watched || null, cw: d.cw || null, visit: d.visit || null, wl: d.wl || null, epn: d.epn || null, cwDel: d.cwDel || null, _mt: d._mt || null }; }
   // Movies / series of on-demand categories are not stored – only the ones in favorites / recently watched (small).
   function pruneVod(d) {
     if (!d.vod) return;
@@ -122,7 +125,7 @@
     });
   }
   // 2.0 · every profile has its own favorites, continue watching, my list, watched … (the main profile keeps the old record)
-  var PERSONAL = ['favorites', 'recent', 'positions', 'vod', 'watched', 'cw', 'wl', 'epn'];
+  var PERSONAL = ['favorites', 'recent', 'positions', 'vod', 'watched', 'cw', 'wl', 'epn', 'cwDel', '_mt'];
   function personalKey(id) { var p = curProfile(), ps = profiles(); return p && ps.length && p.id !== ps[0].id ? 'st_' + id + '~' + p.id : null; }
   function applyPersonal(data, pst) {
     var e = emptyData();
@@ -134,6 +137,7 @@
     if (!id || !data) return;
     var pk = personalKey(id);
     var go = function () {
+      if (syncMark(data)) syncSoon();
       if (!pk) { Core.store.set('st_' + id, stateOf(data)); return; }
       var all = stateOf(data), mine = {};
       PERSONAL.forEach(function (k) { mine[k] = all[k]; });
@@ -157,11 +161,12 @@
     return Promise.all([Core.store.get('pl_' + id), Core.store.get('st_' + id), pk ? Core.store.get(pk) : null]).then(function (r) {
       var d = r[0], st = r[1], data = emptyData();
       if (d) for (var k in d) if (d.hasOwnProperty(k)) data[k] = d[k];          // older versions kept everything here
-      if (st) ['favorites', 'recent', 'positions', 'removed', 'vod', 'watched', 'cw', 'visit', 'wl', 'epn'].forEach(function (k) { if (st[k]) data[k] = st[k]; });
+      if (st) ['favorites', 'recent', 'positions', 'removed', 'vod', 'watched', 'cw', 'visit', 'wl', 'epn', 'cwDel', '_mt'].forEach(function (k) { if (st[k]) data[k] = st[k]; });
       if (pk) applyPersonal(data, r[2]);
       data.groups.forEach(function (g) { if (!g.section) g.section = 'live'; if (g.locked == null) g.locked = false; if (g.lazy) g.channels = []; });
       lazyLoaded = [];
       S.data = data;
+      syncBase(data);
       // 🆕 "new" = added since the last time the app was opened (and always the last 3 days)
       var now = Math.floor(Date.now() / 1000), last = (data.visit && data.visit.last) || 0;
       S.newSince = Math.min(last || now, now - 3 * 86400);
@@ -784,7 +789,7 @@
   function restoreBackup(json, share, auto) {
     var b;
     try { b = typeof json === 'string' ? JSON.parse(json) : json; if (b && b.data) b = typeof b.data === 'string' ? JSON.parse(b.data) : b.data; } catch (e) { b = null; }
-    if (!b || b.app !== 'FreeIPTV' || !b.playlists) { toast(T('This is not a Free IPTV Player backup file.')); return; }
+    if (!b || b.app !== 'FreeIPTV' || !b.playlists) { toast(T('This is not a Thea backup file.')); return; }
     var when = (b.created || '').slice(0, 10);
     (auto ? Promise.resolve(true) : share ? confirmBox(T('📥 Lists from {0}', b.from || T('another device')),
         T('{0} playlist(s) with their categories, order and favorites. Accept? Playlists with the same login are replaced, the others stay.', b.playlists.length), T('Accept'))
@@ -869,6 +874,7 @@
   // The phone page (GitHub Pages) or another device locks the data with AES-GCM and hands it to ntfy.sh, a free open
   // relay (no account). The key never leaves the QR code / the transfer code, so the relay only sees scrambled text.
   var RELAY = 'https://ntfy.sh/', SEND_PAGE = 'https://alextsapi.github.io/Free-IPTV/send.html';
+  if (window.FIPTV_RELAY) RELAY = window.FIPTV_RELAY;                       // tests only
   var CODE_ABC = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
   function b64u(bytes) {
     var s = '', u = new Uint8Array(bytes);
@@ -972,11 +978,286 @@
   function cleanCode(code) { return String(code || '').toUpperCase().replace(/[^0-9A-Z]/g, '').replace(/O/g, '0').replace(/I/g, '1'); }
   /** a short code → relay topic + AES key (the same on every device and on the phone page) */
   function codeParts(code, kind) {
-    var c = cleanCode(code), tv = kind === 'tv', lg = kind === 'log';
-    return crypto.subtle.digest('SHA-256', new TextEncoder().encode((tv ? 'freeiptv-tv:' : lg ? 'freeiptv-log:' : 'freeiptv-transfer:') + c)).then(function (h) {
+    var c = cleanCode(code), tv = kind === 'tv', lg = kind === 'log', sy = kind === 'sync';
+    return crypto.subtle.digest('SHA-256', new TextEncoder().encode((sy ? 'freeiptv-sync:' : tv ? 'freeiptv-tv:' : lg ? 'freeiptv-log:' : 'freeiptv-transfer:') + c)).then(function (h) {
       var u = new Uint8Array(h);
-      return { clean: c, topic: (tv ? 'fiptvt_' : lg ? 'fiptvl_' : 'fiptvc_') + b64u(u.subarray(0, 15)), key: u.slice(16, 32) };
+      return { clean: c, topic: (sy ? 'fiptvs_' : tv ? 'fiptvt_' : lg ? 'fiptvl_' : 'fiptvc_') + b64u(u.subarray(0, 15)), key: u.slice(16, 32) };
     });
+  }
+  // ───────────── 🔗 the same on all my TVs: continue watching, favorites, my list, watched, playlists ─────────────
+  // Every TV with the same home code shares its state through the encrypted relay (works on every network, also far away).
+  // Each part keeps the time it last changed (_mt): the newest wins; «Continue watching» is merged item by item.
+  var SYNC_F = ['favorites', 'recent', 'positions', 'vod', 'watched', 'cw', 'wl', 'epn'];
+  var SY = { parts: null, code: '', busy: false, pubT: null, seen: {}, lastPub: 0, lastIn: 0 };
+  function syncCfg() { return settings().sync || null; }
+  function syncOn() { var c = syncCfg(); return !!(c && c.code && cryptoOK()); }
+  function syncDev() { var st = settings(); if (!st.syncDev) { st.syncDev = uid(); saveMeta(); } return st.syncDev; }
+  function syncParts() {
+    var c = syncCfg();
+    if (!c || !c.code) return Promise.reject(new Error('off'));
+    if (SY.parts && SY.code === c.code) return Promise.resolve(SY.parts);
+    return codeParts(c.code, 'sync').then(function (p) { SY.parts = p; SY.code = c.code; return p; });
+  }
+  /** the same playlist on every device = the same login / link */
+  function srcId(src) {
+    src = src || {};
+    var t = [src.type || '', String(src.server || src.location || src.url || '').toLowerCase().replace(/\/+$/, ''), src.user || '', src.pass || ''].join('|'), h = 5381;
+    for (var i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0;
+    return (h >>> 0).toString(36) + t.length.toString(36);
+  }
+  function profSync(p, i) { return i === 0 ? '' : String(p.name || (p.kids ? 'kids' : 'p')).toLowerCase(); }
+  function sigOf(v) { try { return JSON.stringify(v == null ? null : v); } catch (e) { return ''; } }
+  /** remember how every part looks now, to see later what changed */
+  function syncBase(d) { if (!d) return; var sg = {}; SYNC_F.forEach(function (f) { sg[f] = sigOf(d[f]); }); d._sg = sg; }
+  function syncMark(d) {
+    if (!d || !syncOn()) return false;
+    if (!d._sg) { syncBase(d); return false; }
+    var ch = false, now = Date.now();
+    SYNC_F.forEach(function (f) {
+      var s = sigOf(d[f]);
+      if (d._sg[f] !== s) { d._sg[f] = s; (d._mt || (d._mt = {}))[f] = now; ch = true; }
+    });
+    return ch;
+  }
+  function syncSoon(ms) {
+    if (!syncOn()) return;
+    clearTimeout(SY.pubT);
+    SY.pubT = setTimeout(syncPublish, ms || 12000);
+  }
+  function pickState(st) {
+    var o = {}; st = st || {};
+    SYNC_F.forEach(function (f) { if (st[f] != null) o[f] = st[f]; });
+    o.cwDel = st.cwDel || null; o._mt = st._mt || {};
+    return o;
+  }
+  function syncSnapshot() {
+    var ps = profiles(), live = S.data && S.meta.active, cur = curProfile();
+    var out = { type: 'sync', dev: syncDev(), name: syncName(), at: Date.now(), profT: settings().profT || 0, items: [], profiles: [], st: {} };
+    S.meta.items.forEach(function (it) {
+      var o = {}; for (var k in it) if (it.hasOwnProperty(k) && k !== 'id' && k !== 'acc' && k !== 'needsReload') o[k] = it[k];
+      out.items.push(o);
+    });
+    var idToSrc = {}; S.meta.items.forEach(function (it) { idToSrc[it.id] = srcId(it.source); });
+    ps.forEach(function (p, i) {
+      var al = {}; Object.keys(p.allow || {}).forEach(function (id) { if (idToSrc[id]) al[idToSrc[id]] = p.allow[id]; });
+      out.profiles.push({ name: p.name || '', kids: !!p.kids, av: p.av || '', pin: p.pin || '', allowS: al, i: i });
+    });
+    return S.meta.items.reduce(function (pr, it) {
+      return pr.then(function () {
+        return Promise.all(ps.map(function (p, i) {
+          var key = srcId(it.source) + '|' + profSync(p, i);
+          if (live === it.id && cur.id === p.id) { out.st[key] = pickState(stateOf(S.data)); return null; }
+          return Core.store.get(i === 0 ? 'st_' + it.id : 'st_' + it.id + '~' + p.id).then(function (st) { if (st) out.st[key] = pickState(st); });
+        }));
+      });
+    }, Promise.resolve()).then(function () { return out; });
+  }
+  function syncName() {
+    var n = '';
+    try { n = window.AndroidApp && AndroidApp.deviceInfo ? String(AndroidApp.deviceInfo()).split(' · ')[0] : ''; } catch (e) { n = ''; }
+    return n || (Player.platform === 'pc' ? 'PC' : Player.platform === 'tizen' ? 'Samsung TV' : Player.platform === 'webos' ? 'LG TV' : 'TV');
+  }
+  function syncPublish() {
+    if (!syncOn()) return Promise.resolve();
+    clearTimeout(SY.pubT);
+    return Promise.all([syncParts(), syncSnapshot()]).then(function (r) {
+      return lockData(r[0].key, r[1]).then(function (t) { return relayPost(r[0].topic, t); });
+    }).then(function () {
+      SY.lastPub = Date.now(); var c = syncCfg(); if (c) { c.lastPub = SY.lastPub; saveMeta(); }
+    })['catch'](function (e) { dlog('SYNC publish ' + (e && e.message || e)); });
+  }
+  function syncHello() {
+    return syncParts().then(function (p) {
+      return lockData(p.key, { type: 'hello', dev: syncDev(), name: syncName(), at: Date.now() }).then(function (t) { return relayPost(p.topic, t); });
+    })['catch'](function () { /* offline */ });
+  }
+  function syncPoll() {
+    if (!syncOn() || SY.busy) return Promise.resolve();
+    SY.busy = true;
+    var c = syncCfg(), me = syncDev(), latest = {};
+    return syncParts().then(function (p) {
+      return relayPoll(p.topic, typeof c.since === 'number' ? c.since - 2 : 'all').then(function (list) {
+        return list.reduce(function (pr, m) {
+          return pr.then(function () {
+            if (SY.seen[m.id]) return;
+            SY.seen[m.id] = 1;
+            if (m.time && m.time > (c.since || 0)) c.since = m.time;
+            return relayBody(m).then(function (b) { return unlockData(p.key, b); }).then(function (o) {
+              if (!o || o.dev === me) return;
+              (c.devs || (c.devs = {}))[o.dev] = { name: o.name || 'TV', at: o.at || Date.now() };
+              if (o.type === 'hello') { if (Date.now() - SY.lastPub > 60000) syncSoon(4000); return; }
+              if (o.type === 'sync' && (!latest[o.dev] || latest[o.dev].at < o.at)) latest[o.dev] = o;
+            }, function () { /* not ours */ });
+          });
+        }, Promise.resolve());
+      });
+    }).then(function () {
+      saveMeta();
+      var ds = Object.keys(latest).map(function (k) { return latest[k]; }).sort(function (a, b) { return a.at - b.at; });
+      return ds.reduce(function (pr, o) { return pr.then(function () { return syncApply(o); }); }, Promise.resolve());
+    }).then(function () {
+      SY.busy = false;
+      if (!S.meta.active && S.meta.items.length) { S.meta.active = S.meta.items[0].id; saveMeta(); activatePlaylist(S.meta.active, true); }
+      if (Date.now() - (SY.lastPub || (syncCfg() || {}).lastPub || 0) > 3 * 3600000) syncSoon(3000);    // the relay forgets after a few hours
+    }, function (e) { SY.busy = false; dlog('SYNC poll ' + (e && e.message || e)); });
+  }
+  function uniqBy(arr, keyOf) {
+    var seen = {}, out = [];
+    (arr || []).forEach(function (x) { var k = keyOf(x); if (!seen[k]) { seen[k] = 1; out.push(x); } });
+    return out;
+  }
+  function mergeMaps(a, b) { var o = {}, k; for (k in (b || {})) o[k] = b[k]; for (k in (a || {})) o[k] = a[k]; return o; }
+  /** mine + theirs → one state; also tells if mine had something theirs did not (then we answer) */
+  function mergeState(a, b) {
+    a = a || {}; b = b || {};
+    var ma = a._mt || {}, mb = b._mt || {}, out = { _mt: {} };
+    SYNC_F.forEach(function (f) {
+      var ta = ma[f] || 0, tb = mb[f] || 0, va = a[f], vb = b[f];
+      out._mt[f] = Math.max(ta, tb);
+      if (f === 'cw') return;
+      if (f === 'watched' || f === 'vod') { out[f] = (va || vb) ? mergeMaps(va, vb) : null; return; }        // never lost
+      if (tb > ta) { out[f] = vb; return; }
+      if (ta > tb) { out[f] = va; return; }
+      if (f === 'favorites' || f === 'recent') out[f] = uniqBy((va || []).concat(vb || []), function (x) { return x; });
+      else if (f === 'wl') out[f] = uniqBy((va || []).concat(vb || []), function (x) { return x && x.key; });
+      else if (f === 'positions' || f === 'epn') out[f] = mergeMaps(va, vb);
+      else out[f] = va != null ? va : vb;
+    });
+    // ⏯ item by item: the newest wins, removed stays removed (unless watched again later)
+    var del = {}, by = {};
+    [a.cwDel, b.cwDel].forEach(function (m) { Object.keys(m || {}).forEach(function (k) { if (!(del[k] >= m[k])) del[k] = m[k]; }); });
+    (a.cw || []).concat(b.cw || []).forEach(function (x) { if (x && x.pk && (!by[x.pk] || (x.t || 0) > (by[x.pk].t || 0))) by[x.pk] = x; });
+    out.cw = Object.keys(by).map(function (k) { return by[k]; }).filter(function (x) { return !(del[x.pk] >= (x.t || 0)); })
+      .sort(function (x, y) { return (y.t || 0) - (x.t || 0); }).slice(0, CW_MAX);
+    out.cwDel = del;
+    var srt = function (v) { return sigOf(Array.isArray(v) ? v.slice().map(sigOf).sort() : v); };
+    out.extra = SYNC_F.some(function (f) {
+      if (f === 'cw') return srt((out.cw || []).map(function (x) { return x.pk + ':' + x.t; })) !== srt((b.cw || []).map(function (x) { return x.pk + ':' + x.t; }));
+      return srt(out[f]) !== srt(b[f] == null ? null : b[f]);
+    });
+    return out;
+  }
+  function syncApply(R) {
+    var st = settings(), metaCh = false, newPl = 0;
+    // 📋 playlists: what the other TV has and this one not
+    (R.items || []).forEach(function (it) {
+      if (!it || !it.source) return;
+      var k = srcId(it.source);
+      if (S.meta.items.some(function (x) { return srcId(x.source) === k; })) return;
+      var n = {}; for (var q in it) if (it.hasOwnProperty(q)) n[q] = it[q];
+      n.id = uid(); n.needsReload = true;
+      S.meta.items.push(n); metaCh = true; newPl++;
+    });
+    // 👤 profiles: new ones arrive, faces / PINs follow the newest change
+    var ps = profiles(), srcToId = {};
+    S.meta.items.forEach(function (it) { srcToId[srcId(it.source)] = it.id; });
+    (R.profiles || []).forEach(function (rp) {
+      if (rp.i === 0) return;
+      var key = String(rp.name || (rp.kids ? 'kids' : 'p')).toLowerCase();
+      var mine = ps.filter(function (p, i) { return i > 0 && profSync(p, i) === key; })[0];
+      if (!mine) {
+        var al = {}; Object.keys(rp.allowS || {}).forEach(function (sk) { if (srcToId[sk]) al[srcToId[sk]] = rp.allowS[sk]; });
+        ps.push({ id: uid(), name: rp.name, kids: !!rp.kids, av: rp.av, pin: rp.pin, allow: al }); metaCh = true;
+      } else if ((R.profT || 0) > (st.profT || 0)) {
+        if (mine.av !== rp.av || mine.pin !== rp.pin) { mine.av = rp.av; mine.pin = rp.pin; metaCh = true; }
+      }
+    });
+    if ((R.profT || 0) > (st.profT || 0)) st.profT = R.profT;
+    if (metaCh) { saveMeta(); SY.profSig = sigOf(profiles().map(function (p) { return [p.name, p.av, p.pin]; })); renderProfileBtn(); }
+    // ⏯ ⭐ 🔖 states of every playlist × profile
+    var extra = false, liveCh = false, cur = curProfile();
+    var jobs = Object.keys(R.st || {}).map(function (key) {
+      var cut = key.indexOf('|'), sk = key.slice(0, cut), pn = key.slice(cut + 1), id = srcToId[sk];
+      if (!id) return null;
+      var ps2 = profiles(), pi = -1;
+      ps2.forEach(function (p, i) { if (pi < 0 && profSync(p, i) === pn) pi = i; });
+      if (pi < 0) return null;
+      var p = ps2[pi], skey = pi === 0 ? 'st_' + id : 'st_' + id + '~' + p.id;
+      var live = !!S.data && S.meta.active === id && cur.id === p.id;
+      return (live ? Promise.resolve(stateOf(S.data)) : Core.store.get(skey)).then(function (loc) {
+        var m = mergeState(loc || {}, R.st[key]);
+        if (m.extra) extra = true;
+        if (live) {
+          var before = SYNC_F.map(function (f) { return sigOf(S.data[f]); }).join('');
+          SYNC_F.forEach(function (f) { S.data[f] = m[f] != null ? m[f] : (f === 'favorites' || f === 'recent' ? [] : f === 'positions' ? {} : null); });
+          S.data._mt = m._mt; S.data.cwDel = m.cwDel;
+          syncBase(S.data);
+          if (before !== SYNC_F.map(function (f) { return sigOf(S.data[f]); }).join('')) liveCh = true;
+          return;
+        }
+        loc = loc || {};
+        SYNC_F.forEach(function (f) { if (m[f] != null) loc[f] = m[f]; });
+        loc._mt = m._mt; loc.cwDel = m.cwDel;
+        return Core.store.set(skey, loc);
+      });
+    });
+    return Promise.all(jobs).then(function () {
+      SY.lastIn = Date.now();
+      if (liveCh) {
+        rebuild();
+        saveData();
+        if (S.screen === 'home' && !modalOpen() && !S.full) renderHome();
+      }
+      if (newPl) { toast(T('🔗 {0} new playlist(s) from your other TVs', newPl)); if (S.screen === 'playlists') renderPlaylists(); }
+      if (extra) syncSoon(5000);
+      return newPl;
+    });
+  }
+  /** profiles changed here (new, face, PIN)? then they win on the other TVs */
+  function syncProfCheck() {
+    var sg = sigOf(profiles().map(function (p) { return [p.name, p.av, p.pin]; }));
+    if (SY.profSig != null && SY.profSig !== sg) { settings().profT = Date.now(); saveMeta(); syncSoon(); }
+    SY.profSig = sg;
+  }
+  var syncT = null;
+  function syncStart(first) {
+    clearInterval(syncT); syncT = null;
+    if (!syncOn()) return;
+    SY.profSig = null; syncProfCheck();
+    syncHello().then(function () { return syncPoll(); }).then(function () { if (first) syncPublish(); });
+    syncT = setInterval(function () { syncProfCheck(); syncPoll(); }, 60000);
+  }
+  function syncMenu() {
+    var c = syncCfg();
+    if (!cryptoOK()) { modal({ title: T('🔗 Same on all my TVs'), text: T('This device cannot encrypt – update its web browser / system.') }); return; }
+    if (!c || !c.code) {
+      modal({ title: T('🔗 Same on all my TVs'), wide: true,
+        text: T('Continue watching, favorites, «My list», what you watched and the playlists become the same on all your TVs – also in another house. Encrypted, no account.'),
+        list: [{ label: T('➕ Start: make a home code on this TV'), value: 'new' }, { label: T('⌨ I have a home code from another TV'), value: 'join' }] })
+        .then(function (v) {
+          if (v === 'new') { var a = newCode().replace('-', '') + newCode().replace('-', ''); syncJoin(a.slice(0, 4) + '-' + a.slice(4, 8) + '-' + a.slice(8, 12), true); }
+          else if (v === 'join') askText(T('⌨ Home code (12 characters)'), '').then(function (t) {
+            if (t == null) return;
+            var cc = cleanCode(t);
+            if (cc.length !== 12) { toast(T('The home code has 12 characters')); syncMenu(); return; }
+            syncJoin(cc.slice(0, 4) + '-' + cc.slice(4, 8) + '-' + cc.slice(8), false);
+          });
+        });
+      return;
+    }
+    var devs = c.devs || {}, n = Object.keys(devs).length, names = Object.keys(devs).map(function (k) { return devs[k].name; });
+    modal({ title: T('🔗 Same on all my TVs'), wide: true,
+      html: '<div class="sync-box"><div class="sync-l">' + esc(T('Home code – type it on your other TVs:')) + '</div><div class="sync-code">' + esc(c.code) + '</div>' +
+        '<div class="sync-l">' + esc(n ? T('Connected with {0} other device(s): {1}', n, names.join(', ')) : T('No other TV yet – type this code on another TV: ⚙ Settings → 🔗 Same on all my TVs.')) + '</div>' +
+        (SY.lastIn ? '<div class="sync-l dim">' + esc(T('Last update: {0}', (function (d) { return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); })(new Date(SY.lastIn)))) + '</div>' : '') + '</div>',
+      buttons: [{ label: T('🔄 Sync now'), value: 'now', primary: true }, { label: T('⛔ Turn off on this TV'), value: 'off' }, { label: T('OK'), value: null }] })
+      .then(function (v) {
+        if (v === 'now') { toast(T('🔄 Syncing…')); saveData(true); syncPublish().then(syncPoll).then(function () { toast(T('✔ Done')); }); }
+        else if (v === 'off') confirmBox(T('⛔ Turn off on this TV'), T('This TV stops sharing. What it has now stays here.'), T('Turn off')).then(function (ok) {
+          if (!ok) return;
+          settings().sync = null; saveMeta(); clearInterval(syncT); syncT = null; renderSettings(); toast(T('🔗 Off'));
+        });
+      });
+  }
+  function syncJoin(code, fresh) {
+    settings().sync = { code: code, since: 'all', devs: {} };
+    SY.parts = null; SY.seen = {};
+    saveMeta();
+    if (S.data) { if (!S.data._mt) S.data._mt = {}; syncBase(S.data); }
+    renderSettings();
+    toast(fresh ? T('🔗 Home code made') : T('🔗 Connecting…'));
+    syncStart(true);
+    setTimeout(syncMenu, fresh ? 300 : 6000);
   }
   // ── this TV's own code (stays the same): somebody far away types it on the phone page and sends a list ──
   var TVC = null;
@@ -1752,6 +2033,7 @@
     var cp = curProfile();
     $('v-update').textContent = 'v' + APP_VERSION;
     if ($('v-about')) $('v-about').textContent = 'v' + APP_VERSION + ' · ' + APP_AUTHOR;
+    if ($('v-sync')) { var sc = syncCfg(), sn = sc && sc.devs ? Object.keys(sc.devs).length : 0; $('v-sync').textContent = sc && sc.code ? T('On') + (sn ? ' · ' + T('{0} TVs', sn + 1) : '') : T('Off'); }
     $('v-prof').textContent = profiles().length > 1 ? profAv(cp) + ' ' + profName(cp) + ' · ' + T('{0} profiles', profiles().length) : T('Off');
     var f = settings().liveFormat;
     $('v-format').textContent = f === 'auto' ? T('Auto ({0})', autoFormat()) : f.toUpperCase();
@@ -1760,7 +2042,7 @@
     $('v-player').textContent = pl === 'exo' ? 'ExoPlayer' : 'VLC';
     LAN = lanInfo();
     $('v-code').textContent = LAN ? T('code {0} · {1}', LAN.key, LAN.url.replace(/^https?:\/\//, '')) : T('Android app only');
-    $('about').textContent = T('Free IPTV Player 1.0 · device: {0} · player: {1}', Player.platform, Player.mode()).replace('1.0', 'v' + APP_VERSION) +
+    $('about').textContent = T('Thea 1.0 · device: {0} · player: {1}', Player.platform, Player.mode()).replace('1.0', 'v' + APP_VERSION) +
       '\n' + T('Free and open – no MAC address, no activation, no account. Your playlists stay on this device.');
     var lg = settings().lang;
     $('v-lang').textContent = lg === 'auto' ? T('Auto (device language)') + ' – ' + I18N.names[I18N.lang()] : I18N.names[lg];
@@ -1938,6 +2220,7 @@
       if (S.data !== data) return;
       if (pk) applyPersonal(data, r[1]);
       else { var st = r[0] || {}; applyPersonal(data, st); }
+      syncBase(data);
       rebuild();
     });
   }
@@ -2564,15 +2847,22 @@
   function cwPos(pk, pos, dur, done) {
     var i = cwFind(pk);
     if (i < 0) return;
-    if (done || cwDone(pos, dur) || !(pos > 60000)) { S.data.cw.splice(i, 1); return; }
+    if (done || cwDone(pos, dur) || !(pos > 60000)) { cwGone(S.data.cw.splice(i, 1)[0]); return; }
     S.data.cw[i].pos = pos; S.data.cw[i].dur = dur > 0 ? dur : S.data.cw[i].dur; S.data.cw[i].t = Date.now();
+  }
+  function cwGone(x) {
+    if (!x || !S.data) return;
+    var d = S.data.cwDel || (S.data.cwDel = {});
+    d[x.pk] = Date.now();
+    var ks = Object.keys(d);
+    if (ks.length > 300) ks.sort(function (a, b) { return d[a] - d[b]; }).slice(0, ks.length - 300).forEach(function (k) { delete d[k]; });
   }
   /** seen to the end: the last 8 % or, for films, the last 6 minutes (credits) */
   function cwDone(pos, dur) { return dur > 0 && (pos >= dur * 0.92 || (dur > 3600000 && dur - pos < 360000)); }
   function cwClean() {
     if (!S.data || !S.data.cw) return;
     var n = S.data.cw.length;
-    S.data.cw = S.data.cw.filter(function (x) { return !cwDone(x.pos, x.dur); });
+    S.data.cw = S.data.cw.filter(function (x) { if (cwDone(x.pos, x.dur)) { cwGone(x); return false; } return true; });
     if (S.data.cw.length !== n) saveData();
   }
   function renderCW() {
@@ -2610,6 +2900,7 @@
   function cwRemove(pk, keepFocus) {
     var i = cwFind(pk); if (i < 0) return;
     var x = S.data.cw.splice(i, 1)[0];
+    cwGone(x);
     if (x && S.data.positions) delete S.data.positions[pk];            // next time it starts from the beginning
     saveData(); renderCW(); renderHero();
     toast('✕ ' + x.name);
@@ -2630,7 +2921,7 @@
       if (v === '__all') {
         confirmBox(T('🗑 Remove everything ({0})', l.length), T('⏯ Continue watching'), T('Delete')).then(function (ok) {
           if (!ok) { cwEdit(); return; }
-          S.data.cw = []; saveData(); renderCW(); renderHero(); toast(T('🧹 Done'));
+          S.data.cw.forEach(cwGone); S.data.cw = []; saveData(); renderCW(); renderHero(); toast(T('🧹 Done'));
           if (S.screen === 'home') Nav.reset($('home-hero').querySelector('[data-f]') || $('s-home').querySelector('[data-act="section"]'));
         });
         return;
@@ -3583,7 +3874,7 @@
       case 'guide': guideLeave(); if (S.screen === 'browse') focusCurCat(); return;
       case 'search': GS = null; showScreen('home'); return;
       default:
-        confirmBox(T('Exit'), T('Close Free IPTV Player?'), T('Exit')).then(function (ok) { if (ok) exitApp(); });
+        confirmBox(T('Exit'), T('Close Thea?'), T('Exit')).then(function (ok) { if (ok) exitApp(); });
     }
   }
 
@@ -3637,6 +3928,7 @@
       case 'set-xmltv': xmltvMenu(); break;
       case 'set-log': logMenu(); break;
       case 'set-news': whatsNew(null); break;
+      case 'set-sync': syncMenu(); break;
       case 'set-about': aboutBox(); break;
       case 'nav-more': navMore(); break;
       case 'hc': homeCard(arg, el); break;
@@ -3799,7 +4091,7 @@
       else if (p >= 0) toast(T('⬇ Downloading the update… {0}%', p));
     },
     onUpdateError: function (msg) {
-      if (msg === 'permission') modal({ title: T('⬆ One more step'), text: T('Allow «Free IPTV Player» to install apps (switch it on), then press Back and choose Install again.') });
+      if (msg === 'permission') modal({ title: T('⬆ One more step'), text: T('Allow «Thea» to install apps (switch it on), then press Back and choose Install again.') });
       else modal({ title: T('⬆ Update failed'), text: String(msg || '') });
     },
     onSleep: function () {
@@ -3846,7 +4138,7 @@
         if (S.epCtx && r.key && (r.ended || nearEnd(r.pos, r.dur))) offerNext();
       }
     },
-    _key: handleKey, _state: S, _t: { checkReminders: checkReminders, epCheck: epCheck, buildLog: function () { return buildLog(); }, dlog: dlog }
+    _key: handleKey, _state: S, _t: { checkReminders: checkReminders, epCheck: epCheck, buildLog: function () { return buildLog(); }, dlog: dlog, saveData: saveData }
   };
 
 
@@ -3888,7 +4180,7 @@
   }
   function aboutBox() {
     modal({ title: 'ℹ️ ' + T('About'), wide: true,
-      html: '<div class="about"><div class="ab-logo">▶</div><div class="ab-n">Free IPTV Player</div><div class="ab-v">' + esc(T('Version {0}', APP_VERSION)) + '</div>' +
+      html: '<div class="about"><div class="ab-logo"><img src="icon.png" alt=""></div><div class="ab-n">Thea</div><div class="ab-v">IPTV Player · ' + esc(T('Version {0}', APP_VERSION)) + '</div>' +
         '<div class="ab-by">' + esc(T('Made by {0}', APP_AUTHOR)) + '</div><div class="ab-t">' + esc(T('Free – no MAC, no activation, no account.')) + '</div></div>',
       buttons: [{ label: T('📰 What\'s new'), value: 'news', primary: true }, { label: T('OK'), value: null }] })
       .then(function (v) { if (v === 'news') whatsNew(null); });
@@ -4044,7 +4336,7 @@
     $('wz-dots').innerHTML = [0, 1, 2].map(function (i) { return '<i class="' + (i === st ? 'on' : '') + '"></i>'; }).join('');
     var opt = function (arg, ic, t, d, on) { return '<div class="wz-opt' + (on ? ' on' : '') + '" data-f data-zone="wz" data-act="wz" data-arg="' + arg + '"><div class="wi">' + ic + '</div><div class="wt">' + esc(t) + '</div>' + (d ? '<div class="wd">' + esc(d) + '</div>' : '') + '</div>'; };
     if (st === 0) {
-      b.push('<h1>▶ Free IPTV Player</h1><div class="wz-by">' + esc(T('Made by {0}', APP_AUTHOR)) + '</div><div class="wz-s">' + esc(T('Welcome! Free – no MAC, no activation, no account. Choose your language:')) + '</div><div class="wz-grid">');
+      b.push('<h1 class="wz-brand"><img src="icon.png" alt=""> Thea</h1><div class="wz-tag">IPTV Player</div><div class="wz-by">' + esc(T('Made by {0}', APP_AUTHOR)) + '</div><div class="wz-s">' + esc(T('Welcome! Free – no MAC, no activation, no account. Choose your language:')) + '</div><div class="wz-grid">');
       b.push(opt('lang:el', '🇬🇷', 'Ελληνικά', '', I18N.lang() === 'el'), opt('lang:en', '🇬🇧', 'English', '', I18N.lang() === 'en'), opt('lang:de', '🇩🇪', 'Deutsch', '', I18N.lang() === 'de'));
       b.push('</div>');
     } else if (st === 1) {
@@ -4113,7 +4405,7 @@
       return { key: 'cw:' + x.pk, name: x.name, sub: x.ep ? 'S' + x.ep.season + ' · ' + x.ep.label : '', img: /^https?:/i.test(x.img || '') ? x.img : '',
         pos: x.pos || 0, dur: x.dur || 0, series: !!x.ep, t: x.t || 0 };
     });
-    try { AndroidApp.homeRows(JSON.stringify({ fav: fav, cw: cw, rowName: '⭐ ' + T('Favorites') + ' · Free IPTV' })); } catch (e) { /* */ }
+    try { AndroidApp.homeRows(JSON.stringify({ fav: fav, cw: cw, rowName: '⭐ ' + T('Favorites') + ' · Thea' })); } catch (e) { /* */ }
   }
   /** a card on the TV home screen was chosen */
   function openFromHome(k) {
@@ -4369,7 +4661,7 @@
   }
   function buildLog() {
     var L = [], add = function (k, v) { try { L.push(k + ': ' + (typeof v === 'function' ? v() : v)); } catch (e) { L.push(k + ': ?'); } };
-    L.push('===== Free IPTV Player v' + APP_VERSION + ' – log =====');
+    L.push('===== Thea v' + APP_VERSION + ' – log =====');
     add('Time', new Date().toString());
     add('Platform', platformName());
     add('Device', function () { return window.AndroidApp && AndroidApp.deviceInfo ? AndroidApp.deviceInfo() : '-'; });
@@ -4987,6 +5279,7 @@
       setInterval(function () { checkReminders(); kidsTick(); }, 15000);
       setTimeout(checkReminders, 4000);
       setTimeout(tvCodePoll, 8000);
+      setTimeout(function () { syncStart(false); }, 6000);                                    // 🔗 the same on all my TVs
       setTimeout(function () { sportsScan(false); }, 40000);
       setInterval(function () { if (Date.now() - SP.t > 2 * 3600 * 1000) sportsScan(false); }, 10 * 60 * 1000);   // ⚽ every 2 hours
       setTimeout(epCheck, 60000);

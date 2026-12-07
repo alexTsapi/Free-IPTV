@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Free IPTV Player – PC version (Python)
+Thea – PC version (Python)
 
 Runs the SAME app as the TVs (folder www/) in a desktop window, so every new
 feature (manage categories, languages, favorites …) is automatically here too.
@@ -41,7 +41,7 @@ except Exception as exc:          # VLC not installed (or 32-bit VLC with 64-bit
     vlc = None
     VLC_ERROR = str(exc)
 
-APP_NAME = "Free IPTV Player"
+APP_NAME = "Thea"
 BASE = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
 WWW = BASE / "www"
 DATA = Path.home() / ".freeiptv_pc"

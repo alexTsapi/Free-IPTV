@@ -1,4 +1,4 @@
-/* Free IPTV Player – translations (English / Ελληνικά / Deutsch).
+/* Thea – translations (English / Ελληνικά / Deutsch).
    Keys are the English texts. {0}, {1} … are placeholders. Missing translation → English is shown. */
 var I18N = (function () {
   'use strict';
@@ -67,6 +67,30 @@ var I18N = (function () {
   add('🗑 Remove everything ({0})', '🗑 Αφαίρεση όλων ({0})', '🗑 Alles entfernen ({0})');
   add('✓ Finished – remove', '✓ Το τελείωσα – βγάλ\' το', '✓ Fertig – entfernen');
   add('🧹 Done', '🧹 Έγινε', '🧹 Erledigt');
+  add('👁 New name and icon: Thea (θέα – «view» in ancient Greek)', '👁 Νέο όνομα και εικονίδιο: Thea (θέα – από τα αρχαία ελληνικά)', '👁 Neuer Name und neues Symbol: Thea (θέα – altgriechisch «Anblick»)');
+  add('🔗 Same on all my TVs', '🔗 Ίδια σε όλες τις TV μου', '🔗 Gleich auf allen meinen TVs');
+  add('Continue watching, favorites, «My list», what you watched and the playlists become the same on all your TVs – also in another house. Encrypted, no account.', 'Το «Συνέχισε να βλέπεις», τα αγαπημένα, η «Λίστα μου», ό,τι είδες και οι λίστες γίνονται ίδια σε όλες τις τηλεοράσεις σου – και σε άλλο σπίτι. Κρυπτογραφημένα, χωρίς λογαριασμό.', '«Weiterschauen», Favoriten, «Meine Liste», Gesehenes und die Playlists werden auf allen deinen Fernsehern gleich – auch in einem anderen Haus. Verschlüsselt, ohne Konto.');
+  add('➕ Start: make a home code on this TV', '➕ Ξεκίνα: φτιάξε κωδικό σπιτιού σε αυτή την TV', '➕ Starten: Heim-Code auf diesem TV erstellen');
+  add('⌨ I have a home code from another TV', '⌨ Έχω κωδικό σπιτιού από άλλη TV', '⌨ Ich habe einen Heim-Code von einem anderen TV');
+  add('⌨ Home code (12 characters)', '⌨ Κωδικός σπιτιού (12 χαρακτήρες)', '⌨ Heim-Code (12 Zeichen)');
+  add('The home code has 12 characters', 'Ο κωδικός σπιτιού έχει 12 χαρακτήρες', 'Der Heim-Code hat 12 Zeichen');
+  add('Home code – type it on your other TVs:', 'Κωδικός σπιτιού – γράψ\' τον στις άλλες τηλεοράσεις σου:', 'Heim-Code – auf deinen anderen TVs eingeben:');
+  add('Connected with {0} other device(s): {1}', 'Συνδεδεμένη με {0} ακόμα συσκευή(-ές): {1}', 'Verbunden mit {0} weiteren Gerät(en): {1}');
+  add('No other TV yet – type this code on another TV: ⚙ Settings → 🔗 Same on all my TVs.', 'Καμία άλλη TV ακόμα – γράψε αυτόν τον κωδικό σε άλλη TV: ⚙ Ρυθμίσεις → 🔗 Ίδια σε όλες τις TV μου.', 'Noch kein anderer TV – gib diesen Code auf einem anderen TV ein: ⚙ Einstellungen → 🔗 Gleich auf allen meinen TVs.');
+  add('Last update: {0}', 'Τελευταία ενημέρωση: {0}', 'Letzte Aktualisierung: {0}');
+  add('🔄 Sync now', '🔄 Συγχρονισμός τώρα', '🔄 Jetzt abgleichen');
+  add('⛔ Turn off on this TV', '⛔ Απενεργοποίηση σε αυτή την TV', '⛔ Auf diesem TV ausschalten');
+  add('This TV stops sharing. What it has now stays here.', 'Αυτή η TV σταματά να μοιράζεται. Ό,τι έχει τώρα μένει εδώ.', 'Dieser TV teilt nicht mehr. Was er jetzt hat, bleibt hier.');
+  add('Turn off', 'Απενεργοποίηση', 'Ausschalten');
+  add('🔗 Off', '🔗 Ανενεργό', '🔗 Aus');
+  add('🔄 Syncing…', '🔄 Συγχρονισμός…', '🔄 Abgleich…');
+  add('✔ Done', '✔ Έγινε', '✔ Erledigt');
+  add('🔗 Home code made', '🔗 Ο κωδικός σπιτιού φτιάχτηκε', '🔗 Heim-Code erstellt');
+  add('🔗 Connecting…', '🔗 Σύνδεση…', '🔗 Verbinde…');
+  add('{0} TVs', '{0} TV', '{0} TVs');
+  add('🔗 {0} new playlist(s) from your other TVs', '🔗 {0} νέα λίστα(-ες) από τις άλλες τηλεοράσεις σου', '🔗 {0} neue Playlist(s) von deinen anderen TVs');
+  add('This device cannot encrypt – update its web browser / system.', 'Αυτή η συσκευή δεν μπορεί να κρυπτογραφήσει – ενημέρωσε το σύστημά της.', 'Dieses Gerät kann nicht verschlüsseln – aktualisiere sein System.');
+  add('🔗 New: «Same on all my TVs» – continue watching, favorites, my list and playlists shared between your TVs with one home code', '🔗 Νέο: «Ίδια σε όλες τις TV μου» – «Συνέχισε να βλέπεις», αγαπημένα, η λίστα μου και οι λίστες κοινά σε όλες τις τηλεοράσεις με έναν κωδικό σπιτιού', '🔗 Neu: «Gleich auf allen meinen TVs» – Weiterschauen, Favoriten, meine Liste und Playlists mit einem Heim-Code auf allen TVs');
   add('📰 What\'s new', '📰 Τι νέο υπάρχει', '📰 Was ist neu');
   add('ℹ️ About', 'ℹ️ Σχετικά', 'ℹ️ Über');
   add('About', 'Σχετικά', 'Über');
@@ -259,7 +283,7 @@ var I18N = (function () {
   add('1. Phone on the same Wi-Fi', '1. Κινητό στο ίδιο Wi-Fi', '1. Handy im gleichen WLAN');
   add('3. On the phone: ⬇ Save backup, or ⬆ Restore a saved backup', '3. Στο κινητό: ⬇ Αποθήκευση αντιγράφου, ή ⬆ Επαναφορά αποθηκευμένου', '3. Am Handy: ⬇ Sicherung speichern oder ⬆ gespeicherte Sicherung zurückspielen');
   add('A kids profile only sees the categories you allow. Leaving it needs the PIN.', 'Το παιδικό προφίλ βλέπει μόνο τις κατηγορίες που επιτρέπεις. Για να βγεις από αυτό χρειάζεται το PIN.', 'Ein Kinderprofil sieht nur die Kategorien, die du erlaubst. Zum Verlassen braucht es die PIN.');
-  add('Allow «Free IPTV Player» to install apps (switch it on), then press Back and choose Install again.', 'Επίτρεψε στο «Free IPTV Player» να εγκαθιστά εφαρμογές (άναψέ το), μετά πάτα Πίσω και ξαναδιάλεξε Εγκατάσταση.', 'Erlaube «Free IPTV Player», Apps zu installieren (einschalten), dann Zurück drücken und erneut Installieren wählen.');
+  add('Allow «Thea» to install apps (switch it on), then press Back and choose Install again.', 'Επίτρεψε στο «Thea» να εγκαθιστά εφαρμογές (άναψέ το), μετά πάτα Πίσω και ξαναδιάλεξε Εγκατάσταση.', 'Erlaube «Thea», Apps zu installieren (einschalten), dann Zurück drücken und erneut Installieren wählen.');
   add('Automatic', 'Αυτόματα', 'Automatisch');
   add('Automatic (as the stream sends it)', 'Αυτόματα (όπως το στέλνει η ροή)', 'Automatisch (wie vom Stream gesendet)');
   add('Backup from {0} with {1} playlist(s). Playlists with the same login are replaced, the others stay.', 'Αντίγραφο από {0} με {1} λίστα/ες. Οι λίστες με τα ίδια στοιχεία σύνδεσης αντικαθίστανται, οι υπόλοιπες μένουν.', 'Sicherung vom {0} mit {1} Playlist(s). Playlists mit denselben Zugangsdaten werden ersetzt, die anderen bleiben.');
@@ -280,7 +304,7 @@ var I18N = (function () {
   add('Saved: {0} categories allowed', 'Αποθηκεύτηκε: επιτρέπονται {0} κατηγορίες', 'Gespeichert: {0} Kategorien erlaubt');
   add('Skip this version', 'Παράλειψη αυτής της έκδοσης', 'Diese Version überspringen');
   add('Stop after {0} minutes', 'Σταμάτημα μετά από {0} λεπτά', 'Nach {0} Minuten stoppen');
-  add('This is not a Free IPTV Player backup file.', 'Αυτό δεν είναι αρχείο αντιγράφου του Free IPTV Player.', 'Das ist keine Sicherungsdatei von Free IPTV Player.');
+  add('This is not a Thea backup file.', 'Αυτό δεν είναι αρχείο αντιγράφου του Thea.', 'Das ist keine Sicherungsdatei von Thea.');
   add('Today', 'Σήμερα', 'Heute');
   add('Updates are installed from the app on Android devices.', 'Οι αναβαθμίσεις εγκαθίστανται από την εφαρμογή στις συσκευές Android.', 'Updates werden auf Android-Geräten aus der App installiert.');
   add('Used by the built-in VLC player when the channel or film has this language.', 'Ισχύει για τον ενσωματωμένο VLC όταν το κανάλι ή η ταινία έχει αυτή τη γλώσσα.', 'Gilt für den eingebauten VLC-Player, wenn Sender oder Film diese Sprache haben.');
@@ -503,7 +527,7 @@ var I18N = (function () {
   add('{0} categories', '{0} κατηγορίες', '{0} Kategorien');
   add('Could not load: {0}', 'Δεν φόρτωσε: {0}', 'Konnte nicht laden: {0}');
   add('← Back', '← Πίσω', '← Zurück');
-  add('Close Free IPTV Player?', 'Κλείσιμο του Free IPTV Player;', 'Free IPTV Player schließen?');
+  add('Close Thea?', 'Κλείσιμο του Thea;', 'Thea schließen?');
   add('Welcome! Add your first playlist.', 'Καλώς ήρθες! Πρόσθεσε την πρώτη σου λίστα.', 'Willkommen! Füge deine erste Playlist hinzu.');
 
   // ── home ──
@@ -579,7 +603,7 @@ var I18N = (function () {
   add('Auto ({0})', 'Αυτόματα ({0})', 'Automatisch ({0})');
   add('code {0} · {1}', 'κωδικός {0} · {1}', 'Code {0} · {1}');
   add('Android app only', 'μόνο στην εφαρμογή Android', 'nur in der Android-App');
-  add('Free IPTV Player 1.0 · device: {0} · player: {1}', 'Free IPTV Player 1.0 · συσκευή: {0} · player: {1}', 'Free IPTV Player 1.0 · Gerät: {0} · Player: {1}');
+  add('Thea 1.0 · device: {0} · player: {1}', 'Thea 1.0 · συσκευή: {0} · player: {1}', 'Thea 1.0 · Gerät: {0} · Player: {1}');
   add('Free and open – no MAC address, no activation, no account. Your playlists stay on this device.',
     'Δωρεάν και ανοιχτό – χωρίς MAC, ενεργοποίηση ή λογαριασμό. Οι λίστες σου μένουν σε αυτή τη συσκευή.',
     'Kostenlos und offen – ohne MAC-Adresse, Aktivierung oder Konto. Deine Playlists bleiben auf diesem Gerät.');
