@@ -67,6 +67,8 @@ var I18N = (function () {
   add('🗑 Remove everything ({0})', '🗑 Αφαίρεση όλων ({0})', '🗑 Alles entfernen ({0})');
   add('✓ Finished – remove', '✓ Το τελείωσα – βγάλ\' το', '✓ Fertig – entfernen');
   add('🧹 Done', '🧹 Έγινε', '🧹 Erledigt');
+  add('🔧 Fixed: black screen and frozen remote on Fire TV after leaving the app with the Home button', '🔧 Διόρθωση: μαύρη οθόνη και «παγωμένο» τηλεχειριστήριο στο Fire TV μετά το κουμπί Home', '🔧 Behoben: schwarzer Bildschirm und eingefrorene Fernbedienung auf Fire TV nach der Home-Taste');
+  add('➖ «Same on all my TVs» removed – it made TV sticks slow. Every TV keeps its own favorites and «Continue watching» again', '➖ Αφαιρέθηκε το «Ίδια σε όλες τις TV μου» – έκανε αργά τα TV stick. Κάθε TV κρατά πάλι τα δικά της αγαπημένα και «Συνέχισε να βλέπεις»', '➖ «Gleich auf allen meinen TVs» entfernt – es machte TV-Sticks langsam. Jeder TV hat wieder eigene Favoriten und «Weiterschauen»');
   add('📺 One device at a time', '📺 Μία συσκευή τη φορά', '📺 Ein Gerät gleichzeitig');
   add('Your IPTV account was just opened on «{0}». This device stops, so the picture there does not freeze. It closes in {1} s.', 'Ο λογαριασμός IPTV μόλις άνοιξε στη συσκευή «{0}». Αυτή εδώ σταματά, για να μην κολλάει η εικόνα εκεί. Κλείνει σε {1}″.', 'Dein IPTV-Konto wurde gerade auf «{0}» geöffnet. Dieses Gerät stoppt, damit das Bild dort nicht hängt. Es schließt in {1} s.');
   add('📺 Now playing on another device', '📺 Παίζει τώρα σε άλλη συσκευή', '📺 Läuft jetzt auf einem anderen Gerät');

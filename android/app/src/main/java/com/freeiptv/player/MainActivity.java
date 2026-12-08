@@ -57,6 +57,7 @@ public class MainActivity extends Activity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
         web = new WebView(this);
+        web.resumeTimers();                              // timers are shared by the whole app – never start frozen
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
@@ -257,7 +258,7 @@ public class MainActivity extends Activity {
     protected void onPause() { super.onPause(); stopPreview(); web.onPause(); if (cast != null) cast.onPause(); }
 
     @Override
-    protected void onResume() { super.onResume(); web.onResume(); if (cast != null) cast.onResume(); }
+    protected void onResume() { super.onResume(); web.resumeTimers(); web.onResume(); if (cast != null) cast.onResume(); }
 
     // ───── ⏹ the app really stops when you leave it (many IPTV accounts allow only ONE connection) ─────
     private boolean playerOpen = false, exiting = false, hidden = false;
@@ -265,7 +266,8 @@ public class MainActivity extends Activity {
     @Override
     protected void onStart() {
         super.onStart();
-        if (hidden) { hidden = false; web.resumeTimers(); web.evaluateJavascript("window.app && app.onShow && app.onShow()", null); }
+        web.resumeTimers();
+        if (hidden) { hidden = false; web.evaluateJavascript("window.app && app.onShow && app.onShow()", null); }
     }
 
     @Override
@@ -275,7 +277,7 @@ public class MainActivity extends Activity {
         hidden = true;                                                        // Home button / another app: nothing runs in the background
         stopPreview();
         web.evaluateJavascript("window.app && app.onHide && app.onHide()", null);
-        handler.postDelayed(() -> { if (hidden) web.pauseTimers(); }, 600);
+        // no pauseTimers() here: it freezes the screen for good if Fire OS rebuilds the app (black screen, no keys)
     }
 
     /** Exit = everything stops: video, preview, phone/cast server, background checks – and the app process ends */

@@ -30,10 +30,13 @@
   var CHUNK = /Android|Tizen|Web0S|webOS/i.test(navigator.userAgent) ? 60 : 120, RECENT_LIMIT = 60, SEARCH_LIMIT = 1000;
   var BACK_KEYS = [8, 27, 10009, 461], CH_UP = [33, 427], CH_DOWN = [34, 428];
   // ⚠ raise this with every new APK (same as versionName in android/app/build.gradle) – shown top right
-  var APP_VERSION = '2.5';
+  var APP_VERSION = '2.6';
   var APP_AUTHOR = 'Alexandros Tsapournias';
   /** 📰 What's new – newest first. Every line is English and is translated through i18n.js */
   var CHANGES = [
+    { v: '2.6', d: '08.12.2026', items: [
+      '🔧 Fixed: black screen and frozen remote on Fire TV after leaving the app with the Home button',
+      '➖ «Same on all my TVs» removed – it made TV sticks slow. Every TV keeps its own favorites and «Continue watching» again'] },
     { v: '2.5', d: '08.12.2026', items: [
       '📺 New: one device at a time – when the IPTV account opens on another TV, this one stops and closes by itself'] },
     { v: '2.4', d: '08.12.2026', items: [
@@ -1079,7 +1082,7 @@
   var SYNC_F = ['favorites', 'recent', 'positions', 'vod', 'watched', 'cw', 'wl', 'epn'];
   var SY = { parts: null, code: '', busy: false, pubT: null, seen: {}, lastPub: 0, lastIn: 0 };
   function syncCfg() { return settings().sync || null; }
-  function syncOn() { var c = syncCfg(); return !!(c && c.code && cryptoOK()); }
+  function syncOn() { return false; }               // 2.6: «Same on all my TVs» switched off – too heavy for TV sticks
   function syncDev() { var st = settings(); if (!st.syncDev) { st.syncDev = uid(); saveMeta(); } return st.syncDev; }
   function syncParts() {
     var c = syncCfg();
@@ -1321,6 +1324,7 @@
   var syncT = null;
   function syncStart(first) {
     clearInterval(syncT); syncT = null;
+    if (settings().sync) { settings().sync = null; saveMeta(); }
     if (!syncOn()) return;
     SY.profSig = null; syncProfCheck();
     syncHello().then(function () { return syncPoll(); }).then(function () { if (first) syncPublish(); });
@@ -4049,7 +4053,7 @@
       case 'set-xmltv': xmltvMenu(); break;
       case 'set-log': logMenu(); break;
       case 'set-news': whatsNew(null); break;
-      case 'set-sync': syncMenu(); break;
+      case 'set-sync': break;
       case 'set-one': settings().oneDevice = settings().oneDevice === false; saveMeta(); renderSettings(); if (settings().oneDevice !== false) oneTake('open'); else oneStop(); break;
       case 'set-about': aboutBox(); break;
       case 'nav-more': navMore(); break;
