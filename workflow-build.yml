@@ -41,7 +41,7 @@ jobs:
           ls -la android/app/build/outputs/apk/release/
           A=android/app/build/outputs/apk/release
           # the big one for every device (same name as always), plus one small per processor type
-          cp $A/app-universal-release.apk dist/FreeIPTV-Player.apk
+          cp $A/app-release.apk dist/FreeIPTV-Player.apk
           cp $A/app-armeabi-v7a-release.apk dist/FreeIPTV-Player-arm32.apk
           cp $A/app-arm64-v8a-release.apk dist/FreeIPTV-Player-arm64.apk
           cp $A/app-x86_64-release.apk dist/FreeIPTV-Player-x86_64.apk

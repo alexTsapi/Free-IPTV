@@ -25,6 +25,14 @@ android {
         }
     }
 
+    // the big APK keeps its old name app-release.apk, so every build script finds it as before
+    applicationVariants.all { variant ->
+        variant.outputs.all { output ->
+            def abi = output.getFilter("ABI")
+            outputFileName = abi == null ? "app-${variant.buildType.name}.apk" : "app-${abi}-${variant.buildType.name}.apk"
+        }
+    }
+
     // One fixed key in the repo: every new APK installs OVER the old one (playlists and settings are kept).
     signingConfigs {
         fixed {

@@ -35,6 +35,7 @@
   /** 📰 What's new – newest first. Every line is English and is translated through i18n.js */
   var CHANGES = [
     { v: '3.3', d: '08.12.2026', items: [
+      '🗣 Zima subtitles: every person gets their own line, a quick exchange is shown with «-» like in real subtitles',
       '🗣 When the Zima already has Greek subtitles for a film, they switch on by themselves',
       '🗣 Better translation on the Zima (bigger translation model)'] },
     { v: '3.2', d: '08.12.2026', items: [

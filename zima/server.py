@@ -27,7 +27,8 @@ from urllib.parse import urlparse, parse_qs
 
 import numpy as np
 
-VERSION = "1.2"
+VERSION = "1.3"
+FMT = 2             # subtitle style; files made with an older one are made again
 PORT = int(os.environ.get("THEA_PORT", "8765"))
 DATA = os.environ.get("THEA_DATA", "/data")
 SUBS = os.path.join(DATA, "subs")
@@ -68,6 +69,7 @@ class Brains:
         self.device = "fake" if FAKE else "loading"
         self.tok = None
         self.nllb = None
+        self.ecapa = None         # voice fingerprints: who is speaking (speechbrain ECAPA, public, no account)
         self.lock = threading.Lock()
 
     def load(self):
@@ -92,25 +94,57 @@ class Brains:
         log("loading the translator %s…" % NLLB)
         self.tok = AutoTokenizer.from_pretrained(NLLB)
         self.nllb = AutoModelForSeq2SeqLM.from_pretrained(NLLB).eval()
-        log("ready · speech on %s" % self.device.upper())
+        try:
+            log("loading the voice recogniser (who is speaking)…")
+            from speechbrain.inference.speaker import EncoderClassifier
+            self.ecapa = EncoderClassifier.from_hparams(source="speechbrain/spkrec-ecapa-voxceleb",
+                                                        savedir=os.path.join(DATA, "models", "ecapa"), run_opts={"device": "cpu"})
+        except Exception as e:
+            self.ecapa = None
+            log("  voice recogniser not possible (%s) – speakers are guessed from the pauses" % e)
+        log("ready · speech on %s · voices %s" % (self.device.upper(), "✔" if self.ecapa else "✕"))
 
     def hear(self, audio, lang):
-        """→ (segments [(start, end, text)], language, probability)"""
+        """→ (sentences [(start, end, text)], language, probability)
+        Whisper's own pieces often hold two people talking; here every sentence becomes its own line."""
         if FAKE:
             time.sleep(float(os.environ.get("THEA_FAKE_SLOW", "0")))
             n = len(audio) / SR
             segs = [(t, min(t + 2.5, n), "Line at %d seconds." % t) for t in range(0, int(n) - 1, 5)
                     if np.abs(audio[int(t * SR):int((t + 2.5) * SR)]).mean() > 0.001]
             return segs, lang or "en", 0.99
-        segs, info = self.whisper.transcribe(audio, language=lang or None, vad_filter=True, beam_size=5,
+        segs, info = self.whisper.transcribe(audio, language=lang or None, vad_filter=True, beam_size=5, word_timestamps=True,
                                              condition_on_previous_text=False, temperature=[0.0, 0.2, 0.4])
-        out = []
+        words = []
         for s in segs:
             t = s.text.strip()
             if not t or (s.no_speech_prob > 0.6 and s.avg_logprob < -0.8) or JUNK.search(t):
                 continue
-            out.append((s.start, s.end, t))
-        return out, info.language, info.language_probability
+            if s.words:
+                words += [(w.start, w.end, w.word) for w in s.words if w.word.strip()]
+            else:
+                words.append((s.start, s.end, " " + t))
+        return sentences(words), info.language, info.language_probability
+
+    def voices(self, audio, sents, prev):
+        """for each sentence: is it a different person than the sentence before? (prev = fingerprint carried over)"""
+        if FAKE:
+            return [i % 2 == 1 for i in range(len(sents))], prev
+        if not self.ecapa or not sents:
+            return [False] * len(sents), prev
+        import torch
+        out = []
+        for s, e, _ in sents:
+            a = audio[int(max(0, s) * SR):int(e * SR)]
+            if len(a) < SR * 0.6:                 # too short to tell («Yes.») → decided by the pause rule
+                out.append(None)
+                continue
+            with torch.inference_mode():
+                v = self.ecapa.encode_batch(torch.from_numpy(np.ascontiguousarray(a))[None]).squeeze().numpy()
+            v = v / (np.linalg.norm(v) + 1e-9)
+            out.append(bool(prev is not None and float(np.dot(v, prev)) < VOICE_SAME))
+            prev = v
+        return out, prev
 
     def translate(self, texts, src):
         if not texts or src == TARGET:
@@ -165,6 +199,56 @@ def pieces(s, e, text, maxc=84):
     return out
 
 
+VOICE_SAME = float(os.environ.get("THEA_VOICE", "0.55"))   # similarity under this = another person
+
+
+def sentences(words):
+    """words [(start, end, text)] → sentences: cut at . ? ! … or at a pause, never longer than two lines"""
+    out, cur = [], []
+
+    def flush():
+        if cur:
+            t = re.sub(r"\s+", " ", "".join(w[2] for w in cur)).strip()
+            if t:
+                out.append((round(cur[0][0], 2), round(cur[-1][1], 2), t))
+        cur.clear()
+
+    for i, w in enumerate(words):
+        if cur and (w[0] - cur[-1][1] > 0.8):        # a clear pause → a new line
+            flush()
+        cur.append(w)
+        txt = "".join(x[2] for x in cur).strip()
+        end = re.search(r"[.?!…;。？！][\"'»”)]*$", w[2].strip())
+        nxt_gap = (words[i + 1][0] - w[1]) if i + 1 < len(words) else 9
+        if (end and (len(txt) > 12 or nxt_gap > 0.25)) or len(txt) > 90:
+            flush()
+    flush()
+    return out
+
+
+def build_cues(items):
+    """items [(start, end, greek, new_speaker)] → subtitles like a professional file:
+    every person their own line; a quick exchange shown together with «-» dashes"""
+    cues, i = [], 0
+    while i < len(items):
+        s, e, g, _ = items[i]
+        nxt = items[i + 1] if i + 1 < len(items) else None
+        if nxt and nxt[3] and (e - s) < 1.6 and nxt[0] - e < 0.6 and len(g) + len(nxt[2]) < 80:
+            cues.append([s, max(nxt[1], s + 1.8), "- " + g + "\n- " + nxt[2]])       # «- Yes?» «- No.»
+            i += 2
+            continue
+        if nxt and not nxt[3] and nxt[0] - e < 0.4 and len(g) + len(nxt[2]) < 78 and nxt[1] - s < 6:
+            cues.append([s, nxt[1], wrap(g + " " + nxt[2])])                         # same person, short bits together
+            i += 2
+            continue
+        cues += [list(x) for x in pieces(s, e, g)]
+        i += 1
+    for k, c in enumerate(cues):                     # at least ~1.2 s on screen, never over the next line
+        lim = cues[k + 1][0] - 0.05 if k + 1 < len(cues) else c[1] + 2
+        c[1] = round(max(c[1], min(c[0] + 1.2 + 0.04 * len(c[2]), lim)), 2)
+    return cues
+
+
 class Job:
     def __init__(self, jid, url="", title=""):
         self.id, self.url, self.title = jid, url, title
@@ -177,6 +261,7 @@ class Job:
         self.jump = None          # the viewer is somewhere not done yet → go there first
         self.keep = False         # «prepare for later» → goes on even when nobody watches
         self.halt = False         # the film was closed → stop listening
+        self.voice = None         # fingerprint of the last voice heard
         self.want = 0.0
         self.touched = time.time()
         self.lock = threading.Lock()
@@ -220,7 +305,7 @@ class Job:
 
     def save(self):
         d = {"id": self.id, "title": self.title, "cues": self.cues, "covered": self.covered, "state": self.state,
-             "lang": self.lang, "dur": self.dur, "version": VERSION}
+             "lang": self.lang, "dur": self.dur, "version": VERSION, "fmt": FMT}
         tmp = self.file() + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump(d, f, ensure_ascii=False)
@@ -232,6 +317,8 @@ class Job:
             with open(os.path.join(SUBS, jid + ".json"), encoding="utf-8") as f:
                 d = json.load(f)
         except Exception:
+            return None
+        if d.get("fmt", 1) < FMT:            # made the old way (people mixed in one line) → made again
             return None
         j = Job(jid, "", d.get("title", ""))
         j.cues, j.covered, j.lang, j.dur = d.get("cues", []), d.get("covered", []), d.get("lang", ""), d.get("dur", 0)
@@ -314,15 +401,20 @@ def hear_from(job, start):
                 if cut < 5:                  # one long sentence over the whole window: take it as it is
                     keep, cut = segs, n
             greek = BR.translate([x[2] for x in keep], job.lang or "en")
+            spk, job.voice = BR.voices(buf, keep, job.voice)
+            items, last_end = [], (job.cues[-1][1] - off) if job.cues else -9
+            for (s, e, _), g, ch in zip(keep, greek, spk):
+                g = g.strip()
+                if not g or (items and g == items[-1][2]):
+                    continue                         # empty, or the same line twice = Whisper dreaming
+                if ch is None:                       # too short to know the voice: a quick answer after a pause = someone else
+                    ch = (s - (items[-1][1] if items else last_end)) > 0.3 and len(g) < 25
+                items.append((s, e, g, ch))
             new = []
             with job.lock:
-                for (s, e, _), g in zip(keep, greek):
-                    g = g.strip()
-                    last = [c[2] for c in (job.cues + new)[-2:]]
-                    if not g or (len(last) == 2 and last[0] == last[1] == wrap(g)):
-                        continue             # the same line again and again = Whisper dreaming
-                    new += [[round(off + a, 2), round(off + b, 2), t] for a, b, t in pieces(s, e, g)
-                            if not any(x <= off + a < y - 0.5 for x, y in job.covered)]   # heard already (an earlier jump)
+                for a, b, t in build_cues(items):
+                    if not any(x <= off + a < y - 0.5 for x, y in job.covered):   # heard already (an earlier jump)
+                        new.append([round(off + a, 2), round(off + b, 2), t])
                 job.cues += new
             job.add_cover(off, off + cut)
             job.save()
@@ -386,6 +478,10 @@ def work(job):
                 break
         else:
             fails = 0
+    if job.heard() < 1 and not job.cues:          # nothing could be heard at all (link dead, server refused)
+        job.state, job.err = "error", "could not open the video"
+        log("%s could not open the video" % job.id[:6])
+        return
     job.state = "done"
     job.save()
     log("%s finished · %d lines" % (job.id[:6], len(job.cues)))

@@ -14,9 +14,9 @@ DATA = "/data"
 APP = os.path.join(DATA, "app")
 VENV = os.path.join(DATA, "venv")
 GPU = os.environ.get("THEA_GPU", "0") == "1"
-STAMP = "pk3-gpu" if GPU else "pk3-cpu"          # change → packages are installed again
+STAMP = "pk4-gpu" if GPU else "pk4-cpu"          # change → packages are installed again
 
-PACKAGES = ["faster-whisper>=1.1", "transformers>=4.44,<5", "sentencepiece", "imageio-ffmpeg", "numpy"]
+PACKAGES = ["faster-whisper>=1.1", "transformers>=4.44,<5", "sentencepiece", "imageio-ffmpeg", "numpy", "speechbrain==1.0.3"]
 GPU_PACKAGES = ["nvidia-cublas-cu12", "nvidia-cudnn-cu12==9.*"]
 
 
@@ -48,7 +48,7 @@ def main():
             subprocess.check_call([sys.executable, "-m", "venv", VENV])
         pip = [py, "-m", "pip", "install", "--no-cache-dir", "--upgrade"]
         subprocess.check_call(pip + ["pip"])
-        subprocess.check_call(pip + ["torch", "--index-url", "https://download.pytorch.org/whl/cpu"])
+        subprocess.check_call(pip + ["torch==2.5.1", "torchaudio==2.5.1", "--index-url", "https://download.pytorch.org/whl/cpu"])
         subprocess.check_call(pip + PACKAGES + (GPU_PACKAGES if GPU else []))
         for f in os.listdir(VENV):
             if f.startswith(".thea-"):
