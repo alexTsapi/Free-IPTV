@@ -30,10 +30,14 @@
   var CHUNK = /Android|Tizen|Web0S|webOS/i.test(navigator.userAgent) ? 60 : 120, RECENT_LIMIT = 60, SEARCH_LIMIT = 1000;
   var BACK_KEYS = [8, 27, 10009, 461], CH_UP = [33, 427], CH_DOWN = [34, 428];
   // ⚠ raise this with every new APK (same as versionName in android/app/build.gradle) – shown top right
-  var APP_VERSION = '2.6';
+  var APP_VERSION = '2.8';
   var APP_AUTHOR = 'Alexandros Tsapournias';
   /** 📰 What's new – newest first. Every line is English and is translated through i18n.js */
   var CHANGES = [
+    { v: '2.8', d: '08.12.2026', items: [
+      '🔧 Fixed: the app closed by itself when another device used the same IPTV account. Now only the video stops – and only if something was playing'] },
+    { v: '2.7', d: '08.12.2026', items: [
+      '🪶 New: choose the look in ⚙ Settings → Look: «Modern» or «Classic» (light, like before 2.0). Fire TV starts with Classic'] },
     { v: '2.6', d: '08.12.2026', items: [
       '🔧 Fixed: black screen and frozen remote on Fire TV after leaving the app with the Home button',
       '➖ «Same on all my TVs» removed – it made TV sticks slow. Every TV keeps its own favorites and «Continue watching» again'] },
@@ -497,8 +501,8 @@
     $('home-pl').textContent = item ? T('Playlist: {0}', item.name) : T('No playlist yet – open 📋 Playlists');
     renderCW();
     renderMyListBtn();
-    renderHero();
-    renderRows();
+    if (classicUi()) { $('home-hero').innerHTML = ''; $('home-hero').classList.add('hidden'); $('home-rows').innerHTML = ''; }
+    else { renderHero(); renderRows(); }
     setTimeout(warnExpiry, 1500);
     var cnt = {};
     Object.keys(counts).forEach(function (k) {
@@ -616,7 +620,7 @@
   function activatePlaylist(id, reload) {
     saveData(true);
     S.meta.active = id; saveMeta();
-    setTimeout(function () { ONE.lastTake = 0; oneTake('open'); }, 1500);
+    setTimeout(oneListen, 1500);
     loadData(id).then(function () {
       var it = activeItem();
       if (reload || it.needsReload || !S.data.groups.length) loadPlaylist(it.source, { merge: true });
@@ -1028,7 +1032,8 @@
         if (!m || m.event !== 'message' || !m.message) return;
         unlockData(p.key, m.message).then(function (o) {
           if (!o || o.dev === syncDev() || o.type !== 'take') return;
-          if (o.at && o.at < ONE.lastTake) return;           // I started later – I keep it
+          if (m.time && ONE.myTime && m.time < ONE.myTime) return;   // relay clock: I started later – I keep it
+          if (Date.now() - ONE.lastTake < 8000) return;            // I just pressed play – mine wins
           oneTaken(o);
         }, function () { /* not ours */ });
       };
@@ -1047,33 +1052,27 @@
     if (ONE.cd) oneCancel();
     oneParts().then(function (p) {
       return lockData(p.key, { type: 'take', dev: syncDev(), name: syncName(), at: now, why: why || '' }).then(function (t) { return relayPost(p.topic, t); });
-    })['catch'](function () { /* offline – nothing to do */ });
+    }).then(function (r) { if (r && r.time) ONE.myTime = r.time; })['catch'](function () { /* offline – nothing to do */ });
     oneListen();
   }
   function oneCancel() { if (ONE.cd) { clearInterval(ONE.cd); ONE.cd = null; } }
   /** another device took the account: stop at once, then close */
   function oneTaken(o) {
-    dlog('ONE taken by ' + (o.name || '?'));
+    var playing = !!(S.nativeOn || S.full || S.playing);
+    dlog('ONE taken by ' + (o.name || '?') + (playing ? ' – stopping' : ' – idle, nothing to do'));
+    if (!playing) return;                                  // nothing plays here → nothing to free, nothing to close
     try { if (window.AndroidApp && AndroidApp.stopPlayer) AndroidApp.stopPlayer(); } catch (e) { /* */ }
     try { if (S.full) exitFull(); } catch (e) { /* */ }
     try { Player.stop(); } catch (e) { /* */ }
     try { pvShow(false); } catch (e) { /* */ }
     S.nativeOn = false;
-    if (ONE.cd) return;
-    var left = 15;
-    var txt = function () { return T('Your IPTV account was just opened on «{0}». This device stops, so the picture there does not freeze. It closes in {1} s.', o.name || T('another device'), left); };
-    ONE.cd = setInterval(function () {
-      left--;
-      if (left <= 0) { oneCancel(); closeModal(null); exitApp(); return; }
-      if (modalOpen() && M.opts && M.opts.one) $('m-text').textContent = txt();
-    }, 1000);
-    modal({ title: T('📺 Now playing on another device'), text: txt(), one: true,
-      buttons: [{ label: T('⏹ Close now'), value: 'close', primary: true }, { label: T('▶ Watch here instead'), value: 'here' }] })
+    if (modalOpen() && M.opts && M.opts.one) return;
+    modal({ title: T('📺 Now playing on another device'), one: true,
+      text: T('Your IPTV account started a video on «{0}». The video here stopped, so the picture there does not freeze.', o.name || T('another device')),
+      buttons: [{ label: T('OK'), value: 'ok', primary: true }, { label: T('▶ Watch here instead'), value: 'here' }, { label: T('⏹ Close the app'), value: 'close' }] })
       .then(function (v) {
-        if (!ONE.cd) return;
-        oneCancel();
-        if (v === 'here') { oneTake('here'); toast(T('▶ The connection is here now – the other device stops')); }
-        else exitApp();
+        if (v === 'here') { ONE.lastTake = 0; oneTake('here'); toast(T('▶ The connection is here now – the other device stops')); }
+        else if (v === 'close') exitApp();
       });
   }
   // ───────────── 🔗 the same on all my TVs: continue watching, favorites, my list, watched, playlists ─────────────
@@ -2146,6 +2145,7 @@
     var cp = curProfile();
     $('v-update').textContent = 'v' + APP_VERSION;
     if ($('v-about')) $('v-about').textContent = 'v' + APP_VERSION + ' · ' + APP_AUTHOR;
+    if ($('v-ui')) $('v-ui').textContent = classicUi() ? T('🪶 Classic (light)') : T('✨ Modern (heavier)');
     if ($('v-one')) $('v-one').textContent = settings().oneDevice === false ? T('Off') : T('On');
     if ($('v-sync')) { var sc = syncCfg(), sn = sc && sc.devs ? Object.keys(sc.devs).length : 0; $('v-sync').textContent = sc && sc.code ? T('On') + (sn ? ' · ' + T('{0} TVs', sn + 1) : '') : T('Off'); }
     $('v-prof').textContent = profiles().length > 1 ? profAv(cp) + ' ' + profName(cp) + ' · ' + T('{0} profiles', profiles().length) : T('Off');
@@ -4054,7 +4054,8 @@
       case 'set-log': logMenu(); break;
       case 'set-news': whatsNew(null); break;
       case 'set-sync': break;
-      case 'set-one': settings().oneDevice = settings().oneDevice === false; saveMeta(); renderSettings(); if (settings().oneDevice !== false) oneTake('open'); else oneStop(); break;
+      case 'set-ui': settings().ui = classicUi() ? 'modern' : 'classic'; saveMeta(); applyUi(); renderSettings(); toast(classicUi() ? T('🪶 Classic look – light') : T('✨ Modern look')); break;
+      case 'set-one': settings().oneDevice = settings().oneDevice === false; saveMeta(); renderSettings(); if (settings().oneDevice !== false) oneListen(); else oneStop(); break;
       case 'set-about': aboutBox(); break;
       case 'nav-more': navMore(); break;
       case 'hc': homeCard(arg, el); break;
@@ -4208,7 +4209,7 @@
   window.app = {
     onBack: function () { back(); return 'ok'; },
     onHide: appHide,
-    onShow: function () { S.hiddenApp = false; setTimeout(function () { oneTake('open'); }, 500); return 'ok'; },
+    onShow: function () { S.hiddenApp = false; setTimeout(oneListen, 500); return 'ok'; },
     onPhoneRestore: function (json) { restoreBackup(json); },
     onShare: function (json) { restoreBackup(json, true); },
     onNet: function (id, code, text) { var f = NET[id]; if (f) { delete NET[id]; f(code, text); } },
@@ -4278,8 +4279,19 @@
 
   // ═════════════════════════ 2.0 · menu (rail on TV, bar on phones) ═════════════════════════
   var NAV_SCREENS = { home: 1, browse: 1, guide: 1, search: 1, settings: 1, playlists: 1 };
+  /** 🖥 look: «modern» (menu, big picture, rows) or «classic» (light, like 1.x – best for Fire TV sticks) */
+  function isFireTv() {
+    try { return !!(window.AndroidApp && AndroidApp.deviceInfo && /amazon|\bAFT/i.test(String(AndroidApp.deviceInfo()))); } catch (e) { return false; }
+  }
+  function classicUi() { var u = settings().ui; return u === 'classic' || (!u && isFireTv()); }
+  function applyUi() {
+    var c = classicUi();
+    document.body.classList.toggle('ui-classic', c);
+    if (c) { document.body.classList.remove('nav-open'); $('s-browse').classList.remove('full-detail'); }
+    navUpdate();
+  }
   function navUpdate() {
-    var show = !!NAV_SCREENS[S.screen] && !!(S.meta && S.meta.items && S.meta.items.length);
+    var show = !!NAV_SCREENS[S.screen] && !!(S.meta && S.meta.items && S.meta.items.length) && !classicUi();
     $('nav').classList.toggle('hidden', !show);
     document.body.classList.toggle('has-nav', show);
     if (!show) document.body.classList.remove('nav-open');
@@ -4336,6 +4348,7 @@
   /** movies / series: when the cursor is in the details they fill the screen (TV, tablets across) */
   function fullDetail(el) {
     var b = $('s-browse');
+    if (classicUi()) { b.classList.remove('full-detail'); return; }
     var on = S.screen === 'browse' && S.section !== 'live' && !isMobile() && !S.edit && !!el && $('p-detail').contains(el) && !modalOpen();
     if (modalOpen()) return;
     b.classList.toggle('full-detail', on);
@@ -5409,7 +5422,7 @@
       setTimeout(tvCodePoll, 8000);
       setTimeout(function () { syncStart(false); }, 6000);                                    // 🔗 the same on all my TVs
       (function first(n) {                                                                      // 📺 one device at a time
-        if (source()) oneTake('open'); else if (n < 60) setTimeout(function () { first(n + 1); }, 10000);
+        if (source()) oneListen(); else if (n < 60) setTimeout(function () { first(n + 1); }, 10000);
       })(0);
       setInterval(function () { if (!away()) oneListen(); }, 120000);
       setTimeout(function () { sportsScan(false); }, 40000);
@@ -5445,6 +5458,7 @@
       castBtns();
       var pp = Player.play;
       Player.play = function () { kidsStartTrack(); return pp.apply(Player, arguments); };
+      applyUi();                                                           // 🖥 modern or classic look
       if (S.meta.items.length) { showScreen('home'); setTimeout(function () { refreshAccount(false); }, 3000); }
       else if (!settings().onboarded) wizardStart();                       // 2.0 · first start: language, look, playlist
       else { showScreen('playlists'); toast(T('Welcome! Add your first playlist.')); }

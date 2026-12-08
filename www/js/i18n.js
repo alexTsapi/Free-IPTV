@@ -67,6 +67,15 @@ var I18N = (function () {
   add('🗑 Remove everything ({0})', '🗑 Αφαίρεση όλων ({0})', '🗑 Alles entfernen ({0})');
   add('✓ Finished – remove', '✓ Το τελείωσα – βγάλ\' το', '✓ Fertig – entfernen');
   add('🧹 Done', '🧹 Έγινε', '🧹 Erledigt');
+  add('Your IPTV account started a video on «{0}». The video here stopped, so the picture there does not freeze.', 'Ο λογαριασμός IPTV ξεκίνησε βίντεο στη συσκευή «{0}». Το βίντεο εδώ σταμάτησε, για να μην κολλάει η εικόνα εκεί.', 'Dein IPTV-Konto hat auf «{0}» ein Video gestartet. Das Video hier wurde gestoppt, damit das Bild dort nicht hängt.');
+  add('⏹ Close the app', '⏹ Κλείσιμο εφαρμογής', '⏹ App schließen');
+  add('🔧 Fixed: the app closed by itself when another device used the same IPTV account. Now only the video stops – and only if something was playing', '🔧 Διόρθωση: η εφαρμογή έκλεινε μόνη της όταν άλλη συσκευή χρησιμοποιούσε τον ίδιο λογαριασμό IPTV. Τώρα σταματά μόνο το βίντεο – και μόνο αν έπαιζε κάτι', '🔧 Behoben: Die App schloss sich, wenn ein anderes Gerät dasselbe IPTV-Konto nutzte. Jetzt stoppt nur das Video – und nur wenn etwas lief');
+  add('🖥 Look of the app', '🖥 Εμφάνιση εφαρμογής', '🖥 Aussehen der App');
+  add('🪶 Classic (light)', '🪶 Κλασική (ελαφριά)', '🪶 Klassisch (leicht)');
+  add('✨ Modern (heavier)', '✨ Μοντέρνα (βαριά)', '✨ Modern (schwerer)');
+  add('🪶 Classic look – light', '🪶 Κλασική εμφάνιση – ελαφριά', '🪶 Klassisches Aussehen – leicht');
+  add('✨ Modern look', '✨ Μοντέρνα εμφάνιση', '✨ Modernes Aussehen');
+  add('🪶 New: choose the look in ⚙ Settings → Look: «Modern» or «Classic» (light, like before 2.0). Fire TV starts with Classic', '🪶 Νέο: διάλεξε εμφάνιση στις ⚙ Ρυθμίσεις → Εμφάνιση: «Μοντέρνα» ή «Κλασική» (ελαφριά, όπως πριν την 2.0). Το Fire TV ξεκινά με την Κλασική', '🪶 Neu: Aussehen wählen in ⚙ Einstellungen → Aussehen: «Modern» oder «Klassisch» (leicht, wie vor 2.0). Fire TV startet mit Klassisch');
   add('🔧 Fixed: black screen and frozen remote on Fire TV after leaving the app with the Home button', '🔧 Διόρθωση: μαύρη οθόνη και «παγωμένο» τηλεχειριστήριο στο Fire TV μετά το κουμπί Home', '🔧 Behoben: schwarzer Bildschirm und eingefrorene Fernbedienung auf Fire TV nach der Home-Taste');
   add('➖ «Same on all my TVs» removed – it made TV sticks slow. Every TV keeps its own favorites and «Continue watching» again', '➖ Αφαιρέθηκε το «Ίδια σε όλες τις TV μου» – έκανε αργά τα TV stick. Κάθε TV κρατά πάλι τα δικά της αγαπημένα και «Συνέχισε να βλέπεις»', '➖ «Gleich auf allen meinen TVs» entfernt – es machte TV-Sticks langsam. Jeder TV hat wieder eigene Favoriten und «Weiterschauen»');
   add('📺 One device at a time', '📺 Μία συσκευή τη φορά', '📺 Ein Gerät gleichzeitig');

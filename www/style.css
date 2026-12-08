@@ -682,3 +682,11 @@ body.tv-lite .focus { box-shadow: none; }
 body.tv-lite #nav .nv.on .ni, body.tv-lite .hero .hlogo { filter: none; }
 body.tv-lite.nav-open #nav { box-shadow: none; }
 body.tv-lite #d-info .bd { transition: none; }
+/* 2.7 · 🪶 Classic look – light, like 1.x: no side menu, no big picture, no rows, no animations */
+body.ui-classic #nav { display: none !important; }
+body.ui-classic #app > .screen { left: 0 !important; bottom: 0 !important; }
+body.ui-classic #home-hero, body.ui-classic #home-rows, body.ui-classic .home-body > .hrow-t { display: none !important; }
+body.ui-classic #d-info .bd { display: none !important; }
+body.ui-classic *, body.ui-classic *::before, body.ui-classic *::after { transition: none !important; animation: none !important; }
+body.ui-classic .focus { box-shadow: none !important; outline: 0.22rem solid #fff; outline-offset: 0.08rem; }
+body.ui-classic .card, body.ui-classic .tile, body.ui-classic .sbtn, body.ui-classic .li { box-shadow: none !important; }
