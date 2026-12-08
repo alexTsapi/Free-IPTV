@@ -30,10 +30,12 @@
   var CHUNK = /Android|Tizen|Web0S|webOS/i.test(navigator.userAgent) ? 60 : 120, RECENT_LIMIT = 60, SEARCH_LIMIT = 1000;
   var BACK_KEYS = [8, 27, 10009, 461], CH_UP = [33, 427], CH_DOWN = [34, 428];
   // ⚠ raise this with every new APK (same as versionName in android/app/build.gradle) – shown top right
-  var APP_VERSION = '2.4';
+  var APP_VERSION = '2.5';
   var APP_AUTHOR = 'Alexandros Tsapournias';
   /** 📰 What's new – newest first. Every line is English and is translated through i18n.js */
   var CHANGES = [
+    { v: '2.5', d: '08.12.2026', items: [
+      '📺 New: one device at a time – when the IPTV account opens on another TV, this one stops and closes by itself'] },
     { v: '2.4', d: '08.12.2026', items: [
       '🔧 Fixed: TVs with «Same on all my TVs» kept sending to each other every minute – the app froze on Fire TV and tablets',
       '⏹ Exit now really closes the app: no video, no checks in the background (important with one IPTV connection)',
@@ -611,6 +613,7 @@
   function activatePlaylist(id, reload) {
     saveData(true);
     S.meta.active = id; saveMeta();
+    setTimeout(function () { ONE.lastTake = 0; oneTake('open'); }, 1500);
     loadData(id).then(function () {
       var it = activeItem();
       if (reload || it.needsReload || !S.data.groups.length) loadPlaylist(it.source, { merge: true });
@@ -988,6 +991,87 @@
       var u = new Uint8Array(h);
       return { clean: c, topic: (sy ? 'fiptvs_' : tv ? 'fiptvt_' : lg ? 'fiptvl_' : 'fiptvc_') + b64u(u.subarray(0, 15)), key: u.slice(16, 32) };
     });
+  }
+  // ───────────── 📺 one device at a time: the IPTV account opens on another TV → this one stops and closes ─────────────
+  // Every device with the same IPTV login listens on the same encrypted relay channel (no code needed – the login is the key).
+  var ONE = { es: null, topic: '', key: null, src: '', lastTake: 0, cd: null, retry: null };
+  function oneOn() { return settings().oneDevice !== false && cryptoOK() && !!window.EventSource; }
+  function oneSrc() {
+    var src = source();
+    if (!src) return '';
+    return [src.type || '', String(src.server || src.location || src.url || '').toLowerCase().replace(/\/+$/, ''), src.user || '', src.pass || ''].join('|');
+  }
+  function oneParts() {
+    var k = oneSrc();
+    if (!k) return Promise.reject(new Error('none'));
+    if (ONE.key && ONE.src === k) return Promise.resolve({ topic: ONE.topic, key: ONE.key });
+    return crypto.subtle.digest('SHA-256', new TextEncoder().encode('freeiptv-account:' + k)).then(function (h) {
+      var u = new Uint8Array(h);
+      ONE.src = k; ONE.topic = 'fiptva_' + b64u(u.subarray(0, 15)); ONE.key = u.slice(16, 32);
+      return { topic: ONE.topic, key: ONE.key };
+    });
+  }
+  function oneStop() { if (ONE.es) { try { ONE.es.close(); } catch (e) { /* */ } ONE.es = null; } clearTimeout(ONE.retry); }
+  /** listen (one open connection, no polling) */
+  function oneListen() {
+    if (!oneOn() || away()) { oneStop(); return; }
+    oneParts().then(function (p) {
+      if (ONE.es && ONE.es.__topic === p.topic && ONE.es.readyState !== 2) return;
+      oneStop();
+      var es = new EventSource(RELAY + p.topic + '/sse?since=' + Math.floor(Date.now() / 1000));
+      es.__topic = p.topic;
+      es.onmessage = function (ev) {
+        var m; try { m = JSON.parse(ev.data); } catch (e) { return; }
+        if (!m || m.event !== 'message' || !m.message) return;
+        unlockData(p.key, m.message).then(function (o) {
+          if (!o || o.dev === syncDev() || o.type !== 'take') return;
+          if (o.at && o.at < ONE.lastTake) return;           // I started later – I keep it
+          oneTaken(o);
+        }, function () { /* not ours */ });
+      };
+      es.onerror = function () {
+        if (es.readyState === 2) { ONE.es = null; clearTimeout(ONE.retry); ONE.retry = setTimeout(oneListen, 30000); }
+      };
+      ONE.es = es;
+    }, function () { /* no playlist yet */ });
+  }
+  /** this device uses the account now: tell the others */
+  function oneTake(why) {
+    if (!oneOn()) return;
+    var now = Date.now();
+    if (why !== 'play' && now - ONE.lastTake < 20000) return;
+    ONE.lastTake = now;
+    if (ONE.cd) oneCancel();
+    oneParts().then(function (p) {
+      return lockData(p.key, { type: 'take', dev: syncDev(), name: syncName(), at: now, why: why || '' }).then(function (t) { return relayPost(p.topic, t); });
+    })['catch'](function () { /* offline – nothing to do */ });
+    oneListen();
+  }
+  function oneCancel() { if (ONE.cd) { clearInterval(ONE.cd); ONE.cd = null; } }
+  /** another device took the account: stop at once, then close */
+  function oneTaken(o) {
+    dlog('ONE taken by ' + (o.name || '?'));
+    try { if (window.AndroidApp && AndroidApp.stopPlayer) AndroidApp.stopPlayer(); } catch (e) { /* */ }
+    try { if (S.full) exitFull(); } catch (e) { /* */ }
+    try { Player.stop(); } catch (e) { /* */ }
+    try { pvShow(false); } catch (e) { /* */ }
+    S.nativeOn = false;
+    if (ONE.cd) return;
+    var left = 15;
+    var txt = function () { return T('Your IPTV account was just opened on «{0}». This device stops, so the picture there does not freeze. It closes in {1} s.', o.name || T('another device'), left); };
+    ONE.cd = setInterval(function () {
+      left--;
+      if (left <= 0) { oneCancel(); closeModal(null); exitApp(); return; }
+      if (modalOpen() && M.opts && M.opts.one) $('m-text').textContent = txt();
+    }, 1000);
+    modal({ title: T('📺 Now playing on another device'), text: txt(), one: true,
+      buttons: [{ label: T('⏹ Close now'), value: 'close', primary: true }, { label: T('▶ Watch here instead'), value: 'here' }] })
+      .then(function (v) {
+        if (!ONE.cd) return;
+        oneCancel();
+        if (v === 'here') { oneTake('here'); toast(T('▶ The connection is here now – the other device stops')); }
+        else exitApp();
+      });
   }
   // ───────────── 🔗 the same on all my TVs: continue watching, favorites, my list, watched, playlists ─────────────
   // Every TV with the same home code shares its state through the encrypted relay (works on every network, also far away).
@@ -2058,6 +2142,7 @@
     var cp = curProfile();
     $('v-update').textContent = 'v' + APP_VERSION;
     if ($('v-about')) $('v-about').textContent = 'v' + APP_VERSION + ' · ' + APP_AUTHOR;
+    if ($('v-one')) $('v-one').textContent = settings().oneDevice === false ? T('Off') : T('On');
     if ($('v-sync')) { var sc = syncCfg(), sn = sc && sc.devs ? Object.keys(sc.devs).length : 0; $('v-sync').textContent = sc && sc.code ? T('On') + (sn ? ' · ' + T('{0} TVs', sn + 1) : '') : T('Off'); }
     $('v-prof').textContent = profiles().length > 1 ? profAv(cp) + ' ' + profName(cp) + ' · ' + T('{0} profiles', profiles().length) : T('Off');
     var f = settings().liveFormat;
@@ -3866,6 +3951,7 @@
   function away() { return !!(S.hiddenApp || document.hidden); }
   function appHide() {
     S.hiddenApp = true;
+    oneStop();
     try { if (S.full) exitFull(); } catch (e) { /* */ }
     try { Player.stop(); } catch (e) { /* */ }
     try { pvShow(false); } catch (e) { /* */ }
@@ -3964,6 +4050,7 @@
       case 'set-log': logMenu(); break;
       case 'set-news': whatsNew(null); break;
       case 'set-sync': syncMenu(); break;
+      case 'set-one': settings().oneDevice = settings().oneDevice === false; saveMeta(); renderSettings(); if (settings().oneDevice !== false) oneTake('open'); else oneStop(); break;
       case 'set-about': aboutBox(); break;
       case 'nav-more': navMore(); break;
       case 'hc': homeCard(arg, el); break;
@@ -4117,7 +4204,7 @@
   window.app = {
     onBack: function () { back(); return 'ok'; },
     onHide: appHide,
-    onShow: function () { S.hiddenApp = false; return 'ok'; },
+    onShow: function () { S.hiddenApp = false; setTimeout(function () { oneTake('open'); }, 500); return 'ok'; },
     onPhoneRestore: function (json) { restoreBackup(json); },
     onShare: function (json) { restoreBackup(json, true); },
     onNet: function (id, code, text) { var f = NET[id]; if (f) { delete NET[id]; f(code, text); } },
@@ -5317,6 +5404,10 @@
       setTimeout(checkReminders, 4000);
       setTimeout(tvCodePoll, 8000);
       setTimeout(function () { syncStart(false); }, 6000);                                    // 🔗 the same on all my TVs
+      (function first(n) {                                                                      // 📺 one device at a time
+        if (source()) oneTake('open'); else if (n < 60) setTimeout(function () { first(n + 1); }, 10000);
+      })(0);
+      setInterval(function () { if (!away()) oneListen(); }, 120000);
       setTimeout(function () { sportsScan(false); }, 40000);
       setInterval(function () { if (!away() && Date.now() - SP.t > 2 * 3600 * 1000) sportsScan(false); }, 10 * 60 * 1000);   // ⚽ every 2 hours
       setTimeout(epCheck, 60000);
@@ -5325,6 +5416,7 @@
       setInterval(function () { if (!away()) bgRefresh(); }, 30 * 60 * 1000);                                                    // ⚡ playlist fresh from the provider once a day
       var np = Player.nativePlay;                    // know when the native player is on top
       Player.nativePlay = function (p) {
+        oneTake('play');                             // 📺 one device at a time: the others stop
         if (castOn()) { castPlay(p); return; }       // 📺 connected to a TV → it plays there
         S.nativeOn = true; saverOff(); kidsStartTrack();
         try { if (p && p.live && p.items) p.items.forEach(function (it) { var e = S.by[it.key]; if (e) it.alts = altsFor(e.c); }); } catch (e) { /* */ }

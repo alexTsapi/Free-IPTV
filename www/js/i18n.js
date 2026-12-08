@@ -67,6 +67,13 @@ var I18N = (function () {
   add('🗑 Remove everything ({0})', '🗑 Αφαίρεση όλων ({0})', '🗑 Alles entfernen ({0})');
   add('✓ Finished – remove', '✓ Το τελείωσα – βγάλ\' το', '✓ Fertig – entfernen');
   add('🧹 Done', '🧹 Έγινε', '🧹 Erledigt');
+  add('📺 One device at a time', '📺 Μία συσκευή τη φορά', '📺 Ein Gerät gleichzeitig');
+  add('Your IPTV account was just opened on «{0}». This device stops, so the picture there does not freeze. It closes in {1} s.', 'Ο λογαριασμός IPTV μόλις άνοιξε στη συσκευή «{0}». Αυτή εδώ σταματά, για να μην κολλάει η εικόνα εκεί. Κλείνει σε {1}″.', 'Dein IPTV-Konto wurde gerade auf «{0}» geöffnet. Dieses Gerät stoppt, damit das Bild dort nicht hängt. Es schließt in {1} s.');
+  add('📺 Now playing on another device', '📺 Παίζει τώρα σε άλλη συσκευή', '📺 Läuft jetzt auf einem anderen Gerät');
+  add('⏹ Close now', '⏹ Κλείσιμο τώρα', '⏹ Jetzt schließen');
+  add('▶ Watch here instead', '▶ Δες εδώ αντί γι\' αυτό', '▶ Stattdessen hier schauen');
+  add('▶ The connection is here now – the other device stops', '▶ Η σύνδεση είναι τώρα εδώ – η άλλη συσκευή σταματά', '▶ Die Verbindung ist jetzt hier – das andere Gerät stoppt');
+  add('📺 New: one device at a time – when the IPTV account opens on another TV, this one stops and closes by itself', '📺 Νέο: μία συσκευή τη φορά – όταν ο λογαριασμός IPTV ανοίγει σε άλλη TV, αυτή εδώ σταματά και κλείνει μόνη της', '📺 Neu: ein Gerät gleichzeitig – öffnet sich das IPTV-Konto auf einem anderen TV, stoppt und schließt dieses Gerät von selbst');
   add('🔧 Fixed: TVs with «Same on all my TVs» kept sending to each other every minute – the app froze on Fire TV and tablets', '🔧 Διόρθωση: οι TV με «Ίδια σε όλες τις TV μου» έστελναν η μία στην άλλη κάθε λεπτό – η εφαρμογή κολλούσε σε Fire TV και tablet', '🔧 Behoben: TVs mit «Gleich auf allen meinen TVs» schickten sich jede Minute Daten – die App hing auf Fire TV und Tablets');
   add('⏹ Exit now really closes the app: no video, no checks in the background (important with one IPTV connection)', '⏹ Η «Έξοδος» κλείνει πλέον τελείως την εφαρμογή: ούτε βίντεο ούτε έλεγχοι στο παρασκήνιο (σημαντικό με μία σύνδεση IPTV)', '⏹ «Beenden» schließt die App jetzt wirklich: kein Video, keine Prüfungen im Hintergrund (wichtig bei nur einer IPTV-Verbindung)');
   add('⚡ Lighter on Fire TV sticks and boxes', '⚡ Πιο ελαφριά σε Fire TV Stick και κουτιά Android', '⚡ Leichter auf Fire-TV-Sticks und Android-Boxen');

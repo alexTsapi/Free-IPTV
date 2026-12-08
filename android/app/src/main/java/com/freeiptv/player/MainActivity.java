@@ -597,6 +597,10 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void exit() { runOnUiThread(MainActivity.this::fullExit); }
 
+        /** 📺 the IPTV account was opened on another device: this one stops its video */
+        @JavascriptInterface
+        public void stopPlayer() { runOnUiThread(() -> { try { stopPreview(); finishActivity(REQ_PLAY); } catch (Throwable ignored) { } }); }
+
         /** current backup (JSON) – the phone can download it from the backup page */
         @JavascriptInterface
         public void setBackup(String json) { if (localServer != null) localServer.setBackup(json); }

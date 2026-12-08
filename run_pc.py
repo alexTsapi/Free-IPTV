@@ -1540,6 +1540,12 @@ class Bridge(QObject):
     def exit(self):
         self.win.close()
 
+    @Slot()
+    def stopPlayer(self):
+        self.win.preview_stop()
+        if self.win.player_win is not None:
+            self.win.player_win.close()
+
     @Slot(str, int, int, int, int)
     def preview(self, url, x, y, w, h):
         self.win.preview_start(url, x, y, w, h)
@@ -1626,6 +1632,7 @@ class MainWindow(QMainWindow):
     localServer: function () { return %s; },
     play: function (j) { if (window.__pc) window.__pc.play(j); },
     exit: function () { if (window.__pc) window.__pc.exit(); else window.close(); },
+    stopPlayer: function () { if (window.__pc) window.__pc.stopPlayer(); },
     setBackup: function (j) { if (window.__pc) window.__pc.setBackup(j); },
     preview: function (u, x, y, w, h) { if (window.__pc) window.__pc.preview(u, x | 0, y | 0, w | 0, h | 0); },
     previewStop: function () { if (window.__pc) window.__pc.previewStop(); },
