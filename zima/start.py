@@ -57,14 +57,14 @@ def main():
         log("installed")
     env = dict(os.environ)
     env["HF_HOME"] = os.path.join(DATA, "models")
-    if GPU:  # the NVIDIA libraries come from pip, not from the system
-        try:
-            libs = subprocess.check_output([py, "-c",
-                "import os, nvidia.cublas.lib as a, nvidia.cudnn.lib as b; "
-                "print(os.path.dirname(a.__file__) + ':' + os.path.dirname(b.__file__))"]).decode().strip()
-            env["LD_LIBRARY_PATH"] = libs + ":" + env.get("LD_LIBRARY_PATH", "")
-        except Exception as e:
-            log("NVIDIA libraries not found (%s) – the processor will be used" % e)
+    if GPU:  # the NVIDIA libraries come from pip, not from the system (nvidia/cublas/lib, nvidia/cudnn/lib …)
+        import glob
+        libs = sorted(glob.glob(os.path.join(VENV, "lib", "python3*", "site-packages", "nvidia", "*", "lib")))
+        if libs:
+            env["LD_LIBRARY_PATH"] = ":".join(libs + [env.get("LD_LIBRARY_PATH", "")]).rstrip(":")
+            log("NVIDIA libraries: " + ", ".join(os.path.basename(os.path.dirname(x)) for x in libs))
+        else:
+            log("NVIDIA libraries not found – the processor will be used")
     log("starting the server on port " + env.get("THEA_PORT", "8765"))
     os.execve(py, [py, "-u", server], env)
 
