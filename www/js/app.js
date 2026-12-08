@@ -30,10 +30,13 @@
   var CHUNK = /Android|Tizen|Web0S|webOS/i.test(navigator.userAgent) ? 60 : 120, RECENT_LIMIT = 60, SEARCH_LIMIT = 1000;
   var BACK_KEYS = [8, 27, 10009, 461], CH_UP = [33, 427], CH_DOWN = [34, 428];
   // ⚠ raise this with every new APK (same as versionName in android/app/build.gradle) – shown top right
-  var APP_VERSION = '2.8';
+  var APP_VERSION = '2.9';
   var APP_AUTHOR = 'Alexandros Tsapournias';
   /** 📰 What's new – newest first. Every line is English and is translated through i18n.js */
   var CHANGES = [
+    { v: '2.9', d: '08.12.2026', items: [
+      '🔧 Fire TV: a channel that did not open could close the whole app. Dolby passthrough and frame-rate switching are now off by default (⚙ Settings → Player to turn on)',
+      '🛟 If the player ever closes the app, the next start switches those extras off by itself'] },
     { v: '2.8', d: '08.12.2026', items: [
       '🔧 Fixed: the app closed by itself when another device used the same IPTV account. Now only the video stops – and only if something was playing'] },
     { v: '2.7', d: '08.12.2026', items: [
@@ -2178,8 +2181,8 @@
     var andr = !!(window.AndroidApp && AndroidApp.hdmiDolby);
     ['row-afr', 'row-pass'].forEach(function (id) { $(id).classList.toggle('hidden', !andr); });
     if (andr) {
-      $('v-afr').textContent = settings().afr === 'off' ? T('Off') : T('On');
-      var pt = settings().passthrough || 'auto', ok = false;
+      $('v-afr').textContent = (settings().afr2 || 'off') === 'off' ? T('Off') : T('On');
+      var pt = settings().pass2 || 'off', ok = false;
       try { ok = AndroidApp.hdmiDolby(); } catch (e) { /* */ }
       $('v-pass').textContent = pt === 'on' ? T('On') : pt === 'off' ? T('Off') : T('Auto') + ' · ' + (ok ? T('✔ your TV / soundbar takes Dolby') : T('TV does not report Dolby → normal sound'));
     }
@@ -3285,8 +3288,8 @@
     o.lang = I18N.lang(); o.player = settings().player;
     o.audioLang = settings().audioLang || ''; o.subLang = settings().subLang || '';
     o.autoSubs = autoSubLang();
-    o.afr = settings().afr || 'on';                       // 🎞 the TV follows the frame rate
-    o.passthrough = settings().passthrough || 'auto';     // 🔊 Dolby to the soundbar
+    o.afr = settings().afr2 || 'off';                     // 🎞 the TV follows the frame rate (opt-in since 2.9)
+    o.passthrough = settings().pass2 || 'off';            // 🔊 Dolby to the soundbar (opt-in since 2.9)
     return o;
   }
   function playLive(c) {
@@ -4241,6 +4244,7 @@
     onNativeResult: function (json) {
       var r; try { r = JSON.parse(json); } catch (e) { return; }
       S.nativeOn = false; S.lastKeyAt = Date.now(); kidsStopTrack();
+      if (settings().inPlayer) { settings().inPlayer = 0; saveMeta(); }
       if (UPD && Date.now() - (updAsked[UPD.tag] || 0) > 3600000) setTimeout(askUpdate, 1500);   // a new version came out while watching
       if (r.live) {
         var e = r.key && S.by[r.key], c = e ? e.c : S.zap[r.index + (S.zapOff || 0)];
@@ -4514,12 +4518,12 @@
   function afrMenu() {
     modal({ title: T('🎞 Smooth picture (frame rate)'), text: T('The TV switches to the refresh rate of the video – football (25/50 fps) at 50 Hz, films at 24 Hz – so the picture does not stutter. When the channel starts the screen may go black for 1–2 seconds. On Fire TV also turn on: Settings → Display & Sounds → Display → Match original frame rate.'),
       list: [{ label: T('On'), value: 'on' }, { label: T('Off'), value: 'off' }] })
-      .then(function (v) { if (!v) return; settings().afr = v; saveMeta(); renderSettings(); });
+      .then(function (v) { if (!v) return; settings().afr2 = v; saveMeta(); renderSettings(); });
   }
   function passMenu() {
     modal({ title: T('🔊 Dolby to the soundbar (passthrough)'), text: T('The Dolby sound (AC3 / E-AC3) goes untouched to the TV / soundbar / receiver – real 5.1. «Auto» does it only when the TV says it can. If you hear no sound with a channel, choose «Off».'),
       list: [{ label: T('Auto'), value: 'auto' }, { label: T('On'), value: 'on' }, { label: T('Off'), value: 'off' }] })
-      .then(function (v) { if (!v) return; settings().passthrough = v; saveMeta(); renderSettings(); });
+      .then(function (v) { if (!v) return; settings().pass2 = v; saveMeta(); renderSettings(); });
   }
 
   // ═════════════════════════ 🏠 rows on the TV home screen (favorites + continue watching) ═════════════════════════
@@ -5434,6 +5438,7 @@
       var np = Player.nativePlay;                    // know when the native player is on top
       Player.nativePlay = function (p) {
         oneTake('play');                             // 📺 one device at a time: the others stop
+        settings().inPlayer = Date.now(); saveMeta();
         if (castOn()) { castPlay(p); return; }       // 📺 connected to a TV → it plays there
         S.nativeOn = true; saverOff(); kidsStartTrack();
         try { if (p && p.live && p.items) p.items.forEach(function (it) { var e = S.by[it.key]; if (e) it.alts = altsFor(e.c); }); } catch (e) { /* */ }
@@ -5459,6 +5464,17 @@
       var pp = Player.play;
       Player.play = function () { kidsStartTrack(); return pp.apply(Player, arguments); };
       applyUi();                                                           // 🖥 modern or classic look
+      (function () {                                                       // 🛟 the app closed inside the player last time
+        var st = settings();
+        if (!st.inPlayer) return;
+        st.inPlayer = 0;
+        var off = [];
+        if ((st.pass2 || 'off') !== 'off') { st.pass2 = 'off'; off.push(T('🔊 Dolby to the soundbar (passthrough)')); }
+        if ((st.afr2 || 'off') !== 'off') { st.afr2 = 'off'; off.push(T('🎞 Smooth picture (frame rate)')); }
+        saveMeta();
+        dlog('PLAYER closed unexpectedly last time' + (off.length ? ' – turned off: ' + off.join(', ') : ''));
+        if (off.length) setTimeout(function () { toast(T('🛟 The player closed by itself last time – turned off: {0}', off.join(', ')), 8000); }, 2500);
+      })();
       if (S.meta.items.length) { showScreen('home'); setTimeout(function () { refreshAccount(false); }, 3000); }
       else if (!settings().onboarded) wizardStart();                       // 2.0 · first start: language, look, playlist
       else { showScreen('playlists'); toast(T('Welcome! Add your first playlist.')); }

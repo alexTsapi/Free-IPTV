@@ -448,9 +448,8 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public String nativeLog() {
             try {
-                String[] cmd = Build.VERSION.SDK_INT >= 24
-                        ? new String[]{"logcat", "-d", "-t", "300", "-v", "time", "--pid=" + android.os.Process.myPid()}
-                        : new String[]{"logcat", "-d", "-t", "300", "-v", "time"};
+                // no --pid: an app only ever sees its own lines, and this way a crash of the last run is included
+                String[] cmd = new String[]{"logcat", "-d", "-t", "600", "-v", "time"};
                 java.lang.Process p = Runtime.getRuntime().exec(cmd);
                 java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(p.getInputStream()));
                 StringBuilder b = new StringBuilder();
