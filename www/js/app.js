@@ -30,10 +30,12 @@
   var CHUNK = /Android|Tizen|Web0S|webOS/i.test(navigator.userAgent) ? 60 : 120, RECENT_LIMIT = 60, SEARCH_LIMIT = 1000;
   var BACK_KEYS = [8, 27, 10009, 461], CH_UP = [33, 427], CH_DOWN = [34, 428];
   // ⚠ raise this with every new APK (same as versionName in android/app/build.gradle) – shown top right
-  var APP_VERSION = '3.0';
+  var APP_VERSION = '3.1';
   var APP_AUTHOR = 'Alexandros Tsapournias';
   /** 📰 What's new – newest first. Every line is English and is translated through i18n.js */
   var CHANGES = [
+    { v: '3.1', d: '08.12.2026', items: [
+      '🗣 Greek subtitles from your own Zima home server: it listens to the film and translates it with AI – at home, no account (Settings → Subtitles)'] },
     { v: '3.0', d: '08.12.2026', items: [
       '🔍 New search: a keyboard on the screen for the remote, results while you type, in ALL categories of movies and series at once',
       '🔍 Greek without accents works: «ταινια» finds «Ταινία»'] },
@@ -2277,6 +2279,7 @@
     }
     $('v-saver').textContent = saverMin() ? T('After {0} minutes', saverMin()) : T('Off');
     $('v-autosubs').textContent = autoSubLang() ? T('On') + ' – ' + langName(autoSubLang()) : T('Off');
+    $('v-zima').textContent = settings().zima ? settings().zima.replace(/^https?:\/\//, '') : T('Off');
     $('v-theme').textContent = { dark: T('🌑 Dark (default)'), oled: T('⚫ OLED black'), light: T('☀ Light') }[settings().theme || 'dark'];
     $('v-text').textContent = { s: T('Small'), m: T('Normal'), l: T('Large'), xl: T('Extra large') }[settings().textSize || 'm'];
     $('v-remauto').textContent = (settings().remoteAuto ? T('Accept automatically') : T('Ask first')) + (cryptoOK() ? '  ·  ' + T('code {0}', tvCode()) : '');
@@ -3194,6 +3197,7 @@
     setBackdrop(c.logo);
     $('i-play').classList.toggle('hidden', series);
     $('i-subs').classList.remove('hidden');          // 💬 subtitles online: movies and series
+    $('i-zima').classList.toggle('hidden', series || !settings().zima);
     $('i-intro').classList.toggle('hidden', !series);
     $('i-intro').textContent = introLabel(c);
     $('i-fav').classList.remove('hidden');
@@ -3355,6 +3359,7 @@
     var wasVod = S.kind === 'vod' || S.kind === 'vod-done';
     S.playing = null; S.kind = null; S.posKey = null;
     $('o-msg').textContent = ''; $('o-sub').textContent = '';
+    zimaWebStop();
     markPlaying();
     $('pv-title').textContent = ''; $('pv-epg').textContent = '';
     if (wasVod && S.selected) {
@@ -3379,6 +3384,7 @@
     o.autoSubs = autoSubLang();
     o.afr = settings().afr2 || 'off';                     // 🎞 the TV follows the frame rate (opt-in since 2.9)
     o.passthrough = settings().pass2 || 'off';            // 🔊 Dolby to the soundbar (opt-in since 2.9)
+    if (!o.live && settings().zima) o.zima = settings().zima;   // 🗣 3.1 Greek subtitles made by the Zima
     return o;
   }
   function playLive(c) {
@@ -3730,6 +3736,96 @@
   }
   function seekBy(sec) { if (S.kind === 'vod') { Player.seek(Player.time() + sec * 1000); showOsd(); } }
 
+  // ───────────────────────── 🗣 3.1 · Greek subtitles made by the Zima (Whisper + translation, at home) ─────────────────────────
+  function zimaBase(t) {
+    t = String(t || '').trim().replace(/\/+$/, '');
+    if (!t) return '';
+    if (!/^https?:\/\//i.test(t)) t = 'http://' + t;
+    if (!/:\d+$/.test(t.replace(/^https?:\/\//i, ''))) t += ':8765';
+    return t;
+  }
+  function zimaPing(base) {
+    return xhr('GET', base + '/api/ping', null, 6000).then(function (r) { if (!r || !r.ok) throw new Error('no'); return r; });
+  }
+  function zimaSetup() {
+    askText(T('Address of the Zima (e.g. 192.168.178.40) – empty = off'), (settings().zima || '').replace(/^https?:\/\//, '')).then(function (v) {
+      if (v == null) return;
+      var b = zimaBase(v);
+      if (!b) { delete settings().zima; saveMeta(); renderSettings(); toast(T('🗣 Zima subtitles off')); return; }
+      toast(T('Checking…'));
+      zimaPing(b).then(function (r) {
+        settings().zima = b; saveMeta(); renderSettings();
+        var dev = r.device === 'gpu' ? T('graphics card ✔') : r.device === 'cpu' ? T('processor') : r.device === 'loading' ? T('still starting…') : String(r.device || '');
+        modal({ title: T('🗣 Zima connected ✔'), text: T('Speech recognition on: {0}', dev) + '\n\n' + T('In the player: 💬 Subtitles → 🗣 Greek subtitles from the Zima.'), buttons: [{ label: T('OK'), value: 1, primary: true }] });
+      }, function () {
+        modal({ title: T('⚠ The Zima is not answering'), text: T('Is it switched on and is the Thea app installed on it? Save the address anyway?'),
+          buttons: [{ label: T('Save anyway'), value: 1 }, { label: T('Cancel'), value: 0, primary: true }] })
+          .then(function (x) { if (x === 1) { settings().zima = b; saveMeta(); renderSettings(); } });
+      });
+    });
+  }
+  /** 🗣 on the film's page: the Zima prepares the subtitles now, they are ready when you watch */
+  function zimaPrepare() {
+    var c = S.selected, b = settings().zima;
+    if (!c || !c.url || !b) return;
+    xhr('POST', b + '/api/job', JSON.stringify({ url: streamUrl(c), title: c.name, from: 0 }), 8000).then(function (r) {
+      toast(r && r.state === 'done' ? T('🗣 The Greek subtitles are ready ✔') : T('🗣 The Zima is preparing the Greek subtitles – a few minutes'));
+    }, function () { toast(T('⚠ The Zima is not answering – is it switched on?')); });
+  }
+  // browser / PC / webOS player: the lines are drawn into #o-sub
+  var ZW = null;
+  function zimaWebMenu() {
+    var t = Player.tracks('text');
+    var list = [{ label: (ZW ? '✓ ' : '   ') + T('🗣 Greek subtitles from the Zima (AI)'), value: 'z' }].concat(t.map(function (x) { return { label: (x.active && !ZW ? '✓ ' : '   ') + (x.id < 0 ? T('Off') : x.name), value: String(x.id) }; }));
+    if (!t.length) list.push({ label: '   ' + T('Off'), value: '-1' });
+    modal({ title: T('Subtitles'), list: list }).then(function (v) {
+      if (v == null) return;
+      if (v === 'z') { if (ZW) zimaWebStop(); else zimaWebStart(); return; }
+      zimaWebStop();
+      Player.selectTrack('text', parseInt(v, 10));
+    });
+  }
+  function zimaWebStart() {
+    var b = settings().zima, url = S.playing && (S.epCtx && S.epCtx.seasons ? (S.epCtx.seasons[S.epCtx.si].episodes[S.epCtx.i] || {}).url : S.playing.url);
+    if (!b || !url) return;
+    try { Player.selectTrack('text', -1); } catch (e) { /* */ }
+    var z = ZW = { id: '', got: 0, cues: [], state: '', asked: -1, t: null, p: null, said: false };
+    var ask = function () {
+      var now = Player.time() / 1000;
+      z.asked = now;
+      return xhr('POST', b + '/api/job', JSON.stringify({ url: url, title: S.vodTitle || '', from: now }), 8000).then(function (r) { z.id = r.id || ''; });
+    };
+    var poll = function () {
+      if (ZW !== z) return;
+      (z.id ? Promise.resolve() : ask()).then(function () {
+        return xhr('GET', b + '/api/subs/' + z.id + '?since=' + z.got, null, 8000);
+      }).then(function (r) {
+        if (ZW !== z) return;
+        z.state = r.state || '';
+        (r.cues || []).forEach(function (c) { z.cues.push(c); });
+        z.got += (r.cues || []).length;
+        z.cues.sort(function (a, c) { return a[0] - c[0]; });
+        var now = Player.time() / 1000, cov = (r.covered || []).some(function (x) { return now >= x[0] && now <= x[1] + 60; });
+        if (!cov && z.state !== 'done' && Math.abs(now - z.asked) > 30) z.id = '';      // jumped somewhere not heard yet
+        if (z.state === 'error') { toast(T('⚠ The Zima could not listen to this video')); return; }
+        z.p = setTimeout(poll, z.state === 'done' ? 30000 : 3000);
+      }, function () { if (ZW !== z) return; toast(T('⚠ The Zima is not answering – is it switched on?')); z.p = setTimeout(poll, 10000); });
+    };
+    z.t = setInterval(function () {
+      var now = Player.time() / 1000, txt = '';
+      for (var i = z.cues.length - 1; i >= 0; i--) { var c = z.cues[i]; if (c[0] <= now) { if (now <= c[1] + 0.3) txt = c[2]; if (now - c[0] > 30) break; } }
+      if ($('o-sub').textContent !== txt) $('o-sub').textContent = txt;
+      if (!z.said && z.cues.length) { z.said = true; toast(T('🗣 Greek subtitles from the Zima ✔')); }
+    }, 250);
+    toast(T('🗣 The Zima is listening… first subtitles in ~1 minute'));
+    poll();
+  }
+  function zimaWebStop() {
+    if (!ZW) return;
+    clearInterval(ZW.t); clearTimeout(ZW.p); ZW = null;
+    $('o-sub').textContent = '';
+  }
+
   function trackMenu(kind) {
     var t = Player.tracks(kind);
     if (!t.length) { toast(kind === 'audio' ? T('No other audio tracks') : T('No subtitles')); return; }
@@ -3746,7 +3842,7 @@
     else if (a === 'back10') seekBy(-10);
     else if (a === 'fwd30') seekBy(30);
     else if (a === 'audio') trackMenu('audio');
-    else if (a === 'subs') trackMenu('text');
+    else if (a === 'subs') { if (settings().zima && S.kind === 'vod' && !android) zimaWebMenu(); else trackMenu('text'); }
     else if (a === 'fav') toggleFav(S.playing);
     else if (a === 'close') exitFull();
   }
@@ -4170,6 +4266,8 @@
       case 'kb': kbPress(arg); break;
       case 'kb-lay': SQ.lay = arg; renderKb(); Nav.reset($('sr-kb').querySelector('[data-arg="' + arg + '"]') || $('sr-kb').querySelector('[data-f]')); break;
       case 'set-theme': lookMenu('theme'); break;
+      case 'set-zima': zimaSetup(); break;
+      case 'i-zima': zimaPrepare(); break;
       case 'set-autosubs': settings().autoSubs = settings().autoSubs === 'off' ? 'on' : 'off'; saveMeta(); renderSettings();
         if (settings().autoSubs !== 'off' && settings().subLang === 'off') toast(T('Choose the subtitle language in «💬 Preferred subtitles»')); break;
       case 'set-text': lookMenu('text'); break;

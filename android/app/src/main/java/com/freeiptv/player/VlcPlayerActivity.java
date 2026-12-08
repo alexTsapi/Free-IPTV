@@ -110,7 +110,10 @@ public class VlcPlayerActivity extends Activity {
     private boolean autoSubsDone = false;
     private final ArrayList<String> subAlts = new ArrayList<>();
     private int subSeason = 0, subEpisode = 0;
-    private static final int ONLINE = -999, SYNC = -998;
+    private static final int ONLINE = -999, SYNC = -998, ZIMA = -997;
+    private String zimaBase = "";          // 3.1 · 🗣 Greek subtitles made by the Zima at home
+    private ZimaSubs zima;
+    private boolean zimaWanted = false;
     private long subDelayMs = 0;
     private int introSec = 0;
     private Button introBtn;
@@ -141,15 +144,15 @@ public class VlcPlayerActivity extends Activity {
         String[][] el = {{"audio", "🎧 Ήχος"}, {"subs", "💬 Υπότιτλοι"}, {"off", "Κλειστό"}, {"none", "Δεν υπάρχουν"},
                 {"loading", "Φόρτωση…"}, {"error", "⚠ Αυτή η ροή δεν παίζει\n(εκτός λειτουργίας ή όριο συνδέσεων)"}, {"close", "✕ Κλείσιμο"},
                 {"noprev", "Δεν υπάρχει προηγούμενο κανάλι"}, {"backup", "⚠ Το κανάλι δεν απαντά – δοκιμάζω εφεδρική πηγή"}, {"info", "ℹ Σήμα"}, {"multi", "▣ 2 κανάλια"}, {"pick2", "Δεύτερο κανάλι"}, {"multihelp", "◀ ▶ αλλάζει ποιο ακούγεται · ▲▼ αλλάζει κανάλι · BACK κλείνει το δεύτερο"},
-                {"online", "🌐 Αναζήτηση υποτίτλων στο internet"}, {"autosub", "Υπότιτλοι μπήκαν αυτόματα"}, {"autosearch", "Ψάχνω υπότιτλους…"}, {"autonone", "Δεν βρέθηκαν υπότιτλοι"}, {"dubbed", "Μεταγλωττισμένο στη γλώσσα σου – δεν χρειάζονται υπότιτλοι"}, {"autoown", "Το βίντεο έχει ήδη υπότιτλους στη γλώσσα σου"}, {"sync", "⏱ Συγχρονισμός υποτίτλων"}, {"later", "Αργότερα"}, {"earlier", "Νωρίτερα"}, {"reset", "Μηδενισμός"}, {"fixed", "διορθώθηκε αυτόματα ο χρόνος"}, {"searching", "🌐 Ψάχνω υπότιτλους…"}, {"notfound", "Δεν βρέθηκαν υπότιτλοι στο internet"}, {"channels", "☰ Κανάλια"}, {"fill", "⛶ Γεμίζει την οθόνη"}, {"fit", "▭ Κανονικό μέγεθος"}, {"bright", "☀ Φωτεινότητα"}, {"vol", "🔊 Ένταση"}};
+                {"online", "🌐 Αναζήτηση υποτίτλων στο internet"}, {"autosub", "Υπότιτλοι μπήκαν αυτόματα"}, {"autosearch", "Ψάχνω υπότιτλους…"}, {"autonone", "Δεν βρέθηκαν υπότιτλοι"}, {"dubbed", "Μεταγλωττισμένο στη γλώσσα σου – δεν χρειάζονται υπότιτλοι"}, {"autoown", "Το βίντεο έχει ήδη υπότιτλους στη γλώσσα σου"}, {"sync", "⏱ Συγχρονισμός υποτίτλων"}, {"later", "Αργότερα"}, {"earlier", "Νωρίτερα"}, {"reset", "Μηδενισμός"}, {"fixed", "διορθώθηκε αυτόματα ο χρόνος"}, {"searching", "🌐 Ψάχνω υπότιτλους…"}, {"notfound", "Δεν βρέθηκαν υπότιτλοι στο internet"}, {"channels", "☰ Κανάλια"}, {"fill", "⛶ Γεμίζει την οθόνη"}, {"fit", "▭ Κανονικό μέγεθος"}, {"bright", "☀ Φωτεινότητα"}, {"vol", "🔊 Ένταση"}, {"zima", "🗣 Ελληνικοί υπότιτλοι από τον Zima (AI)"}, {"zimaoff", "🗣 Zima υπότιτλοι: κλείσιμο"}};
         String[][] de = {{"audio", "🎧 Ton"}, {"subs", "💬 Untertitel"}, {"off", "Aus"}, {"none", "Keine Spuren"},
                 {"loading", "Wird geladen…"}, {"error", "⚠ Dieser Stream kann nicht abgespielt werden\n(offline oder Verbindungslimit erreicht)"}, {"close", "✕ Schließen"},
                 {"noprev", "Kein vorheriger Sender"}, {"backup", "⚠ Sender antwortet nicht – versuche Ersatzquelle"}, {"info", "ℹ Signal"}, {"multi", "▣ 2 Sender"}, {"pick2", "Zweiter Sender"}, {"multihelp", "◀ ▶ wählt den Ton · ▲▼ wechselt Sender · BACK schließt den zweiten"},
-                {"online", "🌐 Untertitel im Internet suchen"}, {"autosub", "Untertitel automatisch eingeschaltet"}, {"autosearch", "Suche Untertitel…"}, {"autonone", "Keine Untertitel gefunden"}, {"dubbed", "In deiner Sprache synchronisiert – keine Untertitel nötig"}, {"autoown", "Das Video hat schon Untertitel in deiner Sprache"}, {"sync", "⏱ Untertitel synchronisieren"}, {"later", "Später"}, {"earlier", "Früher"}, {"reset", "Zurücksetzen"}, {"fixed", "Timing automatisch korrigiert"}, {"searching", "🌐 Suche Untertitel…"}, {"notfound", "Keine Untertitel im Internet gefunden"}, {"channels", "☰ Sender"}, {"fill", "⛶ Bildschirm füllen"}, {"fit", "▭ Normale Größe"}, {"bright", "☀ Helligkeit"}, {"vol", "🔊 Lautstärke"}};
+                {"online", "🌐 Untertitel im Internet suchen"}, {"autosub", "Untertitel automatisch eingeschaltet"}, {"autosearch", "Suche Untertitel…"}, {"autonone", "Keine Untertitel gefunden"}, {"dubbed", "In deiner Sprache synchronisiert – keine Untertitel nötig"}, {"autoown", "Das Video hat schon Untertitel in deiner Sprache"}, {"sync", "⏱ Untertitel synchronisieren"}, {"later", "Später"}, {"earlier", "Früher"}, {"reset", "Zurücksetzen"}, {"fixed", "Timing automatisch korrigiert"}, {"searching", "🌐 Suche Untertitel…"}, {"notfound", "Keine Untertitel im Internet gefunden"}, {"channels", "☰ Sender"}, {"fill", "⛶ Bildschirm füllen"}, {"fit", "▭ Normale Größe"}, {"bright", "☀ Helligkeit"}, {"vol", "🔊 Lautstärke"}, {"zima", "🗣 Griechische Untertitel vom Zima (KI)"}, {"zimaoff", "🗣 Zima-Untertitel ausschalten"}};
         String[][] en = {{"audio", "🎧 Audio"}, {"subs", "💬 Subtitles"}, {"off", "Off"}, {"none", "No tracks"},
                 {"loading", "Loading…"}, {"error", "⚠ This stream could not be played\n(offline, or account limit reached)"}, {"close", "✕ Close"},
                 {"noprev", "No previous channel"}, {"backup", "⚠ Channel not answering – trying a backup source"}, {"info", "ℹ Signal"}, {"multi", "▣ 2 channels"}, {"pick2", "Second channel"}, {"multihelp", "◀ ▶ picks the sound · ▲▼ changes channel · BACK closes the second"},
-                {"online", "🌐 Search subtitles on the internet"}, {"autosub", "Subtitles switched on automatically"}, {"autosearch", "Looking for subtitles…"}, {"autonone", "No subtitles found"}, {"dubbed", "Dubbed in your language – no subtitles needed"}, {"autoown", "The video already has subtitles in your language"}, {"sync", "⏱ Subtitle timing"}, {"later", "Later"}, {"earlier", "Earlier"}, {"reset", "Reset"}, {"fixed", "timing fixed automatically"}, {"searching", "🌐 Searching subtitles…"}, {"notfound", "No subtitles found on the internet"}, {"channels", "☰ Channels"}, {"fill", "⛶ Fill screen"}, {"fit", "▭ Normal size"}, {"bright", "☀ Brightness"}, {"vol", "🔊 Volume"}};
+                {"online", "🌐 Search subtitles on the internet"}, {"autosub", "Subtitles switched on automatically"}, {"autosearch", "Looking for subtitles…"}, {"autonone", "No subtitles found"}, {"dubbed", "Dubbed in your language – no subtitles needed"}, {"autoown", "The video already has subtitles in your language"}, {"sync", "⏱ Subtitle timing"}, {"later", "Later"}, {"earlier", "Earlier"}, {"reset", "Reset"}, {"fixed", "timing fixed automatically"}, {"searching", "🌐 Searching subtitles…"}, {"notfound", "No subtitles found on the internet"}, {"channels", "☰ Channels"}, {"fill", "⛶ Fill screen"}, {"fit", "▭ Normal size"}, {"bright", "☀ Brightness"}, {"vol", "🔊 Volume"}, {"zima", "🗣 Greek subtitles from the Zima (AI)"}, {"zimaoff", "🗣 Turn Zima subtitles off"}};
         String[][] d = "el".equals(lang) ? el : "de".equals(lang) ? de : en;
         for (String[] p : d) if (p[0].equals(key)) return p[1];
         return key;
@@ -171,6 +174,7 @@ public class VlcPlayerActivity extends Activity {
             cacheMs = p.optInt("cacheMs", 0);
             introSec = p.optInt("introSec", 0);
             autoSubLang = p.optString("autoSubs", "");
+            zimaBase = p.optString("zima", "");
             dubbed = p.optBoolean("dubbed");
             afr = !"off".equals(p.optString("afr", "on"));
             String pt = p.optString("passthrough", "auto");
@@ -485,6 +489,7 @@ public class VlcPlayerActivity extends Activity {
         mp.setMedia(m);
         m.release();
         mp.play();
+        if (!live) zimaRestart();
         // subtitles downloaded from the internet (film / episode): added on top of the stream's own
         if (!live) for (int k = 0; k < subUrls.size(); k++) loadOnlineSub(subUrls.get(k), subZip.get(k), subLangs.get(k));
         titleView.setText(title());
@@ -880,20 +885,33 @@ public class VlcPlayerActivity extends Activity {
         }
         if (!audio && !ids.contains(-1)) { ids.add(0, -1); names.add(0, t("off")); }
         if (!audio && !live && !subQ.isEmpty()) { ids.add(0, ONLINE); names.add(0, t("online")); }
+        if (!audio && !live && !zimaBase.isEmpty()) { ids.add(0, ZIMA); names.add(0, zima != null ? t("zimaoff") : t("zima")); }
         if (!audio) { ids.add(SYNC); names.add(t("sync") + "  (" + fmtDelay(subDelayMs) + ")"); }
         if (names.isEmpty()) { message(t("none"), 2000); return; }
         int checked = Math.max(0, ids.indexOf(cur));
         new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
                 .setTitle(audio ? t("audio") : t("subs"))
                 .setSingleChoiceItems(names.toArray(new String[0]), checked, (dlg, which) -> {
+                    if (ids.get(which) == ZIMA) { dlg.dismiss(); zimaWanted = zima == null; zimaRestart(); hideSystemUi(); return; }
                     if (ids.get(which) == ONLINE) { dlg.dismiss(); onlineSearch(); return; }
                     if (ids.get(which) == SYNC) { dlg.dismiss(); syncDialog(); return; }
+                    if (!audio && ids.get(which) >= 0 && zima != null) { zimaWanted = false; zimaRestart(); }   // another subtitle chosen
                     if (audio) mp.setAudioTrack(ids.get(which)); else mp.setSpuTrack(ids.get(which));
                     message((audio ? "🎧 " : "💬 ") + names.get(which), 2000);
                     dlg.dismiss();
                     hideSystemUi();
                 })
                 .show();
+    }
+
+    /** 🗣 Zima subtitles on / off – and again for the next episode while they are wanted */
+    private void zimaRestart() {
+        if (zima != null) { zima.stop(); zima = null; if (!zimaWanted) message(t("zimaoff").replace("🗣 ", "🗣 ✕ "), 1500); }
+        if (!zimaWanted || zimaBase.isEmpty() || live || rootView == null) return;
+        try { if (mp != null && mp.getSpuTrack() >= 0) mp.setSpuTrack(-1); } catch (Exception ignored) { }   // not two subtitles at once
+        zima = new ZimaSubs(this, rootView, zimaBase, urls.get(index), index < titles.size() ? titles.get(index) : "", lang,
+                () -> mp != null ? Math.max(0, mp.getTime() - subDelayMs) : 0, this::message);
+        zima.start();
     }
 
     // ───────────── remote / keys ─────────────
@@ -1422,6 +1440,7 @@ public class VlcPlayerActivity extends Activity {
     private void finishWithResult() {
         if (finished) return;
         finished = true;
+        if (zima != null) { zima.stop(); zima = null; }
         try {
             JSONObject r = new JSONObject();
             long len = mp != null ? mp.getLength() : -1;

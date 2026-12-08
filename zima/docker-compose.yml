@@ -1,0 +1,30 @@
+# Thea · AI subtitles (with the NVIDIA graphics card)
+# ZimaOS → App Store → + (top right) → Install a customized app → Import → paste this file
+name: thea-subs
+services:
+  thea-subs:
+    image: python:3.11-slim
+    container_name: thea-subs
+    restart: unless-stopped
+    ports:
+      - "8765:8765"
+    volumes:
+      - /DATA/AppData/thea-subs:/data
+    environment:
+      - THEA_GPU=1
+      - NVIDIA_VISIBLE_DEVICES=all
+      - NVIDIA_DRIVER_CAPABILITIES=compute,utility
+    command:
+      - sh
+      - -c
+      - |
+        mkdir -p /data/app
+        python3 -c "import urllib.request as u; u.urlretrieve('https://raw.githubusercontent.com/alexTsapi/Free-IPTV/main/zima/start.py', '/data/app/start.py')" || echo "offline - using the saved copy"
+        exec python3 -u /data/app/start.py
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]

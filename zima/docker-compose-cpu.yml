@@ -1,0 +1,21 @@
+# Thea · AI subtitles (processor only – if the card version does not start)
+# ZimaOS → App Store → + (top right) → Install a customized app → Import → paste this file
+name: thea-subs
+services:
+  thea-subs:
+    image: python:3.11-slim
+    container_name: thea-subs
+    restart: unless-stopped
+    ports:
+      - "8765:8765"
+    volumes:
+      - /DATA/AppData/thea-subs:/data
+    environment:
+      - THEA_GPU=0
+    command:
+      - sh
+      - -c
+      - |
+        mkdir -p /data/app
+        python3 -c "import urllib.request as u; u.urlretrieve('https://raw.githubusercontent.com/alexTsapi/Free-IPTV/main/zima/start.py', '/data/app/start.py')" || echo "offline - using the saved copy"
+        exec python3 -u /data/app/start.py
