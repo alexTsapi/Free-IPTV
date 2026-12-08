@@ -490,6 +490,7 @@ public class VlcPlayerActivity extends Activity {
         m.release();
         mp.play();
         if (!live) zimaRestart();
+        if (!live && !zimaWanted && !zimaBase.isEmpty()) zimaCheck(index);
         // subtitles downloaded from the internet (film / episode): added on top of the stream's own
         if (!live) for (int k = 0; k < subUrls.size(); k++) loadOnlineSub(subUrls.get(k), subZip.get(k), subLangs.get(k));
         titleView.setText(title());
@@ -912,6 +913,26 @@ public class VlcPlayerActivity extends Activity {
         zima = new ZimaSubs(this, rootView, zimaBase, urls.get(index), index < titles.size() ? titles.get(index) : "", lang,
                 () -> mp != null ? Math.max(0, mp.getTime() - subDelayMs) : 0, this::message);
         zima.start();
+    }
+
+    /** 3.3 · the Zima has Greek subtitles for this film already (e.g. «Prepare») → on by themselves */
+    private void zimaCheck(final int at) {
+        final String base = zimaBase.endsWith("/") ? zimaBase.substring(0, zimaBase.length() - 1) : zimaBase, u = urls.get(at);
+        Thread t = new Thread(() -> {
+            try {
+                JSONObject b = new JSONObject();
+                b.put("url", u);
+                JSONObject r = new JSONObject(ZimaSubs.http("POST", base + "/api/check", b.toString()));
+                if (r.optInt("n", 0) <= 0) return;
+                runOnUiThread(() -> {
+                    if (finished || index != at || zima != null || zimaWanted) return;
+                    zimaWanted = true;
+                    zimaRestart();
+                });
+            } catch (Exception ignored) { /* the Zima is off – nothing to do */ }
+        }, "zima-check");
+        t.setDaemon(true);
+        t.start();
     }
 
     // ───────────── remote / keys ─────────────

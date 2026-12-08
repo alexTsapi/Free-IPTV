@@ -7,6 +7,7 @@ The Thea app asks for a film and gets the subtitles bit by bit while it plays.
 API (JSON, CORS open – only for the home network):
   GET  /api/ping                     → {ok, version, device, busy}
   POST /api/job  {url, title, from, keep}  → {id, state}   (from = second where the viewer is; keep = «prepare for later»)
+  POST /api/check {url}              → {id, n, state}: subtitles there already?
   POST /api/stop/<id>                → the film was closed: stop (not for «later» jobs)
   GET  /api/subs/<id>?since=N        → {state, lang, dur, covered, n, cues:[[start, end, text]]}
   GET  /api/subs/<id>.srt            → the whole subtitle file
@@ -26,14 +27,14 @@ from urllib.parse import urlparse, parse_qs
 
 import numpy as np
 
-VERSION = "1.1"
+VERSION = "1.2"
 PORT = int(os.environ.get("THEA_PORT", "8765"))
 DATA = os.environ.get("THEA_DATA", "/data")
 SUBS = os.path.join(DATA, "subs")
 FAKE = os.environ.get("THEA_FAKE", "0") == "1"           # tests without the AI models
 WANT_GPU = os.environ.get("THEA_GPU", "0") == "1"
 WHISPER = os.environ.get("THEA_WHISPER", "large-v3-turbo")
-NLLB = os.environ.get("THEA_TRANSLATE", "facebook/nllb-200-distilled-600M")
+NLLB = os.environ.get("THEA_TRANSLATE", "facebook/nllb-200-distilled-1.3B")   # the better translator (68 GB RAM: no problem)
 TARGET = os.environ.get("THEA_TARGET", "el")
 SR = 16000
 WIN = 45            # seconds of sound heard at once
@@ -513,6 +514,14 @@ class H(BaseHTTPRequestHandler):
 
     def do_POST(self):
         u = urlparse(self.path)
+        if u.path == "/api/check":        # does the Zima have subtitles for this film already? (→ switched on by themselves)
+            try:
+                n = int(self.headers.get("Content-Length", "0"))
+                url = str(json.loads(self.rfile.read(min(n, 100000)) or b"{}").get("url", ""))
+            except Exception:
+                url = ""
+            j = find(job_id(url)) if url else None
+            return self.send(200, {"id": j.id, "n": len(j.cues), "state": j.state} if j else {"n": 0})
         m = re.match(r"^/api/stop/([0-9a-f]{16})$", u.path)
         if m:
             j = stop(m.group(1))

@@ -30,10 +30,13 @@
   var CHUNK = /Android|Tizen|Web0S|webOS/i.test(navigator.userAgent) ? 60 : 120, RECENT_LIMIT = 60, SEARCH_LIMIT = 1000;
   var BACK_KEYS = [8, 27, 10009, 461], CH_UP = [33, 427], CH_DOWN = [34, 428];
   // ⚠ raise this with every new APK (same as versionName in android/app/build.gradle) – shown top right
-  var APP_VERSION = '3.2';
+  var APP_VERSION = '3.3';
   var APP_AUTHOR = 'Alexandros Tsapournias';
   /** 📰 What's new – newest first. Every line is English and is translated through i18n.js */
   var CHANGES = [
+    { v: '3.3', d: '08.12.2026', items: [
+      '🗣 When the Zima already has Greek subtitles for a film, they switch on by themselves',
+      '🗣 Better translation on the Zima (bigger translation model)'] },
     { v: '3.2', d: '08.12.2026', items: [
       '🗣 Closing the film also stops the Zima subtitles (except «Prepare Greek subtitles», which goes on)',
       '⬆ Faster updates: each device downloads only its own, smaller version'] },
@@ -3449,6 +3452,7 @@
       $('o-msg').textContent = T('Loading…'); $('o-epg').textContent = '';
       Player.play(url, { live: false, startMs: st });
       attachWebSubs(pk);
+      zimaAuto(url);
       updateOsd();
     };
     if (how === 'start' || !start) go(0);
@@ -3827,6 +3831,14 @@
     }, 250);
     toast(T('🗣 The Zima is listening… first subtitles in ~1 minute'));
     poll();
+  }
+  /** 3.3 · the Zima has subtitles for this film already → on by themselves */
+  function zimaAuto(url) {
+    var b = settings().zima;
+    if (!b || ZW) return;
+    xhr('POST', b + '/api/check', JSON.stringify({ url: url }), 5000).then(function (r) {
+      if (r && r.n > 0 && !ZW && S.kind === 'vod' && S.playing) zimaWebStart();
+    }, function () { /* the Zima is off */ });
   }
   function zimaWebStop() {
     if (!ZW) return;

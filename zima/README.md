@@ -25,5 +25,5 @@
 | Μεταβλητή | Τι κάνει | Προεπιλογή |
 |---|---|---|
 | `THEA_WHISPER` | μοντέλο φωνής | `large-v3-turbo` |
-| `THEA_TRANSLATE` | μοντέλο μετάφρασης (`facebook/nllb-200-distilled-1.3B` = καλύτερο, πιο αργό) | `facebook/nllb-200-distilled-600M` |
+| `THEA_TRANSLATE` | μοντέλο μετάφρασης (`facebook/nllb-200-distilled-600M` = πιο γρήγορο, πιο απλό) | `facebook/nllb-200-distilled-1.3B` |
 | `THEA_TARGET` | γλώσσα υποτίτλων | `el` |

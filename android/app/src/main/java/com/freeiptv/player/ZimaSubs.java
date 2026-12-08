@@ -168,7 +168,7 @@ final class ZimaSubs {
         return Math.abs(now - askedFrom) > 30;
     }
 
-    private static String http(String method, String u, String body) throws Exception {
+    static String http(String method, String u, String body) throws Exception {
         HttpURLConnection c = (HttpURLConnection) new URL(u).openConnection();
         c.setConnectTimeout(4000);
         c.setReadTimeout(10000);
