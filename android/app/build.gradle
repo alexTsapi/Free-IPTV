@@ -10,11 +10,18 @@ android {
         applicationId "com.freeiptv.player"
         minSdk 21
         targetSdk 34
-        versionCode 44
-        versionName "3.1"
-        ndk {
-            // TVs, boxes and phones are ARM; x86_64 for emulators / a few boxes. Keeps the APK smaller.
-            abiFilters 'armeabi-v7a', 'arm64-v8a', 'x86_64'
+        versionCode 45
+        versionName "3.2"
+    }
+
+    // ⬆ 3.2: one small APK per processor type (the app downloads only its own) + the big one for everything
+    // TVs, boxes and phones are ARM; x86_64 for emulators / a few boxes.
+    splits {
+        abi {
+            enable true
+            reset()
+            include 'armeabi-v7a', 'arm64-v8a', 'x86_64'
+            universalApk true
         }
     }
 

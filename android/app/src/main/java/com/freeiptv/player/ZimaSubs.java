@@ -95,6 +95,12 @@ final class ZimaSubs {
         on = false;
         h.removeCallbacksAndMessages(null);
         if (net != null) net.interrupt();
+        final String jid = id;
+        if (!jid.isEmpty() && !"done".equals(state)) {          // film closed → the Zima stops listening (unless «prepare for later»)
+            Thread t = new Thread(() -> { try { http("POST", base + "/api/stop/" + jid, "{}"); } catch (Exception ignored) { } }, "zima-stop");
+            t.setDaemon(true);
+            t.start();
+        }
         try { root.removeView(view); } catch (Exception ignored) { }
     }
 

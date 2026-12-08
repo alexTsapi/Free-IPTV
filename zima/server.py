@@ -6,7 +6,8 @@ The Thea app asks for a film and gets the subtitles bit by bit while it plays.
 
 API (JSON, CORS open – only for the home network):
   GET  /api/ping                     → {ok, version, device, busy}
-  POST /api/job  {url, title, from}  → {id, state}         (from = second where the viewer is)
+  POST /api/job  {url, title, from, keep}  → {id, state}   (from = second where the viewer is; keep = «prepare for later»)
+  POST /api/stop/<id>                → the film was closed: stop (not for «later» jobs)
   GET  /api/subs/<id>?since=N        → {state, lang, dur, covered, n, cues:[[start, end, text]]}
   GET  /api/subs/<id>.srt            → the whole subtitle file
   GET  /api/jobs                     → what the Zima is doing
@@ -25,7 +26,7 @@ from urllib.parse import urlparse, parse_qs
 
 import numpy as np
 
-VERSION = "1.0"
+VERSION = "1.1"
 PORT = int(os.environ.get("THEA_PORT", "8765"))
 DATA = os.environ.get("THEA_DATA", "/data")
 SUBS = os.path.join(DATA, "subs")
@@ -95,6 +96,7 @@ class Brains:
     def hear(self, audio, lang):
         """→ (segments [(start, end, text)], language, probability)"""
         if FAKE:
+            time.sleep(float(os.environ.get("THEA_FAKE_SLOW", "0")))
             n = len(audio) / SR
             segs = [(t, min(t + 2.5, n), "Line at %d seconds." % t) for t in range(0, int(n) - 1, 5)
                     if np.abs(audio[int(t * SR):int((t + 2.5) * SR)]).mean() > 0.001]
@@ -172,6 +174,8 @@ class Job:
         self.dur = 0.0
         self.err = ""
         self.jump = None          # the viewer is somewhere not done yet → go there first
+        self.keep = False         # «prepare for later» → goes on even when nobody watches
+        self.halt = False         # the film was closed → stop listening
         self.want = 0.0
         self.touched = time.time()
         self.lock = threading.Lock()
@@ -327,6 +331,8 @@ def hear_from(job, start):
             off += consumed / SR
             if eof and len(buf) < SR:
                 return None
+            if job.halt:
+                return None
             if job.dur and off > job.dur + 5:
                 return None
             if job.is_covered(off + 1):
@@ -361,6 +367,12 @@ def work(job):
                 return
             time.sleep(3)
             continue
+        if job.halt:                          # closed by the viewer: what is done stays, the rest another time
+            job.halt = False
+            job.state = "paused"
+            job.save()
+            log("%s paused (film closed) · %d lines" % (job.id[:6], len(job.cues)))
+            return
         if nxt is None:                       # the film ended
             if not job.dur and job.covered:
                 job.dur = max(b for a, b in job.covered)
@@ -395,7 +407,21 @@ def worker():
         work(job)
 
 
-def submit(url, title, frm):
+def stop(jid):
+    """the viewer closed the film: stop, unless it was asked for «later»"""
+    with QLOCK:
+        j = JOBS.get(jid)
+        if not j or j.keep or j.state == "done":
+            return j
+        if j in QUEUE:
+            QUEUE.remove(j)
+            j.state = "paused"
+        elif j.state == "running":
+            j.halt = True
+        return j
+
+
+def submit(url, title, frm, keep=False):
     jid = job_id(url)
     with QLOCK:
         j = JOBS.get(jid) or Job.load(jid) or Job(jid, url, title)
@@ -404,6 +430,9 @@ def submit(url, title, frm):
         if title:
             j.title = title
         j.want = max(0.0, frm - 5)
+        j.halt = False
+        if keep:
+            j.keep = True
         if j.state == "running":
             if not j.is_covered(j.want):
                 j.jump = j.want
@@ -484,6 +513,10 @@ class H(BaseHTTPRequestHandler):
 
     def do_POST(self):
         u = urlparse(self.path)
+        m = re.match(r"^/api/stop/([0-9a-f]{16})$", u.path)
+        if m:
+            j = stop(m.group(1))
+            return self.send(200, {"id": m.group(1), "state": j.state if j else "unknown"})
         if u.path != "/api/job":
             return self.send(404, {"error": "not found"})
         try:
@@ -492,7 +525,7 @@ class H(BaseHTTPRequestHandler):
             url = str(d.get("url", ""))
             if not re.match(r"^https?://", url):
                 return self.send(400, {"error": "url"})
-            j = submit(url, str(d.get("title", ""))[:150], float(d.get("from", 0) or 0))
+            j = submit(url, str(d.get("title", ""))[:150], float(d.get("from", 0) or 0), bool(d.get("keep")))
             return self.send(200, {"id": j.id, "state": j.state, "device": BR.device})
         except Exception as e:
             return self.send(400, {"error": str(e)[:200]})

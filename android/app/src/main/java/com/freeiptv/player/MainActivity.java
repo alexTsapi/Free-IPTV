@@ -619,6 +619,12 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void installUpdate(String url) { downloadAndInstall(url); }
 
+        /** 3.2 · the processor type → the update downloads only the APK for this device (≈ a third of the size) */
+        @JavascriptInterface
+        public String abi() {
+            try { return Build.SUPPORTED_ABIS != null && Build.SUPPORTED_ABIS.length > 0 ? Build.SUPPORTED_ABIS[0] : ""; } catch (Exception e) { return ""; }
+        }
+
         @JavascriptInterface
         public int versionCode() {
             try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionCode; } catch (Exception e) { return 0; }

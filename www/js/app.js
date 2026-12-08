@@ -30,10 +30,13 @@
   var CHUNK = /Android|Tizen|Web0S|webOS/i.test(navigator.userAgent) ? 60 : 120, RECENT_LIMIT = 60, SEARCH_LIMIT = 1000;
   var BACK_KEYS = [8, 27, 10009, 461], CH_UP = [33, 427], CH_DOWN = [34, 428];
   // ⚠ raise this with every new APK (same as versionName in android/app/build.gradle) – shown top right
-  var APP_VERSION = '3.1';
+  var APP_VERSION = '3.2';
   var APP_AUTHOR = 'Alexandros Tsapournias';
   /** 📰 What's new – newest first. Every line is English and is translated through i18n.js */
   var CHANGES = [
+    { v: '3.2', d: '08.12.2026', items: [
+      '🗣 Closing the film also stops the Zima subtitles (except «Prepare Greek subtitles», which goes on)',
+      '⬆ Faster updates: each device downloads only its own, smaller version'] },
     { v: '3.1', d: '08.12.2026', items: [
       '🗣 Greek subtitles from your own Zima home server: it listens to the film and translates it with AI – at home, no account (Settings → Subtitles)'] },
     { v: '3.0', d: '08.12.2026', items: [
@@ -1551,6 +1554,11 @@
       var tag = r && r.tag_name, apk = ((r && r.assets) || []).filter(function (a) { return /\.apk$/i.test(a.name); })[0];
       if (!tag || !newer(tag, APP_VERSION)) { UPD = null; renderUpdateBtn(); if (manual) toast(T('✔ You have the newest version (v{0})', APP_VERSION)); return; }
       if (AndroidApp.pc) { modal({ title: T('⬆ New version {0}', tag), text: T('Download the new files from GitHub and replace the program folder.') }); return; }
+      // ⬆ 3.2: the APK made only for this device's processor (much smaller → faster); the big one for all as a fallback
+      var abi = ''; try { abi = AndroidApp.abi ? String(AndroidApp.abi()) : ''; } catch (e) { /* older APK */ }
+      var want = /arm64/.test(abi) ? 'arm64' : /armeabi|arm/.test(abi) ? 'arm32' : /x86_64/.test(abi) ? 'x86_64' : '';
+      var small = want && ((r && r.assets) || []).filter(function (a) { return a.name === 'FreeIPTV-Player-' + want + '.apk'; })[0];
+      if (small) apk = small;
       if (!apk) return;
       UPD = { tag: tag, url: apk.browser_download_url };
       renderUpdateBtn();                                    // stays on the home screen until installed
@@ -3768,7 +3776,7 @@
   function zimaPrepare() {
     var c = S.selected, b = settings().zima;
     if (!c || !c.url || !b) return;
-    xhr('POST', b + '/api/job', JSON.stringify({ url: streamUrl(c), title: c.name, from: 0 }), 8000).then(function (r) {
+    xhr('POST', b + '/api/job', JSON.stringify({ url: streamUrl(c), title: c.name, from: 0, keep: true }), 8000).then(function (r) {
       toast(r && r.state === 'done' ? T('🗣 The Greek subtitles are ready ✔') : T('🗣 The Zima is preparing the Greek subtitles – a few minutes'));
     }, function () { toast(T('⚠ The Zima is not answering – is it switched on?')); });
   }
@@ -3822,7 +3830,9 @@
   }
   function zimaWebStop() {
     if (!ZW) return;
-    clearInterval(ZW.t); clearTimeout(ZW.p); ZW = null;
+    clearInterval(ZW.t); clearTimeout(ZW.p);
+    if (ZW.id && ZW.state !== 'done' && settings().zima) xhr('POST', settings().zima + '/api/stop/' + ZW.id, '{}', 5000).catch(function () { /* the Zima is off */ });
+    ZW = null;
     $('o-sub').textContent = '';
   }
 

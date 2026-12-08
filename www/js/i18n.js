@@ -88,6 +88,8 @@ var I18N = (function () {
   add('🗣 Greek subtitles from the Zima ✔', '🗣 Ελληνικοί υπότιτλοι από τον Zima ✔', '🗣 Griechische Untertitel vom Zima ✔');
   add('🗣 The Zima is listening… first subtitles in ~1 minute', '🗣 Ο Zima ακούει… οι πρώτοι υπότιτλοι σε ~1 λεπτό', '🗣 Der Zima hört zu… erste Untertitel in ~1 Minute');
   add('🗣 Greek subtitles from your own Zima home server: it listens to the film and translates it with AI – at home, no account (Settings → Subtitles)', '🗣 Ελληνικοί υπότιτλοι από τον δικό σου Zima: ακούει την ταινία και τη μεταφράζει με AI – μέσα στο σπίτι, χωρίς λογαριασμό (Ρυθμίσεις → Υπότιτλοι)', '🗣 Griechische Untertitel von deinem eigenen Zima-Heimserver: er hört den Film und übersetzt ihn mit KI – zu Hause, ohne Konto (Einstellungen → Untertitel)');
+  add('🗣 Closing the film also stops the Zima subtitles (except «Prepare Greek subtitles», which goes on)', '🗣 Όταν κλείνεις την ταινία σταματάνε και οι υπότιτλοι του Zima (εκτός από το «Ετοίμασε ελληνικούς υπότιτλους», που συνεχίζει)', '🗣 Wenn du den Film schließt, stoppen auch die Zima-Untertitel (außer «Griechische Untertitel vorbereiten», das weiterläuft)');
+  add('⬆ Faster updates: each device downloads only its own, smaller version', '⬆ Πιο γρήγορες ενημερώσεις: κάθε συσκευή κατεβάζει μόνο τη δική της, μικρότερη έκδοση', '⬆ Schnellere Updates: jedes Gerät lädt nur seine eigene, kleinere Version');
   add('␣ Space', '␣ Κενό', '␣ Leerzeichen');
   add('✕ Clear', '✕ Καθαρισμός', '✕ Löschen');
   add('Type with the remote…', 'Γράψε με το τηλεχειριστήριο…', 'Mit der Fernbedienung tippen…');
