@@ -30,10 +30,13 @@
   var CHUNK = /Android|Tizen|Web0S|webOS/i.test(navigator.userAgent) ? 60 : 120, RECENT_LIMIT = 60, SEARCH_LIMIT = 1000;
   var BACK_KEYS = [8, 27, 10009, 461], CH_UP = [33, 427], CH_DOWN = [34, 428];
   // ⚠ raise this with every new APK (same as versionName in android/app/build.gradle) – shown top right
-  var APP_VERSION = '2.9';
+  var APP_VERSION = '3.0';
   var APP_AUTHOR = 'Alexandros Tsapournias';
   /** 📰 What's new – newest first. Every line is English and is translated through i18n.js */
   var CHANGES = [
+    { v: '3.0', d: '08.12.2026', items: [
+      '🔍 New search: a keyboard on the screen for the remote, results while you type, in ALL categories of movies and series at once',
+      '🔍 Greek without accents works: «ταινια» finds «Ταινία»'] },
     { v: '2.9', d: '08.12.2026', items: [
       '🔧 Fire TV: a channel that did not open could close the whole app. Dolby passthrough and frame-rate switching are now off by default (⚙ Settings → Player to turn on)',
       '🛟 If the player ever closes the app, the next start switches those extras off by itself'] },
@@ -621,6 +624,7 @@
   }
 
   function activatePlaylist(id, reload) {
+    SQ.idx = null; SQ.idxFor = '';
     saveData(true);
     S.meta.active = id; saveMeta();
     setTimeout(oneListen, 1500);
@@ -2043,42 +2047,125 @@
 
   // ═════════════════════════ 🔍 one search for everything ═════════════════════════
   var GS = null;
+  // 🔍 search: on-screen keyboard for the remote (no system keyboard), results while you type,
+  // and the provider's WHOLE movie / series list fetched once (all categories, not only the opened ones)
+  var SQ = { q: '', lay: null, idx: null, idxFor: '', loading: false, t: null };
+  var KB = {
+    el: 'ΑΒΓΔΕΖΗΘΙΚΛΜΝΞΟΠΡΣΤΥΦΧΨΩ'.split(''),
+    en: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split(''),
+    num: '1234567890-:.&\''.split('')
+  };
+  /** «Ταινία» = «ταινια» = «ΤΑΙΝΙΑ»: no accents, no case, final ς = σ */
+  function sNorm(t) {
+    t = String(t || '').toLowerCase();
+    try { t = t.normalize('NFD').replace(/[̀-ͯ]/g, ''); } catch (e) { /* old engines */ }
+    return t.replace(/ς/g, 'σ');
+  }
   function globalSearch() {
-    askText(T('🔍 Search channels, programmes, movies, series'), '').then(function (q) {
-      q = String(q || '').trim();
-      if (!q || !S.data) return;
-      GS = { q: q.toLowerCase(), live: [], epg: [], movie: [], series: [], deep: false, busy: false };
-      var n = GS.q;
+    if (!S.data) return;
+    if (!SQ.lay) SQ.lay = I18N.lang() === 'el' ? 'el' : 'en';
+    showScreen('search', false);
+    renderKb();
+    searchRun(true);
+    var mob = isMobile();
+    if (mob) { $('sr-q').value = SQ.q; setTimeout(function () { try { $('sr-q').focus(); } catch (e) { /* */ } }, 200); }
+    else Nav.reset($('sr-kb').querySelector('[data-f]'));
+    searchIndex();
+  }
+  function renderKb() {
+    var keys = KB[SQ.lay] || KB.en;
+    var h = keys.map(function (k) { return '<div class="kk" data-f data-zone="kb" data-act="kb" data-arg="' + esc(k) + '">' + esc(k) + '</div>'; });
+    h.push('<div class="kk w2" data-f data-zone="kb" data-act="kb" data-arg=" ">' + esc(T('␣ Space')) + '</div>');
+    h.push('<div class="kk w2" data-f data-zone="kb" data-act="kb" data-arg="⌫">⌫</div>');
+    ['el', 'en', 'num'].forEach(function (l) {
+      if (l !== SQ.lay) h.push('<div class="kk w2 lay" data-f data-zone="kb" data-act="kb-lay" data-arg="' + l + '">' + (l === 'el' ? 'ΑΒΓ' : l === 'en' ? 'ABC' : '123') + '</div>');
+    });
+    h.push('<div class="kk w2" data-f data-zone="kb" data-act="kb" data-arg="✕">' + esc(T('✕ Clear')) + '</div>');
+    $('sr-kb').innerHTML = h.join('');
+    searchShow();
+  }
+  function searchShow() {
+    $('sr-show').innerHTML = SQ.q ? esc(SQ.q) + '<span class="cur">|</span>' : '<span class="ph">' + esc(T('Type with the remote…')) + '</span>';
+    $('sr-title').textContent = SQ.q ? T('🔍 “{0}”', SQ.q) : T('🔍 Search');
+  }
+  function kbPress(k) {
+    if (k === '⌫') SQ.q = SQ.q.slice(0, -1);
+    else if (k === '✕') SQ.q = '';
+    else if (SQ.q.length < 40) SQ.q += k;
+    if (isMobile()) $('sr-q').value = SQ.q;
+    searchShow();
+    clearTimeout(SQ.t);
+    SQ.t = setTimeout(function () { searchRun(true); }, 350);
+  }
+  /** the whole list of the provider – once per playlist, in the background */
+  function searchIndex() {
+    var src = source(), id = S.meta.active;
+    if (!src || src.type !== 'xtream' || !S.data) return;
+    if (SQ.idx && SQ.idxFor === id) return;
+    if (SQ.loading) return;
+    var lazy = S.data.groups.filter(function (x) { return x.lazy && (x.section === 'movie' || x.section === 'series'); });
+    if (!lazy.length) return;
+    SQ.loading = true; SQ.idx = null; SQ.idxFor = id;
+    searchState();
+    var one = function (sec) {
+      var gs = lazy.filter(function (g) { return g.section === sec; });
+      return gs.length ? Core.xtSectionAll(src, sec, gs) : Promise.resolve([]);
+    };
+    Promise.all([one('movie'), one('series')]).then(function (r) {
+      var idx = [];
+      r[0].concat(r[1]).forEach(function (x) { x.list.forEach(function (c) { idx.push([sNorm(c.name), c, x.g]); }); });
+      SQ.idx = idx;
+    }, function (e) { dlog('SEARCH index ' + (e && e.message || e)); SQ.idx = null; SQ.idxFor = ''; })
+      .then(function () { SQ.loading = false; searchState(); if (S.screen === 'search' && SQ.q) searchRun(true); });
+  }
+  function searchState() {
+    if (!$('sr-state')) return;
+    $('sr-state').textContent = SQ.loading ? T('⏳ Loading all movies & series of the provider…') : SQ.idx ? T('✔ Searching in {0} movies & series', SQ.idx.length) : '';
+  }
+  function searchRun(keepKb) {
+    var q = String(SQ.q || '').trim();
+    GS = { q: q, live: [], epg: [], movie: [], series: [], deep: false, busy: false };
+    if (q.length >= 2 && S.data) {
+      var n = sNorm(q), seenK = {};
       S.data.groups.forEach(function (g) {
         if (g.hidden || !kidsOK(g) || (g.locked && !S.unlocked)) return;
-        g.channels.forEach(function (c) { if (!c.hidden && c.name.toLowerCase().indexOf(n) >= 0 && GS[g.section] && GS[g.section].length < 200) GS[g.section].push(c); });
+        g.channels.forEach(function (c) {
+          if (c.hidden || !GS[g.section] || GS[g.section].length >= 200 || seenK[c.key]) return;
+          if (sNorm(c.name).indexOf(n) >= 0) { seenK[c.key] = 1; GS[g.section].push(c); }
+        });
       });
-      var seen = {};
       Object.keys(S.by).forEach(function (k) {
-        var e = S.by[k]; if (!e || e.g.section === 'live' || !allowed(e)) return;
-        if (e.c.name.toLowerCase().indexOf(n) >= 0 && GS[e.g.section].indexOf(e.c) < 0) GS[e.g.section].push(e.c);
+        var e = S.by[k]; if (!e || e.g.section === 'live' || !allowed(e) || seenK[k]) return;
+        if (sNorm(e.c.name).indexOf(n) >= 0 && GS[e.g.section].length < 300) { seenK[k] = 1; GS[e.g.section].push(e.c); }
       });
-      var byId = {};
+      if (SQ.idx && SQ.idxFor === S.meta.active) {
+        SQ.idx.forEach(function (x) {
+          var c = x[1], g = x[2];
+          if (seenK[c.key] || x[0].indexOf(n) < 0 || g.hidden || !kidsOK(g) || (g.locked && !S.unlocked) || GS[g.section].length >= 300) return;
+          seenK[c.key] = 1; GS[g.section].push(c);
+          if (!S.by[c.key]) S.by[c.key] = { c: c, g: g };
+        });
+      }
+      var byId = {}, seen = {}, now = Date.now() / 1000;
       S.data.groups.forEach(function (g) { if (g.section === 'live' && !g.hidden && kidsOK(g)) g.channels.forEach(function (c) { byId[gk(c)] = c; }); });
-      var now = Date.now() / 1000;
       [GUIDE, EPG].forEach(function (src) {
         Object.keys(src).forEach(function (sid) {
           var c = byId[sid]; if (!c) return;
           (src[sid].l || []).forEach(function (p) {
             var t = p.t || '', st = p.st || 0, en = p.en || p.end || 0;
             var sk = sid + '|' + t + '|' + (p.s || (st ? fmtHM(st) : ''));
-            if (t.toLowerCase().indexOf(n) >= 0 && (!en || en > now) && !seen[sk]) { seen[sk] = 1; GS.epg.push({ c: c, p: { t: t, st: st, en: en, s: p.s } }); }
+            if (GS.epg.length < 150 && sNorm(t).indexOf(n) >= 0 && (!en || en > now) && !seen[sk]) { seen[sk] = 1; GS.epg.push({ c: c, p: { t: t, st: st, en: en, s: p.s } }); }
           });
         });
       });
       GS.epg.sort(function (a, b) { return (a.p.st || 0) - (b.p.st || 0); });
-      showScreen('search', false);
-      renderSearch();
-    });
+    }
+    renderSearch(keepKb);
   }
-  function renderSearch() {
+  function renderSearch(keepKb) {
     var g = GS, html = [], now = Date.now() / 1000;
-    $('sr-title').textContent = T('🔍 “{0}”', g.q);
+    if (!g) return;
+    if (g.q.length < 2) { $('sr-list').innerHTML = '<div class="more">' + esc(T('Type at least 2 letters – channels, TV programme, movies and series are searched together.')) + '</div>'; return; }
     var sec = function (title, rows) { if (rows.length) html.push('<div class="sr-h">' + esc(title) + '</div>' + rows.join('')); };
     sec(T('📺 Channels ({0})', g.live.length), g.live.slice(0, 60).map(function (c, i) {
       return '<div class="li" data-f data-zone="sr" data-act="sr" data-arg="live" data-i="' + i + '">' + (c.logo ? '<img class="logo" src="' + esc(c.logo) + '" alt="">' : '') + '<span class="tx">' + esc(c.name) + '</span></div>';
@@ -2092,14 +2179,16 @@
         return '<div class="li" data-f data-zone="sr" data-act="sr" data-arg="' + k + '" data-i="' + i + '">' + (c.logo ? '<img class="logo" data-src="' + esc(c.logo) + '" src="' + esc(c.logo) + '" alt="">' : '') + '<span class="tx">' + esc(c.name) + '</span>' + (c.year ? '<span class="ct">' + c.year + '</span>' : '') + '</div>';
       }));
     });
-    var lazy = S.data.groups.filter(function (x) { return x.lazy && !x.fetched && !x.hidden && kidsOK(x) && !(x.locked && !S.unlocked); }).length;
+    var lazy = SQ.idx || SQ.loading ? 0 : S.data.groups.filter(function (x) { return x.lazy && !x.fetched && !x.hidden && kidsOK(x) && !(x.locked && !S.unlocked); }).length;
     if (lazy && !g.deep) html.push('<div class="li sr-more" data-f data-zone="sr" data-act="sr-deep"><span class="tx">' + esc(T('🔎 Search all movies & series of the provider ({0} categories – takes a while)', lazy)) + '</span></div>');
     if (g.busy) html.push('<div class="more">' + esc(T('Searching… {0}', g.busy)) + '</div>');
     if (!html.length) html.push('<div class="more">' + esc(T('Nothing found.')) + '</div>');
-    var focusI = Nav.cur && $('sr-list').contains(Nav.cur) ? [].indexOf.call($('sr-list').querySelectorAll('[data-f]'), Nav.cur) : -1;
+    var inList = Nav.cur && $('sr-list').contains(Nav.cur);
+    var focusI = inList ? [].indexOf.call($('sr-list').querySelectorAll('[data-f]'), Nav.cur) : -1;
     $('sr-list').innerHTML = html.join('');
+    if (keepKb && !inList) return;                       // typing: the cursor stays on the keyboard
     var fs = $('sr-list').querySelectorAll('[data-f]');
-    Nav.reset(fs[Math.max(0, Math.min(focusI, fs.length - 1))] || null);
+    if (inList || !keepKb) Nav.reset(fs[Math.max(0, Math.min(focusI, fs.length - 1))] || $('sr-kb').querySelector('[data-f]'));
   }
   function searchDeep() {
     var g = GS; if (!g || g.deep) return;
@@ -2114,9 +2203,9 @@
         list.forEach(function (c) {
           if (c.name.toLowerCase().indexOf(g.q) >= 0 && g[cat.section].length < 300) { g[cat.section].push(c); if (!S.by[c.key]) S.by[c.key] = { c: c, g: cat }; }
         });
-      }, function () { /* skip */ }).then(function () { if (i % 4 === 0 || i >= cats.length) renderSearch(); next(); });
+      }, function () { /* skip */ }).then(function () { if (i % 4 === 0 || i >= cats.length) renderSearch(true); next(); });
     };
-    renderSearch(); next();
+    renderSearch(true); next();
   }
   function searchOpen(kind, i) {
     var g = GS; if (!g) return;
@@ -3989,7 +4078,7 @@
           return;
         }
         if (S.cur && S.cur.v === 'search') { $('b-search').value = ''; S.cur = null; renderCats(); focusCurCat(); return; }
-        if (S.cur && S.cur.v === 'gsearch' && GS && z !== 'info' && z !== 'eps' && z !== 'seasons') { closePlayer(); showScreen('search', false); renderSearch(); return; }
+        if (S.cur && S.cur.v === 'gsearch' && GS && z !== 'info' && z !== 'eps' && z !== 'seasons') { closePlayer(); showScreen('search', false); renderKb(); renderSearch(); return; }
         if (z === 'info' || z === 'eps' || z === 'seasons') { Nav.focus(itemEl(S.selected) || $('items').querySelector('[data-f]')); return; }
         if (z === 'items') { focusCurCat(); return; }
         if (S.edit) { toggleEdit(); return; }
@@ -4078,6 +4167,8 @@
       case 'cast-pp': case 'cast-back': case 'cast-fwd': case 'cast-prev': case 'cast-next': case 'cast-vdn': case 'cast-vup': case 'cast-stop': castAct(a); break;
       case 'sr': searchOpen(arg, i); break;
       case 'sr-deep': searchDeep(); break;
+      case 'kb': kbPress(arg); break;
+      case 'kb-lay': SQ.lay = arg; renderKb(); Nav.reset($('sr-kb').querySelector('[data-arg="' + arg + '"]') || $('sr-kb').querySelector('[data-f]')); break;
       case 'set-theme': lookMenu('theme'); break;
       case 'set-autosubs': settings().autoSubs = settings().autoSubs === 'off' ? 'on' : 'off'; saveMeta(); renderSettings();
         if (settings().autoSubs !== 'off' && settings().subLang === 'off') toast(T('Choose the subtitle language in «💬 Preferred subtitles»')); break;
@@ -4146,6 +4237,7 @@
     document.addEventListener('keydown', function (e) {
       var k = e.keyCode, ae = document.activeElement;
       if (ae && ae.tagName === 'INPUT') {
+        if (ae.id === 'sr-q' && (k === 13 || k === 65376)) { e.preventDefault(); ae.blur(); SQ.q = ae.value; searchShow(); searchRun(false); return; }
         if (k === 13 || k === 65376) {
           e.preventDefault(); ae.blur();
           if (ae.id === 'm-input') closeModal(ae.value);
@@ -4157,8 +4249,13 @@
         if (k === 38 || k === 40) { e.preventDefault(); ae.blur(); Nav.move(k === 38 ? 'up' : 'down'); return; }
         return;
       }
+      if (S.screen === 'search' && !modalOpen() && !isMobile()) {
+        if (e.key && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); kbPress(e.key.toUpperCase()); return; }
+        if (k === 8) { e.preventDefault(); kbPress('⌫'); return; }
+      }
       if (handleKey(k)) e.preventDefault();
     });
+    $('sr-q').addEventListener('input', function () { SQ.q = this.value; clearTimeout(SQ.t); SQ.t = setTimeout(function () { searchRun(true); }, 350); });
     document.addEventListener('click', function (e) {
       var t = e.target;
       var gp = t.closest('#gd-rows .gp[data-r]');
@@ -4271,7 +4368,7 @@
         if (S.epCtx && r.key && (r.ended || nearEnd(r.pos, r.dur))) offerNext();
       }
     },
-    _key: handleKey, _state: S, _t: { checkReminders: checkReminders, epCheck: epCheck, buildLog: function () { return buildLog(); }, dlog: dlog, saveData: saveData }
+    _key: handleKey, _state: S, _nav: Nav, _t: { checkReminders: checkReminders, epCheck: epCheck, buildLog: function () { return buildLog(); }, dlog: dlog, saveData: saveData }
   };
 
 

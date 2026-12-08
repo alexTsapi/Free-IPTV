@@ -272,9 +272,16 @@
       <div class="btn" data-f data-zone="head" data-act="back">←</div>
       <h1 id="sr-title"></h1>
       <div class="spacer"></div>
-      <div class="btn" data-f data-zone="head" data-act="gsearch" data-i18n>🔍 New search</div>
     </header>
-    <div id="sr-list" class="list"></div>
+    <div class="sr-body">
+      <div class="sr-left">
+        <input id="sr-q" type="search" data-f data-zone="sq" autocomplete="off" data-i18n-ph="🔍 Search channels, programmes, movies, series">
+        <div id="sr-show" class="sr-show"></div>
+        <div id="sr-kb" class="sr-kb"></div>
+        <div id="sr-state" class="sr-state"></div>
+      </div>
+      <div id="sr-list" class="list"></div>
+    </div>
   </section>
 
 </div>

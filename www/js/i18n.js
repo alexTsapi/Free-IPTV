@@ -67,6 +67,14 @@ var I18N = (function () {
   add('🗑 Remove everything ({0})', '🗑 Αφαίρεση όλων ({0})', '🗑 Alles entfernen ({0})');
   add('✓ Finished – remove', '✓ Το τελείωσα – βγάλ\' το', '✓ Fertig – entfernen');
   add('🧹 Done', '🧹 Έγινε', '🧹 Erledigt');
+  add('␣ Space', '␣ Κενό', '␣ Leerzeichen');
+  add('✕ Clear', '✕ Καθαρισμός', '✕ Löschen');
+  add('Type with the remote…', 'Γράψε με το τηλεχειριστήριο…', 'Mit der Fernbedienung tippen…');
+  add('⏳ Loading all movies & series of the provider…', '⏳ Φορτώνω όλες τις ταινίες και σειρές του παρόχου…', '⏳ Lade alle Filme & Serien des Anbieters…');
+  add('✔ Searching in {0} movies & series', '✔ Αναζήτηση σε {0} ταινίες και σειρές', '✔ Suche in {0} Filmen & Serien');
+  add('Type at least 2 letters – channels, TV programme, movies and series are searched together.', 'Γράψε τουλάχιστον 2 γράμματα – ψάχνει μαζί κανάλια, πρόγραμμα TV, ταινίες και σειρές.', 'Mindestens 2 Buchstaben – Sender, TV-Programm, Filme und Serien werden zusammen durchsucht.');
+  add('🔍 New search: a keyboard on the screen for the remote, results while you type, in ALL categories of movies and series at once', '🔍 Νέα αναζήτηση: πληκτρολόγιο στην οθόνη για το τηλεχειριστήριο, αποτελέσματα όσο γράφεις, σε ΟΛΕΣ τις κατηγορίες ταινιών και σειρών μαζί', '🔍 Neue Suche: Bildschirmtastatur für die Fernbedienung, Ergebnisse beim Tippen, in ALLEN Film- und Serienkategorien auf einmal');
+  add('🔍 Greek without accents works: «ταινια» finds «Ταινία»', '🔍 Τα ελληνικά δουλεύουν και χωρίς τόνους: το «ταινια» βρίσκει το «Ταινία»', '🔍 Griechisch ohne Akzente geht: «ταινια» findet «Ταινία»');
   add('🛟 The player closed by itself last time – turned off: {0}', '🛟 Ο player έκλεισε μόνος του την προηγούμενη φορά – απενεργοποιήθηκε: {0}', '🛟 Der Player hat sich letztes Mal selbst geschlossen – ausgeschaltet: {0}');
   add('🔧 Fire TV: a channel that did not open could close the whole app. Dolby passthrough and frame-rate switching are now off by default (⚙ Settings → Player to turn on)', '🔧 Fire TV: ένα κανάλι που δεν άνοιγε μπορούσε να κλείσει όλη την εφαρμογή. Το Dolby passthrough και η αλλαγή καρέ είναι πλέον κλειστά από προεπιλογή (⚙ Ρυθμίσεις → Player για να τα ανοίξεις)', '🔧 Fire TV: Ein Sender, der nicht startete, konnte die ganze App schließen. Dolby-Passthrough und Bildratenwechsel sind jetzt standardmäßig aus (⚙ Einstellungen → Player zum Einschalten)');
   add('🛟 If the player ever closes the app, the next start switches those extras off by itself', '🛟 Αν ο player κλείσει ποτέ την εφαρμογή, στο επόμενο άνοιγμα αυτά τα έξτρα κλείνουν μόνα τους', '🛟 Schließt der Player einmal die App, schaltet der nächste Start diese Extras selbst aus');

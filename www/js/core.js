@@ -289,6 +289,28 @@ var Core = (function () {
     });
   }
 
+  /** 🔍 the whole movie / series list in ONE request (for searching), sorted into the given categories
+      – same keys as xtCategory, so favorites / «continue watching» match */
+  function xtSectionAll(src, section, groups) {
+    var b = xtBase(src), act = section === 'movie' ? 'get_vod_streams' : 'get_series';
+    return httpJson(xtApi(src) + '&action=' + act).then(function (list) {
+      var by = {};
+      groups.forEach(function (g) { by[String(g.cat_id)] = { g: g, seen: {}, out: [] }; });
+      asList(list).forEach(function (s) {
+        if (!s || typeof s !== 'object') return;
+        var e = by[String(s.category_id)];
+        if (!e) return;
+        var g = e.g, name = String(s.name || 'No name').trim();
+        var sk = g.orig_name + '\x1f' + name, n = e.seen[sk] || 0; e.seen[sk] = n + 1;
+        var key = sk + '\x1f' + n;
+        if (section === 'movie') e.out.push(newChannel(name, b.base + '/movie/' + b.u + '/' + b.p + '/' + s.stream_id + '.' + (s.container_extension || 'mp4'),
+          key, s.stream_icon || '', xtExtra(s, { stream_id: s.stream_id })));
+        else e.out.push(newChannel(name, '', key, s.cover || '', xtExtra(s, { series_id: s.series_id })));
+      });
+      return groups.map(function (g) { return { g: g, list: by[String(g.cat_id)].out }; });
+    });
+  }
+
   // subscription info (Xtream user_info): exp = expiry in unix seconds, or null = no expiry
   function accountOf(ui) {
     var exp = ui.exp_date;
@@ -551,6 +573,6 @@ var Core = (function () {
   };
 
   return { httpGet: httpGet, httpJson: httpJson, parseM3U: parseM3U, parseM3UAsync: parseM3UAsync, exportM3U: exportM3U, parseXtreamUrl: parseXtreamUrl,
-    xtBase: xtBase, xtCategory: xtCategory, xtAccount: xtAccount, xtVodInfo: xtVodInfo, xtSeriesInfo: xtSeriesInfo, xtShortEpg: xtShortEpg, xtGuide: xtGuide, xtGuideAll: xtGuideAll, xtNowNext: xtNowNext, srtToVtt: srtToVtt, pnSearch: pnSearch, pnDownloadUrl: pnDownloadUrl, xtArchive: xtArchive, xtCatchupUrl: xtCatchupUrl, loadSource: loadSource,
+    xtBase: xtBase, xtCategory: xtCategory, xtSectionAll: xtSectionAll, xtAccount: xtAccount, xtVodInfo: xtVodInfo, xtSeriesInfo: xtSeriesInfo, xtShortEpg: xtShortEpg, xtGuide: xtGuide, xtGuideAll: xtGuideAll, xtNowNext: xtNowNext, srtToVtt: srtToVtt, pnSearch: pnSearch, pnDownloadUrl: pnDownloadUrl, xtArchive: xtArchive, xtCatchupUrl: xtCatchupUrl, loadSource: loadSource,
     mergeLibrary: mergeLibrary, newGroup: newGroup, describeSource: describeSource, fmtMs: fmtMs, store: store };
 })();
