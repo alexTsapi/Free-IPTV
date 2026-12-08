@@ -237,7 +237,7 @@ public class MainActivity extends Activity {
     @SuppressWarnings("deprecation")
     public void onBackPressed() {
         web.evaluateJavascript("window.app ? app.onBack() : 'exit'", value -> {
-            if (value == null || value.contains("exit")) finish();
+            if (value == null || value.contains("exit")) fullExit();
         });
     }
 
@@ -245,6 +245,7 @@ public class MainActivity extends Activity {
     @SuppressWarnings("deprecation")
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQ_PLAY) playerOpen = false;
         if (requestCode == REQ_PLAY && data != null) {
             String r = data.getStringExtra("result");
             if (r != null) web.evaluateJavascript("window.app && app.onNativeResult(" + JSONObject.quote(r) + ")", null);
@@ -257,6 +258,43 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onResume() { super.onResume(); web.onResume(); if (cast != null) cast.onResume(); }
+
+    // ───── ⏹ the app really stops when you leave it (many IPTV accounts allow only ONE connection) ─────
+    private boolean playerOpen = false, exiting = false, hidden = false;
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        if (hidden) { hidden = false; web.resumeTimers(); web.evaluateJavascript("window.app && app.onShow && app.onShow()", null); }
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        if (playerOpen || exiting || isChangingConfigurations()) return;     // our own player is on top – keep going
+        hidden = true;                                                        // Home button / another app: nothing runs in the background
+        stopPreview();
+        web.evaluateJavascript("window.app && app.onHide && app.onHide()", null);
+        handler.postDelayed(() -> { if (hidden) web.pauseTimers(); }, 600);
+    }
+
+    /** Exit = everything stops: video, preview, phone/cast server, background checks – and the app process ends */
+    private void fullExit() {
+        if (exiting) return;
+        exiting = true;
+        try { stopPreview(); } catch (Throwable ignored) { }
+        try { finishActivity(REQ_PLAY); } catch (Throwable ignored) { }
+        try { web.evaluateJavascript("window.app && app.onHide && app.onHide()", null); } catch (Throwable ignored) { }
+        handler.postDelayed(() -> {
+            try { web.stopLoading(); web.loadUrl("about:blank"); web.pauseTimers(); } catch (Throwable ignored) { }
+            try { if (cast != null) cast.release(); } catch (Throwable ignored) { }
+            cast = null;
+            try { if (localServer != null) localServer.stop(); } catch (Throwable ignored) { }
+            localServer = null;
+            if (Build.VERSION.SDK_INT >= 21) finishAndRemoveTask(); else finish();
+            handler.postDelayed(() -> { android.os.Process.killProcess(android.os.Process.myPid()); System.exit(0); }, 500);
+        }, 300);
+    }
 
     // ───── 🏠 a card on the TV home screen (favorite channel / continue watching) was chosen ─────
     private volatile String homeOpen = null;
@@ -535,6 +573,7 @@ public class MainActivity extends Activity {
                 stopPreview();                // one stream at a time (many IPTV accounts allow only 1 connection)
                 Intent i = new Intent(MainActivity.this, target);
                 PAYLOAD = payload;            // in memory – an Intent extra fails above ~1 MB (big channel lists)
+                playerOpen = true;
                 startActivityForResult(i, REQ_PLAY);
             });
         }
@@ -556,7 +595,7 @@ public class MainActivity extends Activity {
         public String localServer() { return localServer != null ? localServer.info() : ""; }
 
         @JavascriptInterface
-        public void exit() { runOnUiThread(MainActivity.this::finish); }
+        public void exit() { runOnUiThread(MainActivity.this::fullExit); }
 
         /** current backup (JSON) – the phone can download it from the backup page */
         @JavascriptInterface

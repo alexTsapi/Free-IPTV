@@ -67,6 +67,9 @@ var I18N = (function () {
   add('🗑 Remove everything ({0})', '🗑 Αφαίρεση όλων ({0})', '🗑 Alles entfernen ({0})');
   add('✓ Finished – remove', '✓ Το τελείωσα – βγάλ\' το', '✓ Fertig – entfernen');
   add('🧹 Done', '🧹 Έγινε', '🧹 Erledigt');
+  add('🔧 Fixed: TVs with «Same on all my TVs» kept sending to each other every minute – the app froze on Fire TV and tablets', '🔧 Διόρθωση: οι TV με «Ίδια σε όλες τις TV μου» έστελναν η μία στην άλλη κάθε λεπτό – η εφαρμογή κολλούσε σε Fire TV και tablet', '🔧 Behoben: TVs mit «Gleich auf allen meinen TVs» schickten sich jede Minute Daten – die App hing auf Fire TV und Tablets');
+  add('⏹ Exit now really closes the app: no video, no checks in the background (important with one IPTV connection)', '⏹ Η «Έξοδος» κλείνει πλέον τελείως την εφαρμογή: ούτε βίντεο ούτε έλεγχοι στο παρασκήνιο (σημαντικό με μία σύνδεση IPTV)', '⏹ «Beenden» schließt die App jetzt wirklich: kein Video, keine Prüfungen im Hintergrund (wichtig bei nur einer IPTV-Verbindung)');
+  add('⚡ Lighter on Fire TV sticks and boxes', '⚡ Πιο ελαφριά σε Fire TV Stick και κουτιά Android', '⚡ Leichter auf Fire-TV-Sticks und Android-Boxen');
   add('👁 New name and icon: Thea (θέα – «view» in ancient Greek)', '👁 Νέο όνομα και εικονίδιο: Thea (θέα – από τα αρχαία ελληνικά)', '👁 Neuer Name und neues Symbol: Thea (θέα – altgriechisch «Anblick»)');
   add('🔗 Same on all my TVs', '🔗 Ίδια σε όλες τις TV μου', '🔗 Gleich auf allen meinen TVs');
   add('Continue watching, favorites, «My list», what you watched and the playlists become the same on all your TVs – also in another house. Encrypted, no account.', 'Το «Συνέχισε να βλέπεις», τα αγαπημένα, η «Λίστα μου», ό,τι είδες και οι λίστες γίνονται ίδια σε όλες τις τηλεοράσεις σου – και σε άλλο σπίτι. Κρυπτογραφημένα, χωρίς λογαριασμό.', '«Weiterschauen», Favoriten, «Meine Liste», Gesehenes und die Playlists werden auf allen deinen Fernsehern gleich – auch in einem anderen Haus. Verschlüsselt, ohne Konto.');

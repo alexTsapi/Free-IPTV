@@ -30,10 +30,14 @@
   var CHUNK = /Android|Tizen|Web0S|webOS/i.test(navigator.userAgent) ? 60 : 120, RECENT_LIMIT = 60, SEARCH_LIMIT = 1000;
   var BACK_KEYS = [8, 27, 10009, 461], CH_UP = [33, 427], CH_DOWN = [34, 428];
   // ⚠ raise this with every new APK (same as versionName in android/app/build.gradle) – shown top right
-  var APP_VERSION = '2.3';
+  var APP_VERSION = '2.4';
   var APP_AUTHOR = 'Alexandros Tsapournias';
   /** 📰 What's new – newest first. Every line is English and is translated through i18n.js */
   var CHANGES = [
+    { v: '2.4', d: '08.12.2026', items: [
+      '🔧 Fixed: TVs with «Same on all my TVs» kept sending to each other every minute – the app froze on Fire TV and tablets',
+      '⏹ Exit now really closes the app: no video, no checks in the background (important with one IPTV connection)',
+      '⚡ Lighter on Fire TV sticks and boxes'] },
     { v: '2.3', d: '07.12.2026', items: [
       '🔗 New: «Same on all my TVs» – continue watching, favorites, my list and playlists shared between your TVs with one home code',
       '👁 New name and icon: Thea (θέα – «view» in ancient Greek)'] },
@@ -474,6 +478,7 @@
   }
 
   function renderHome() {
+    if (typeof SY !== 'undefined') SY.homeDirty = false;
     renderSub();
     renderUpdateBtn();
     var item = activeItem(), counts = { live: 0, movie: 0, series: 0 };
@@ -1008,12 +1013,13 @@
   function profSync(p, i) { return i === 0 ? '' : String(p.name || (p.kids ? 'kids' : 'p')).toLowerCase(); }
   function sigOf(v) { try { return JSON.stringify(v == null ? null : v); } catch (e) { return ''; } }
   /** remember how every part looks now, to see later what changed */
-  function syncBase(d) { if (!d) return; var sg = {}; SYNC_F.forEach(function (f) { sg[f] = sigOf(d[f]); }); d._sg = sg; }
+  var SYNC_W = ['favorites', 'recent', 'positions', 'watched', 'cw', 'wl', 'epn'];        // what is watched for changes
+  function syncBase(d) { if (!d) return; var sg = {}; SYNC_W.forEach(function (f) { sg[f] = sigOf(d[f]); }); d._sg = sg; }
   function syncMark(d) {
     if (!d || !syncOn()) return false;
     if (!d._sg) { syncBase(d); return false; }
     var ch = false, now = Date.now();
-    SYNC_F.forEach(function (f) {
+    SYNC_W.forEach(function (f) {
       var s = sigOf(d[f]);
       if (d._sg[f] !== s) { d._sg[f] = s; (d._mt || (d._mt = {}))[f] = now; ch = true; }
     });
@@ -1061,10 +1067,13 @@
     if (!syncOn()) return Promise.resolve();
     clearTimeout(SY.pubT);
     return Promise.all([syncParts(), syncSnapshot()]).then(function (r) {
-      return lockData(r[0].key, r[1]).then(function (t) { return relayPost(r[0].topic, t); });
+      var snap = r[1], sg = sigOf([snap.items, snap.profiles, snap.st]), c0 = syncCfg() || {};
+      if (sg === SY.lastSig && Date.now() - (c0.lastPub || 0) < 3 * 3600000 && !SY.force) throw new Error('same');
+      SY.lastSig = sg; SY.force = false;
+      return lockData(r[0].key, snap).then(function (t) { return relayPost(r[0].topic, t); });
     }).then(function () {
       SY.lastPub = Date.now(); var c = syncCfg(); if (c) { c.lastPub = SY.lastPub; saveMeta(); }
-    })['catch'](function (e) { dlog('SYNC publish ' + (e && e.message || e)); });
+    })['catch'](function (e) { if (!(e && e.message === 'same')) dlog('SYNC publish ' + (e && e.message || e)); });
   }
   function syncHello() {
     return syncParts().then(function (p) {
@@ -1106,7 +1115,12 @@
     (arr || []).forEach(function (x) { var k = keyOf(x); if (!seen[k]) { seen[k] = 1; out.push(x); } });
     return out;
   }
-  function mergeMaps(a, b) { var o = {}, k; for (k in (b || {})) o[k] = b[k]; for (k in (a || {})) o[k] = a[k]; return o; }
+  function pickOne(x, y) {
+    if (x === undefined) return y; if (y === undefined) return x;
+    if (typeof x === 'number' && typeof y === 'number') return Math.max(x, y);
+    return sigOf(x) >= sigOf(y) ? x : y;                  // the same choice on both sides
+  }
+  function mergeMaps(a, b) { var o = {}, k; a = a || {}; b = b || {}; for (k in b) o[k] = b[k]; for (k in a) o[k] = pickOne(a[k], o[k]); return o; }
   /** mine + theirs → one state; also tells if mine had something theirs did not (then we answer) */
   function mergeState(a, b) {
     a = a || {}; b = b || {};
@@ -1178,11 +1192,13 @@
         var m = mergeState(loc || {}, R.st[key]);
         if (m.extra) extra = true;
         if (live) {
-          var before = SYNC_F.map(function (f) { return sigOf(S.data[f]); }).join('');
+          var heavy = sigOf(S.data.vod) !== sigOf(m.vod) || sigOf(S.data.favorites) !== sigOf(m.favorites);
+          if (heavy) SY.needRebuild = true;
+          var before = SYNC_W.map(function (f) { return sigOf(S.data[f]); }).join('');
           SYNC_F.forEach(function (f) { S.data[f] = m[f] != null ? m[f] : (f === 'favorites' || f === 'recent' ? [] : f === 'positions' ? {} : null); });
           S.data._mt = m._mt; S.data.cwDel = m.cwDel;
           syncBase(S.data);
-          if (before !== SYNC_F.map(function (f) { return sigOf(S.data[f]); }).join('')) liveCh = true;
+          if (before !== SYNC_W.map(function (f) { return sigOf(S.data[f]); }).join('') || heavy) liveCh = true;
           return;
         }
         loc = loc || {};
@@ -1194,14 +1210,23 @@
     return Promise.all(jobs).then(function () {
       SY.lastIn = Date.now();
       if (liveCh) {
-        rebuild();
+        if (SY.needRebuild) { SY.needRebuild = false; rebuild(); }
         saveData();
-        if (S.screen === 'home' && !modalOpen() && !S.full) renderHome();
+        SY.homeDirty = true;
+        syncRefreshHome();
       }
       if (newPl) { toast(T('🔗 {0} new playlist(s) from your other TVs', newPl)); if (S.screen === 'playlists') renderPlaylists(); }
       if (extra) syncSoon(5000);
       return newPl;
     });
+  }
+  /** show what came from the other TVs on the home screen – only when nobody is pressing buttons */
+  function syncRefreshHome() {
+    if (!SY.homeDirty) return;
+    if (S.screen !== 'home' || modalOpen() || S.full || S.nativeOn) return;          // done next time home opens
+    if (Date.now() - (S.lastKeyAt || 0) < 20000) { setTimeout(syncRefreshHome, 20000); return; }
+    SY.homeDirty = false;
+    renderHome();
   }
   /** profiles changed here (new, face, PIN)? then they win on the other TVs */
   function syncProfCheck() {
@@ -1215,7 +1240,7 @@
     if (!syncOn()) return;
     SY.profSig = null; syncProfCheck();
     syncHello().then(function () { return syncPoll(); }).then(function () { if (first) syncPublish(); });
-    syncT = setInterval(function () { syncProfCheck(); syncPoll(); }, 60000);
+    syncT = setInterval(function () { if (away()) return; syncProfCheck(); syncPoll(); }, 60000);
   }
   function syncMenu() {
     var c = syncCfg();
@@ -1242,7 +1267,7 @@
         (SY.lastIn ? '<div class="sync-l dim">' + esc(T('Last update: {0}', (function (d) { return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); })(new Date(SY.lastIn)))) + '</div>' : '') + '</div>',
       buttons: [{ label: T('🔄 Sync now'), value: 'now', primary: true }, { label: T('⛔ Turn off on this TV'), value: 'off' }, { label: T('OK'), value: null }] })
       .then(function (v) {
-        if (v === 'now') { toast(T('🔄 Syncing…')); saveData(true); syncPublish().then(syncPoll).then(function () { toast(T('✔ Done')); }); }
+        if (v === 'now') { toast(T('🔄 Syncing…')); saveData(true); SY.force = true; syncPublish().then(syncPoll).then(function () { toast(T('✔ Done')); }); }
         else if (v === 'off') confirmBox(T('⛔ Turn off on this TV'), T('This TV stops sharing. What it has now stays here.'), T('Turn off')).then(function (ok) {
           if (!ok) return;
           settings().sync = null; saveMeta(); clearInterval(syncT); syncT = null; renderSettings(); toast(T('🔗 Off'));
@@ -2874,7 +2899,7 @@
       '<span class="btn cw-edit" data-f data-zone="cwe" data-act="cw-edit">' + esc(T('🧹 Clean up')) + '</span></div><div class="cw-row">' + l.map(function (x) {
       var pct = x.dur > 0 ? Math.min(100, Math.round(100 * x.pos / x.dur)) : 0;
       return '<div class="cw" data-f data-zone="cw" data-act="cw" data-arg="' + esc(x.pk) + '"><div class="cw-img">' +
-        (x.img ? '<img src="' + esc(x.img) + '" alt="">' : '🎬') + '<div class="cw-bar"><i style="width:' + pct + '%"></i></div>' +
+        (x.img ? '<img loading="lazy" decoding="async" src="' + esc(x.img) + '" alt="">' : '🎬') + '<div class="cw-bar"><i style="width:' + pct + '%"></i></div>' +
         '<span class="cw-x" data-act="cw-x" data-arg="' + esc(x.pk) + '" title="' + esc(T('✕ Remove from the row')) + '">✕</span></div>' +
         '<div class="cw-n">' + esc(x.name) + '</div><div class="cw-s">' + esc((x.ep ? 'S' + x.ep.season + ' · ' + x.ep.label + ' · ' : '') + fmt(x.pos)) + '</div></div>';
     }).join('') + '</div>';
@@ -3837,11 +3862,21 @@
   }
 
   // ───────────────────────── back / exit ─────────────────────────
+  /** leaving the app: no video, no preview, no background checks (many IPTV accounts allow ONE connection) */
+  function away() { return !!(S.hiddenApp || document.hidden); }
+  function appHide() {
+    S.hiddenApp = true;
+    try { if (S.full) exitFull(); } catch (e) { /* */ }
+    try { Player.stop(); } catch (e) { /* */ }
+    try { pvShow(false); } catch (e) { /* */ }
+    try { saveData(true); } catch (e) { /* */ }
+    return 'ok';
+  }
   function exitApp() {
-    saveData(true);
+    appHide();
     try {
       if (window.tizen && tizen.application) { tizen.application.getCurrentApplication().exit(); return; }
-      if (window.webOS && webOS.platformBack) { webOS.platformBack(); return; }
+      if (window.webOS) { window.close(); return; }                       // platformBack would only hide it
       if (window.AndroidApp && AndroidApp.exit) { AndroidApp.exit(); return; }
     } catch (e) { /* */ }
     window.close();
@@ -4081,6 +4116,8 @@
   // ───────────────────────── native (Android) callbacks ─────────────────────────
   window.app = {
     onBack: function () { back(); return 'ok'; },
+    onHide: appHide,
+    onShow: function () { S.hiddenApp = false; return 'ok'; },
     onPhoneRestore: function (json) { restoreBackup(json); },
     onShare: function (json) { restoreBackup(json, true); },
     onNet: function (id, code, text) { var f = NET[id]; if (f) { delete NET[id]; f(code, text); } },
@@ -4252,7 +4289,7 @@
     if (arg === 'match') { var nw = Date.now() / 1000, m = (SP.res || []).filter(function (x) { return x.st <= nw && x.en > nw; })[0]; if (m) { S.list = m.chans; playLive(m.chans[0]); } return; }
     homeCard(arg);
   }
-  function hcImg(url, fb) { return url && /^https?:|^data:/i.test(url) ? '<img loading="lazy" src="' + esc(url) + '" alt="" onerror="this.remove()">' : fb; }
+  function hcImg(url, fb) { return url && /^https?:|^data:/i.test(url) ? '<img loading="lazy" decoding="async" src="' + esc(url) + '" alt="" onerror="this.remove()">' : fb; }
   function renderRows() {
     var box = $('home-rows'), html = [];
     if (!S.data || S.loadingData) { box.innerHTML = ''; return; }
@@ -5281,11 +5318,11 @@
       setTimeout(tvCodePoll, 8000);
       setTimeout(function () { syncStart(false); }, 6000);                                    // 🔗 the same on all my TVs
       setTimeout(function () { sportsScan(false); }, 40000);
-      setInterval(function () { if (Date.now() - SP.t > 2 * 3600 * 1000) sportsScan(false); }, 10 * 60 * 1000);   // ⚽ every 2 hours
+      setInterval(function () { if (!away() && Date.now() - SP.t > 2 * 3600 * 1000) sportsScan(false); }, 10 * 60 * 1000);   // ⚽ every 2 hours
       setTimeout(epCheck, 60000);
-      setInterval(function () { epCheck(); }, 30 * 60 * 1000);                                               // 🆕 new episodes (every 6 h per series)
-      setInterval(function () { if (!rxT && !S.full && !S.nativeOn) tvCodePoll(); }, 30000);   // lists sent from far away
-      setInterval(bgRefresh, 30 * 60 * 1000);                                                    // ⚡ playlist fresh from the provider once a day
+      setInterval(function () { if (!away()) epCheck(); }, 30 * 60 * 1000);                                               // 🆕 new episodes (every 6 h per series)
+      setInterval(function () { if (!rxT && !S.full && !S.nativeOn && !away()) tvCodePoll(); }, 30000);   // lists sent from far away
+      setInterval(function () { if (!away()) bgRefresh(); }, 30 * 60 * 1000);                                                    // ⚡ playlist fresh from the provider once a day
       var np = Player.nativePlay;                    // know when the native player is on top
       Player.nativePlay = function (p) {
         if (castOn()) { castPlay(p); return; }       // 📺 connected to a TV → it plays there
@@ -5318,7 +5355,7 @@
       if (S.meta.items.length && profiles().length > 1 && settings().askWho !== 'off') setTimeout(function () { whoIsWatching(true); }, 600);
       newsAtStart();
       setTimeout(function () { if (canUpdate()) checkUpdate(false); }, 8000);
-      setInterval(function () { if (canUpdate()) checkUpdate(false); }, 5 * 60 * 1000);     // every 5 minutes – a new version shows up by itself
+      setInterval(function () { if (!away() && canUpdate()) checkUpdate(false); }, 5 * 60 * 1000);     // every 5 minutes – a new version shows up by itself
     })['catch'](function (e) { document.body.innerHTML = '<pre style="color:#fff;padding:2em">Start error: ' + esc(e && e.stack || e) + '</pre>'; });
   }
   start();

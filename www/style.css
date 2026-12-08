@@ -677,3 +677,8 @@ body.theme-light .sync-code { color: #2f6fed; }
 .wz-brand img { width: 1.4em; height: 1.4em; border-radius: 0.32em; }
 .wz-tag { letter-spacing: 0.3em; font-size: 0.85rem; color: #8d97ab; text-transform: uppercase; margin-bottom: 0.8rem; }
 .about .ab-logo img { width: 5.5rem; height: 5.5rem; border-radius: 1.25rem; box-shadow: 0 0.6rem 1.8rem rgba(47,111,237,0.35); }
+/* 2.4 · lighter drawing on TV sticks and boxes (Fire TV, Android boxes) */
+body.tv-lite .focus { box-shadow: none; }
+body.tv-lite #nav .nv.on .ni, body.tv-lite .hero .hlogo { filter: none; }
+body.tv-lite.nav-open #nav { box-shadow: none; }
+body.tv-lite #d-info .bd { transition: none; }
