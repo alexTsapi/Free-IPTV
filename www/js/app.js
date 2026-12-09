@@ -30,10 +30,14 @@
   var CHUNK = /Android|Tizen|Web0S|webOS/i.test(navigator.userAgent) ? 60 : 120, RECENT_LIMIT = 60, SEARCH_LIMIT = 1000;
   var BACK_KEYS = [8, 27, 10009, 461], CH_UP = [33, 427], CH_DOWN = [34, 428];
   // ⚠ raise this with every new APK (same as versionName in android/app/build.gradle) – shown top right
-  var APP_VERSION = '3.4';
+  var APP_VERSION = '3.5';
   var APP_AUTHOR = 'Alexandros Tsapournias';
   /** 📰 What's new – newest first. Every line is English and is translated through i18n.js */
   var CHANGES = [
+    { v: '3.5', d: '09.12.2026', items: [
+      '🧭 Movies & series with the remote: ▶ from the categories goes to the films, ▲ from the top goes to 🔍 search, ▼ back to the films, the film page never jumps to the top bar',
+      '🔍 OK on the search box opens the search with the on-screen keyboard',
+      '🎬 OK on a film opens its page first (Play, Favorite, Trailer, Subtitles) – it no longer starts playing by itself'] },
     { v: '3.4', d: '09.12.2026', items: [
       '🔊 «Soundbar» button in the player bar: Dolby to the soundbar on / off right there – the choice is kept',
       '🧭 Easier with the remote: ▼ from a row of buttons goes down at once (no walking through every tab), the settings tabs open as you move over them'] },
@@ -310,6 +314,33 @@
     },
     move: function (dir) {
       var c = this.cur;
+      // 🧭 3.5 · movies / series: clear paths for the remote
+      //   lists ◀ ▶ grid ◀ ▶ film page · ▲ from the top of the lists / grid → 🔍 search · ▼ from the search → back to the grid
+      if (c && S.screen === 'browse' && S.section !== 'live' && !modalOpen() && !c.closest('#nav')) {
+        var zc0 = c.getAttribute('data-zone'), vis = function (sel) { return [].slice.call(document.querySelectorAll(sel)).filter(visible); };
+        var gridBack = function () { var it = itemEl(S.selected); return it && visible(it) ? it : vis('#items [data-f]')[0]; };
+        var rowOf = function (el, list) { var t = el.getBoundingClientRect().top; return list.filter(function (x) { return Math.abs(x.getBoundingClientRect().top - t) < 8; }); };
+        if (zc0 === 'cats') {
+          if (dir === 'right') { var g0 = gridBack(); if (g0) { this.focus(g0); return; } }
+          if (dir === 'up' && vis('#cats [data-f]')[0] === c) { this.focus($('b-search')); return; }
+          if (dir === 'left' && !document.body.classList.contains('has-nav')) return;      // nothing on the left
+        } else if (zc0 === 'items') {
+          var all = vis('#items [data-f]'), row = rowOf(c, all);
+          if (dir === 'up' && row.indexOf(all[0]) >= 0) { this.focus($('b-search')); return; }
+          if (dir === 'left' && row[0] === c) { var cc = $('cats').querySelector('.on[data-f]') || this.last['browse:cats'] || vis('#cats [data-f]')[0]; if (cc && visible(cc)) { this.focus(cc); return; } }
+        } else if (c.id === 'b-search' || c.id === 'b-filter') {
+          if (dir === 'down') { var g1 = gridBack() || $('cats').querySelector('.on[data-f]') || vis('#cats [data-f]')[0]; if (g1) { this.focus(g1); return; } }
+          if (c.id === 'b-search' && dir === 'left' && visible($('b-filter'))) { this.focus($('b-filter')); return; }
+          if (c.id === 'b-filter' && dir === 'right') { this.focus($('b-search')); return; }
+          if (c.id === 'b-filter' && dir === 'up') { this.focus($('b-search')); return; }
+        } else if ($('p-detail').contains(c)) {
+          var dl = vis('#p-detail [data-f]');
+          if (dir === 'up' && rowOf(c, dl).indexOf(dl[0]) >= 0) return;                     // the top of the film page: stay
+          if (dir === 'right' && rowOf(c, dl).slice(-1)[0] === c) {                         // end of a row: the next row
+            var nx = dl[dl.indexOf(c) + 1]; if (nx) this.focus(nx); return;
+          }
+        }
+      }
       // Movies / series: ← → only between the list and the details on the right (never jump to the search box)
       if (c && S.screen === 'browse' && S.section !== 'live' && (dir === 'left' || dir === 'right') && !modalOpen()) {
         var inDet = $('p-detail').contains(c), inItems = $('items').contains(c);
@@ -423,6 +454,7 @@
 
   function activate(el) {
     if (!el) return;
+    if (el.id === 'b-search' && !isMobile()) { globalSearch(); return; }   // 🔍 3.5: OK = the search with the remote keyboard (not the TV's keyboard)
     if (el.tagName === 'INPUT') { el.focus(); return; }
     var a = el.getAttribute('data-act');
     if (a) act(a, el);
@@ -2974,10 +3006,9 @@
       if (S.selected !== c) showInfo(c);                 // already loading / loaded: do not ask again
       setMPane('detail');
       var dt = detailTarget(); if (dt) Nav.focus(dt);
-    } else if (S.selected === c && !isMobile()) {
-      playVod(c, null, 'ask');
-    } else {
-      showInfo(c); setMPane('detail'); Nav.focus($('i-play'));
+    } else {                                             // 🧭 3.5: OK on a film always opens its page (▶ Play, ⭐, 🎞, 💬, 🗣) – a second OK plays
+      if (S.selected !== c) showInfo(c);
+      setMPane('detail'); Nav.focus($('i-play'));
     }
   }
 
