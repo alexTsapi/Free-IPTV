@@ -10,8 +10,8 @@ android {
         applicationId "com.freeiptv.player"
         minSdk 21
         targetSdk 34
-        versionCode 46
-        versionName "3.3"
+        versionCode 47
+        versionName "3.4"
     }
 
     // ⬆ 3.2: one small APK per processor type (the app downloads only its own) + the big one for everything

@@ -104,6 +104,8 @@ public class VlcPlayerActivity extends Activity {
     private String subQ = "", subYear = "", subLangsQ = "el,en";
     private boolean endedAll = false, dubbed = false;   // ⏭ played to the end · 🗣 already spoken in the subtitle language
     private boolean afr = true, passOn = false;         // 🎞 frame rate matching · 🔊 Dolby passthrough
+    private boolean passChanged = false;                // 3.4 · 🔊 changed with the bar button → saved in the app's settings
+    private Button bSound;
     private double afrFps = 0;
     private int afrTries = 0;
     private String autoSubLang = "";          // 💬 find subtitles in this language by itself, in the background
@@ -141,15 +143,15 @@ public class VlcPlayerActivity extends Activity {
 
     // ───────────── texts ─────────────
     private String t(String key) {
-        String[][] el = {{"audio", "🎧 Ήχος"}, {"subs", "💬 Υπότιτλοι"}, {"off", "Κλειστό"}, {"none", "Δεν υπάρχουν"},
+        String[][] el = {{"audio", "🎧 Ήχος"}, {"sbon", "🔊 Soundbar: ναι"}, {"sboff", "🔊 Soundbar: όχι"}, {"subs", "💬 Υπότιτλοι"}, {"off", "Κλειστό"}, {"none", "Δεν υπάρχουν"},
                 {"loading", "Φόρτωση…"}, {"error", "⚠ Αυτή η ροή δεν παίζει\n(εκτός λειτουργίας ή όριο συνδέσεων)"}, {"close", "✕ Κλείσιμο"},
                 {"noprev", "Δεν υπάρχει προηγούμενο κανάλι"}, {"backup", "⚠ Το κανάλι δεν απαντά – δοκιμάζω εφεδρική πηγή"}, {"info", "ℹ Σήμα"}, {"multi", "▣ 2 κανάλια"}, {"pick2", "Δεύτερο κανάλι"}, {"multihelp", "◀ ▶ αλλάζει ποιο ακούγεται · ▲▼ αλλάζει κανάλι · BACK κλείνει το δεύτερο"},
                 {"online", "🌐 Αναζήτηση υποτίτλων στο internet"}, {"autosub", "Υπότιτλοι μπήκαν αυτόματα"}, {"autosearch", "Ψάχνω υπότιτλους…"}, {"autonone", "Δεν βρέθηκαν υπότιτλοι"}, {"dubbed", "Μεταγλωττισμένο στη γλώσσα σου – δεν χρειάζονται υπότιτλοι"}, {"autoown", "Το βίντεο έχει ήδη υπότιτλους στη γλώσσα σου"}, {"sync", "⏱ Συγχρονισμός υποτίτλων"}, {"later", "Αργότερα"}, {"earlier", "Νωρίτερα"}, {"reset", "Μηδενισμός"}, {"fixed", "διορθώθηκε αυτόματα ο χρόνος"}, {"searching", "🌐 Ψάχνω υπότιτλους…"}, {"notfound", "Δεν βρέθηκαν υπότιτλοι στο internet"}, {"channels", "☰ Κανάλια"}, {"fill", "⛶ Γεμίζει την οθόνη"}, {"fit", "▭ Κανονικό μέγεθος"}, {"bright", "☀ Φωτεινότητα"}, {"vol", "🔊 Ένταση"}, {"zima", "🗣 Ελληνικοί υπότιτλοι από τον Zima (AI)"}, {"zimaoff", "🗣 Zima υπότιτλοι: κλείσιμο"}};
-        String[][] de = {{"audio", "🎧 Ton"}, {"subs", "💬 Untertitel"}, {"off", "Aus"}, {"none", "Keine Spuren"},
+        String[][] de = {{"audio", "🎧 Ton"}, {"sbon", "🔊 Soundbar: an"}, {"sboff", "🔊 Soundbar: aus"}, {"subs", "💬 Untertitel"}, {"off", "Aus"}, {"none", "Keine Spuren"},
                 {"loading", "Wird geladen…"}, {"error", "⚠ Dieser Stream kann nicht abgespielt werden\n(offline oder Verbindungslimit erreicht)"}, {"close", "✕ Schließen"},
                 {"noprev", "Kein vorheriger Sender"}, {"backup", "⚠ Sender antwortet nicht – versuche Ersatzquelle"}, {"info", "ℹ Signal"}, {"multi", "▣ 2 Sender"}, {"pick2", "Zweiter Sender"}, {"multihelp", "◀ ▶ wählt den Ton · ▲▼ wechselt Sender · BACK schließt den zweiten"},
                 {"online", "🌐 Untertitel im Internet suchen"}, {"autosub", "Untertitel automatisch eingeschaltet"}, {"autosearch", "Suche Untertitel…"}, {"autonone", "Keine Untertitel gefunden"}, {"dubbed", "In deiner Sprache synchronisiert – keine Untertitel nötig"}, {"autoown", "Das Video hat schon Untertitel in deiner Sprache"}, {"sync", "⏱ Untertitel synchronisieren"}, {"later", "Später"}, {"earlier", "Früher"}, {"reset", "Zurücksetzen"}, {"fixed", "Timing automatisch korrigiert"}, {"searching", "🌐 Suche Untertitel…"}, {"notfound", "Keine Untertitel im Internet gefunden"}, {"channels", "☰ Sender"}, {"fill", "⛶ Bildschirm füllen"}, {"fit", "▭ Normale Größe"}, {"bright", "☀ Helligkeit"}, {"vol", "🔊 Lautstärke"}, {"zima", "🗣 Griechische Untertitel vom Zima (KI)"}, {"zimaoff", "🗣 Zima-Untertitel ausschalten"}};
-        String[][] en = {{"audio", "🎧 Audio"}, {"subs", "💬 Subtitles"}, {"off", "Off"}, {"none", "No tracks"},
+        String[][] en = {{"audio", "🎧 Audio"}, {"sbon", "🔊 Soundbar: on"}, {"sboff", "🔊 Soundbar: off"}, {"subs", "💬 Subtitles"}, {"off", "Off"}, {"none", "No tracks"},
                 {"loading", "Loading…"}, {"error", "⚠ This stream could not be played\n(offline, or account limit reached)"}, {"close", "✕ Close"},
                 {"noprev", "No previous channel"}, {"backup", "⚠ Channel not answering – trying a backup source"}, {"info", "ℹ Signal"}, {"multi", "▣ 2 channels"}, {"pick2", "Second channel"}, {"multihelp", "◀ ▶ picks the sound · ▲▼ changes channel · BACK closes the second"},
                 {"online", "🌐 Search subtitles on the internet"}, {"autosub", "Subtitles switched on automatically"}, {"autosearch", "Looking for subtitles…"}, {"autonone", "No subtitles found"}, {"dubbed", "Dubbed in your language – no subtitles needed"}, {"autoown", "The video already has subtitles in your language"}, {"sync", "⏱ Subtitle timing"}, {"later", "Later"}, {"earlier", "Earlier"}, {"reset", "Reset"}, {"fixed", "timing fixed automatically"}, {"searching", "🌐 Searching subtitles…"}, {"notfound", "No subtitles found on the internet"}, {"channels", "☰ Channels"}, {"fill", "⛶ Fill screen"}, {"fit", "▭ Normal size"}, {"bright", "☀ Brightness"}, {"vol", "🔊 Volume"}, {"zima", "🗣 Greek subtitles from the Zima (AI)"}, {"zimaoff", "🗣 Turn Zima subtitles off"}};
@@ -272,16 +274,7 @@ public class VlcPlayerActivity extends Activity {
         setContentView(root);
         hideSystemUi();
 
-        ArrayList<String> args = new ArrayList<>();
-        args.add("--network-caching=2500");
-        args.add("--http-reconnect");
-        args.add("--audio-time-stretch");
-        if (passOn) args.add("--spdif");                 // 🔊 Dolby (AC3 / E-AC3) straight to the TV / soundbar
-        libVLC = new LibVLC(this, args);
-        mp = new MediaPlayer(libVLC);
-        mp.attachViews(videoLayout, null, true, false);
-        mp.setEventListener(this::onVlcEvent);
-
+        buildVlc();
         play(index, startMs);
         handler.post(ticker);
         // 💬 start looking for subtitles together with the picture (not after it)
@@ -294,6 +287,38 @@ public class VlcPlayerActivity extends Activity {
     }
 
     private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
+
+    private void buildVlc() {
+        ArrayList<String> args = new ArrayList<>();
+        args.add("--network-caching=2500");
+        args.add("--http-reconnect");
+        args.add("--audio-time-stretch");
+        if (passOn) args.add("--spdif");                 // 🔊 Dolby (AC3 / E-AC3) straight to the TV / soundbar
+        libVLC = new LibVLC(this, args);
+        mp = new MediaPlayer(libVLC);
+        mp.attachViews(layout1, null, true, false);
+        mp.setEventListener(this::onVlcEvent);
+    }
+
+    /** 3.4 · 🔊 Soundbar (Dolby passthrough) on / off from the bar: VLC starts again at the same second */
+    private void togglePass() {
+        if (mp2 != null) closeSecond();
+        long pos = 0;
+        try { pos = live ? 0 : Math.max(0, mp.getTime()); } catch (Throwable ignored) { }
+        try {
+            mp.setEventListener(null);
+            mp.stop();
+            mp.detachViews();
+            mp.release();
+        } catch (Throwable ignored) { }
+        try { libVLC.release(); } catch (Throwable ignored) { }
+        passOn = !passOn;
+        passChanged = true;
+        buildVlc();
+        play(index, pos);
+        bSound.setText(passOn ? t("sbon") : t("sboff"));
+        message(passOn ? t("sbon") : t("sboff"), 2500);
+    }
 
     // ───────────── control bar ─────────────
     private Button button(String text, View.OnClickListener l) {
@@ -373,6 +398,7 @@ public class VlcPlayerActivity extends Activity {
         Button bBack = button("⏪ 10", x -> seekBy(-10));
         Button bFwd = button("30 ⏩", x -> seekBy(30));
         Button bAudio = button(t("audio"), x -> trackDialog(true));
+        bSound = button(passOn ? t("sbon") : t("sboff"), x -> togglePass());
         Button bSubs = button(t("subs"), x -> trackDialog(false));
         Button bClose = button(t("close"), x -> finishWithResult());
         Button bIntro = button("⏭ Intro", x -> { if (introSec > 0) { seekBy(introSec); message("⏭ +" + introSec + " s", 1500); } });
@@ -384,6 +410,7 @@ public class VlcPlayerActivity extends Activity {
         if (!live) { row.addView(bBack); row.addView(bFwd); }
         if (!live && introSec > 0) { row.addView(bIntro); introBtn = bIntro; }
         row.addView(bAudio);
+        row.addView(bSound);
         row.addView(bSubs);
         if (live && urls.size() > 1) row.addView(bMulti);
         row.addView(bInfo);
@@ -1470,7 +1497,8 @@ public class VlcPlayerActivity extends Activity {
             r.put("key", index < keys.size() ? keys.get(index) : "");
             r.put("pos", endedAll && len > 0 ? len : mp != null ? Math.max(0, mp.getTime()) : 0);
             r.put("dur", len > 0 ? len : -1);
-            r.put("ended", endedAll);                     // ⏭ played to the end → the next episode (also of the next season)
+            r.put("ended", endedAll);
+            if (passChanged) r.put("pass", passOn ? "on" : "off");   // 🔊 the bar choice is kept for next time                     // ⏭ played to the end → the next episode (also of the next season)
             Intent data = new Intent();
             data.putExtra("result", r.toString());
             setResult(RESULT_OK, data);

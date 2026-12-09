@@ -30,10 +30,13 @@
   var CHUNK = /Android|Tizen|Web0S|webOS/i.test(navigator.userAgent) ? 60 : 120, RECENT_LIMIT = 60, SEARCH_LIMIT = 1000;
   var BACK_KEYS = [8, 27, 10009, 461], CH_UP = [33, 427], CH_DOWN = [34, 428];
   // ⚠ raise this with every new APK (same as versionName in android/app/build.gradle) – shown top right
-  var APP_VERSION = '3.3';
+  var APP_VERSION = '3.4';
   var APP_AUTHOR = 'Alexandros Tsapournias';
   /** 📰 What's new – newest first. Every line is English and is translated through i18n.js */
   var CHANGES = [
+    { v: '3.4', d: '09.12.2026', items: [
+      '🔊 «Soundbar» button in the player bar: Dolby to the soundbar on / off right there – the choice is kept',
+      '🧭 Easier with the remote: ▼ from a row of buttons goes down at once (no walking through every tab), the settings tabs open as you move over them'] },
     { v: '3.3', d: '08.12.2026', items: [
       '🗣 Zima subtitles: every person gets their own line, a quick exchange is shown with «-» like in real subtitles',
       '🗣 When the Zima already has Greek subtitles for a film, they switch on by themselves',
@@ -353,7 +356,21 @@
         var z0 = c.getAttribute('data-zone'), sib = c;
         do { sib = dir === 'down' ? sib.nextElementSibling : sib.previousElementSibling; }
         while (sib && !(sib.hasAttribute('data-f') && visible(sib)));
-        if (sib && z0 && sib.getAttribute('data-zone') === z0) { this.focus(sib); return; }
+        // only when the next one really is below / above (a row of buttons side by side is not a list: ▼ leaves the row)
+        if (sib && z0 && sib.getAttribute('data-zone') === z0) {
+          var r0 = c.getBoundingClientRect(), r1 = sib.getBoundingClientRect();
+          if (dir === 'down' ? r1.top >= r0.bottom - r0.height * 0.5 : r1.bottom <= r0.top + r0.height * 0.5) { this.focus(sib); return; }
+        }
+      }
+      // ⚙ settings: ▲ from the first row goes to the tab that is open (not to a random tab)
+      if (c && dir === 'up' && S.screen === 'settings' && !modalOpen() && c.getAttribute('data-zone') === 'set') {
+        var rows = [].slice.call($('s-settings').querySelectorAll('[data-zone="set"]')).filter(visible);
+        if (rows[0] === c) { var tb = $('set-tabs').querySelector('.on') || $('set-tabs').querySelector('[data-f]'); if (tb) { this.focus(tb); return; } }
+      }
+      // ⚙ settings: ▼ from the tabs goes to the first row of that tab
+      if (c && dir === 'down' && S.screen === 'settings' && !modalOpen() && c.getAttribute('data-zone') === 'settabs') {
+        var first = [].slice.call($('s-settings').querySelectorAll('[data-zone="set"]')).filter(visible)[0];
+        if (first) { this.focus(first); return; }
       }
       var cands = this.cands();
       if (!c || cands.indexOf(c) < 0) { this.focus(cands[0] || null); return; }
@@ -414,6 +431,7 @@
   var catT, infoT;
   function onFocus(el) {
     var a = el.getAttribute('data-act');
+    if (a === 'set-tab' && S.setTab !== el.getAttribute('data-arg')) settingsTab(el.getAttribute('data-arg'));   // ⚙ ◀ ▶ on the tabs opens them at once
     if (a === 'mg-more') {
       var st = MG.rendered;
       mgAppend();
@@ -4463,6 +4481,7 @@
       var r; try { r = JSON.parse(json); } catch (e) { return; }
       S.nativeOn = false; S.lastKeyAt = Date.now(); kidsStopTrack();
       if (settings().inPlayer) { settings().inPlayer = 0; saveMeta(); }
+      if (r.pass === 'on' || r.pass === 'off') { settings().pass2 = r.pass; saveMeta(); }   // 🔊 3.4: the Soundbar button in the player is kept
       if (UPD && Date.now() - (updAsked[UPD.tag] || 0) > 3600000) setTimeout(askUpdate, 1500);   // a new version came out while watching
       if (r.live) {
         var e = r.key && S.by[r.key], c = e ? e.c : S.zap[r.index + (S.zapOff || 0)];
