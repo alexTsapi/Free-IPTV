@@ -42,6 +42,58 @@ public final class SubSearch {
 
     private SubSearch() { }
 
+    /** 3.6 · what the search is doing right now, so the viewer sees it (not just «loading…»)
+     *  kind: "try" (a name is searched: a = name) · "site" (a = site, n = found, -1 = no answer, -2 = asking now)
+     *        "dl" (n = subtitles being downloaded) · "none" (nothing anywhere) */
+    public interface Status { void say(String kind, String a, int n); }
+
+    /** the steps of a job as text lines (shown by the player) */
+    public static final class Steps implements Status {
+        public final List<String[]> tries = Collections.synchronizedList(new ArrayList<>());   // [name, "site:n site:n …"]
+        public volatile String phase = "search";      // search · dl · done · none
+        public volatile int dl = 0;
+        private final Map<String, Integer> sites = new java.util.LinkedHashMap<>();
+        @Override public synchronized void say(String kind, String a, int n) {
+            switch (kind) {
+                case "try": sites.clear(); tries.add(new String[]{a, ""}); break;
+                case "site": sites.put(a, n); if (!tries.isEmpty()) tries.get(tries.size() - 1)[1] = encode(); break;
+                case "dl": phase = "dl"; dl = n; break;
+                case "none": phase = "none"; break;
+                default: break;
+            }
+        }
+        private String encode() {
+            StringBuilder b = new StringBuilder();
+            for (Map.Entry<String, Integer> e : sites.entrySet()) b.append(e.getKey()).append(':').append(e.getValue()).append(';');
+            return b.toString();
+        }
+        /** the lines for the screen, with the words of the app's language */
+        public String text(String lang) {
+            boolean el = "el".equals(lang), de = "de".equals(lang);
+            StringBuilder b = new StringBuilder();
+            List<String[]> copy;
+            synchronized (tries) { copy = new ArrayList<>(tries); }
+            int from = Math.max(0, copy.size() - 3);                     // the last 3 names tried
+            for (int i = from; i < copy.size(); i++) {
+                String[] t = copy.get(i);
+                b.append("🔎 «").append(t[0]).append("»\n");
+                StringBuilder row = new StringBuilder("    ");
+                for (String part : t[1].split(";")) {
+                    if (part.isEmpty()) continue;
+                    int c = part.lastIndexOf(':');
+                    String site = part.substring(0, c);
+                    int n = Integer.parseInt(part.substring(c + 1));
+                    row.append(site).append(' ').append(n == -2 ? "…" : n == -1 ? (el ? "⚠ δεν απαντά" : de ? "⚠ antwortet nicht" : "⚠ no answer")
+                            : n == 0 ? "✕" : "✔ " + n).append("   ");
+                }
+                b.append(row.toString().replaceAll("\\s+$", "")).append("\n");
+            }
+            if ("dl".equals(phase)) b.append(el ? "⬇ Κατεβάζω " + dl + " υπότιτλους και διαλέγω αυτόν που ταιριάζει…" : de ? "⬇ Lade " + dl + " Untertitel und wähle den passenden…" : "⬇ Downloading " + dl + " subtitles, picking the one that fits…");
+            if ("none".equals(phase)) b.append(el ? "✕ Δεν βρέθηκε τίποτα σε καμία σελίδα" : de ? "✕ Auf keiner Seite etwas gefunden" : "✕ Nothing found on any site");
+            return b.toString().trim();
+        }
+    }
+
     // ─────────────────────────── search ───────────────────────────
     // ───────── 💬 automatic subtitles: searched early (while choosing the episode) and kept ready ─────────
     /** one search for one film / episode in one language; filled in the background */
@@ -50,6 +102,7 @@ public final class SubSearch {
         public final List<Result> results = Collections.synchronizedList(new ArrayList<>());
         public final Map<Result, String> texts = new java.util.concurrent.ConcurrentHashMap<>();   // downloaded, UTF-8
         public final long started = System.currentTimeMillis();
+        public final Steps steps = new Steps();          // 3.6 · what is happening, for the screen
     }
 
     private static final Object GS_LOCK = new Object();
@@ -70,13 +123,14 @@ public final class SubSearch {
         if (JOBS.size() > 30) for (String x : new ArrayList<>(JOBS.keySet())) if (JOBS.size() > 20) JOBS.remove(x);
         POOL.execute(() -> {
             try {
-                List<Result> found = searchAll(titles, year, season, episode, lang);
+                List<Result> found = searchAll(titles, year, season, episode, lang, j.steps);
                 for (Result r : found) if (lang.equalsIgnoreCase(r.lang)) j.results.add(r);
             } catch (Throwable ignored) { }
             j.searched = true;
             List<Result> top;
             synchronized (j.results) { top = new ArrayList<>(j.results.subList(0, Math.min(6, j.results.size()))); }
-            if (top.isEmpty()) { j.done = true; return; }
+            if (top.isEmpty()) { j.steps.say("none", "", 0); j.done = true; return; }
+            j.steps.say("dl", "", top.size());
             java.util.concurrent.CountDownLatch left = new java.util.concurrent.CountDownLatch(top.size());
             for (Result r : top) POOL.execute(() -> {                         // all candidates at the same time
                 try {
@@ -104,6 +158,10 @@ public final class SubSearch {
 
     /** tries every name the film / series is known by, and shorter forms of it, until something is found */
     public static List<Result> searchAll(List<String> titles, String year, int season, int episode, String langs) {
+        return searchAll(titles, year, season, episode, langs, null);
+    }
+
+    public static List<Result> searchAll(List<String> titles, String year, int season, int episode, String langs, Status st) {
         List<String> tries = new ArrayList<>();
         for (String t : titles) {
             if (t == null) continue;
@@ -118,9 +176,12 @@ public final class SubSearch {
         long until = System.currentTimeMillis() + 40000;
         for (String t : tries) {
             if (System.currentTimeMillis() > until) break;              // never longer than ~40 s in total
-            List<Result> r = search(t, year, season, episode, langs);
+            if (st != null) st.say("try", t + (year != null && !year.isEmpty() ? " (" + year + ")" : "")
+                    + (season > 0 ? String.format(Locale.US, " S%02dE%02d", season, episode) : ""), 0);
+            List<Result> r = search(t, year, season, episode, langs, st);
             if (!r.isEmpty()) return r;
         }
+        if (st != null) st.say("none", "", 0);
         return new ArrayList<>();
     }
 
@@ -132,19 +193,41 @@ public final class SubSearch {
 
     /** all sources in parallel; Greek first, then the rest, most downloaded first inside each source */
     public static List<Result> search(String query, String year, int season, int episode, String langs) {
+        return search(query, year, season, episode, langs, null);
+    }
+
+    /** one site: asks it and tells the screen what came back (✔ n · ✕ · ⚠ no answer) */
+    private static Thread site(String name, Status st, List<Result> into, java.util.concurrent.Callable<List<Result>> ask) {
+        if (st != null) st.say("site", name, -2);
+        return new Thread(() -> {
+            try {
+                List<Result> r = ask.call();
+                into.addAll(r);
+                if (st != null) st.say("site", name, r.size());
+            } catch (Throwable e) {
+                if (st != null) st.say("site", name, -1);
+            }
+        });
+    }
+
+    public static List<Result> search(String query, String year, int season, int episode, String langs, Status st) {
         final List<Result> gs = Collections.synchronizedList(new ArrayList<>());
         final List<Result> sg = Collections.synchronizedList(new ArrayList<>());
         final List<Result> pn = Collections.synchronizedList(new ArrayList<>());
         boolean greek = langs == null || langs.contains("el");
         List<Thread> th = new ArrayList<>();
         if (greek) {
-            th.add(new Thread(() -> { try { gs.addAll(greekSubs(query, year, season, episode)); } catch (Throwable ignored) { } }));
-            th.add(new Thread(() -> { try { sg.addAll(subtitlesGr(query, year, season, episode)); } catch (Throwable ignored) { } }));
+            th.add(site("GreekSubs", st, gs, () -> greekSubs(query, year, season, episode)));
+            th.add(site("Subtitles.gr", st, sg, () -> subtitlesGr(query, year, season, episode)));
         }
-        th.add(new Thread(() -> { try { pn.addAll(podnapisi(query, year, season, episode, langs)); } catch (Throwable ignored) { } }));
+        th.add(site("Podnapisi", st, pn, () -> podnapisi(query, year, season, episode, langs)));
         for (Thread t : th) t.start();
         long end = System.currentTimeMillis() + 25000;                  // a slow site does not hold up the others
         for (Thread t : th) try { t.join(Math.max(1, end - System.currentTimeMillis())); } catch (InterruptedException ignored) { }
+        if (st != null) {                                               // still asking after 25 s = no answer
+            String[] names = greek ? new String[]{"GreekSubs", "Subtitles.gr", "Podnapisi"} : new String[]{"Podnapisi"};
+            for (int i = 0; i < th.size(); i++) if (th.get(i).isAlive()) st.say("site", names[i], -1);
+        }
         List<Result> out = new ArrayList<>();
         for (List<Result> l : new List[]{gs, sg, pn}) {
             List<Result> copy;

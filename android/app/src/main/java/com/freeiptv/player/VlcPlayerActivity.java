@@ -653,6 +653,7 @@ public class VlcPlayerActivity extends Activity {
         new Thread(() -> {
             try {
                 long t0 = System.currentTimeMillis();
+                String shown = "";
                 java.util.Set<SubSearch.Result> scored = new java.util.HashSet<>();
                 String best = null, bestLabel = null;
                 int bestScore = Integer.MIN_VALUE;
@@ -679,9 +680,14 @@ public class VlcPlayerActivity extends Activity {
                         break;
                     }
                     if (job.done && job.texts.isEmpty()) break;
+                    String now = job.steps.text(lang);                  // 3.6 · which site is asked, what came back
+                    if (!now.isEmpty() && !now.equals(shown)) { shown = now; subMsg("💬 " + t("autosearch") + "\n" + now, 45000); }
                     Thread.sleep(250);
                 }
-                if (!applied && !finished) subMsg("💬 " + t("autonone") + "  (" + autoSubLang.toUpperCase(Locale.US) + ")", 7000);
+                if (!applied && !finished) {
+                    String why = job.steps.text(lang);
+                    subMsg("💬 " + t("autonone") + "  (" + autoSubLang.toUpperCase(Locale.US) + ")" + (why.isEmpty() ? "" : "\n" + why), 12000);
+                }
             } catch (Throwable ignored) { }
         }).start();
     }
@@ -712,13 +718,26 @@ public class VlcPlayerActivity extends Activity {
     private void onlineSearch() {
         pauseForSubs();
         message("⏸ " + t("searching"), 60000);
+        final SubSearch.Steps steps = new SubSearch.Steps();
+        final boolean[] over = {false};
+        final Runnable show = new Runnable() {                          // 3.6 · the sites and what each one found, live
+            String last = "";
+            @Override public void run() {
+                if (over[0] || finished) return;
+                String now = steps.text(lang);
+                if (!now.equals(last)) { last = now; message("⏸ " + t("searching") + (now.isEmpty() ? "" : "\n\n" + now), 60000); }
+                handler.postDelayed(this, 300);
+            }
+        };
+        handler.post(show);
         new Thread(() -> {
             List<String> names = new ArrayList<>();
             names.add(subQ);
             names.addAll(subAlts);
-            final List<SubSearch.Result> res = SubSearch.searchAll(names, subYear, subSeason, subEpisode, subLangsQ);
+            final List<SubSearch.Result> res = SubSearch.searchAll(names, subYear, subSeason, subEpisode, subLangsQ, steps);
             runOnUiThread(() -> {
-                if (res.isEmpty()) { message(t("notfound"), 3500); resumeAfterSubs(); return; }
+                over[0] = true;
+                if (res.isEmpty()) { message(t("notfound") + "\n\n" + steps.text(lang), 9000); resumeAfterSubs(); return; }
                 message("", 1);
                 String[] labels = new String[res.size()];
                 for (int i = 0; i < labels.length; i++) {

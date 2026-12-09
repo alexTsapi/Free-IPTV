@@ -30,10 +30,16 @@
   var CHUNK = /Android|Tizen|Web0S|webOS/i.test(navigator.userAgent) ? 60 : 120, RECENT_LIMIT = 60, SEARCH_LIMIT = 1000;
   var BACK_KEYS = [8, 27, 10009, 461], CH_UP = [33, 427], CH_DOWN = [34, 428];
   // ⚠ raise this with every new APK (same as versionName in android/app/build.gradle) – shown top right
-  var APP_VERSION = '3.5';
+  var APP_VERSION = '4.0';
   var APP_AUTHOR = 'Alexandros Tsapournias';
   /** 📰 What's new – newest first. Every line is English and is translated through i18n.js */
   var CHANGES = [
+    { v: '4.0', d: '09.12.2026', items: [
+      '🎨 New look 4.0 for every TV, Fire TV and Android box (Xiaomi, Lenovo …): a big spotlight on top shows the film, series or channel you are on, with its story and picture',
+      '🆕 «New movies» and «New series» with big posters right on the start screen – also for big lists, the newest categories are fetched in the background',
+      '⚡ Light and fast: no heavy effects, pictures load only when they are needed (the classic look stays in Settings → Look)'] },
+    { v: '3.6', d: '09.12.2026', items: [
+      '💬 The subtitle search shows what it is doing: which name it searches, on which site, and what each site found (✔ / ✕ / ⚠ no answer)'] },
     { v: '3.5', d: '09.12.2026', items: [
       '🧭 Movies & series with the remote: ▶ from the categories goes to the films, ▲ from the top goes to 🔍 search, ▼ back to the films, the film page never jumps to the top bar',
       '🔍 OK on the search box opens the search with the on-screen keyboard',
@@ -463,6 +469,7 @@
   var catT, infoT;
   function onFocus(el) {
     var a = el.getAttribute('data-act');
+    if ((a === 'hc' || a === 'cw') && S.screen === 'home') spotFor(el);                  // 🎨 4.0 spotlight
     if (a === 'set-tab' && S.setTab !== el.getAttribute('data-arg')) settingsTab(el.getAttribute('data-arg'));   // ⚙ ◀ ▶ on the tabs opens them at once
     if (a === 'mg-more') {
       var st = MG.rendered;
@@ -567,7 +574,7 @@
     renderCW();
     renderMyListBtn();
     if (classicUi()) { $('home-hero').innerHTML = ''; $('home-hero').classList.add('hidden'); $('home-rows').innerHTML = ''; }
-    else { renderHero(); renderRows(); }
+    else { renderRows(); renderHero(); homeFeed(); }
     setTimeout(warnExpiry, 1500);
     var cnt = {};
     Object.keys(counts).forEach(function (k) {
@@ -2301,7 +2308,7 @@
     var cp = curProfile();
     $('v-update').textContent = 'v' + APP_VERSION;
     if ($('v-about')) $('v-about').textContent = 'v' + APP_VERSION + ' · ' + APP_AUTHOR;
-    if ($('v-ui')) $('v-ui').textContent = classicUi() ? T('🪶 Classic (light)') : T('✨ Modern (heavier)');
+    if ($('v-ui')) $('v-ui').textContent = classicUi() ? T('🪶 Classic (light)') : T('✨ 4.0 – new look');
     if ($('v-one')) $('v-one').textContent = settings().oneDevice === false ? T('Off') : T('On');
     if ($('v-sync')) { var sc = syncCfg(), sn = sc && sc.devs ? Object.keys(sc.devs).length : 0; $('v-sync').textContent = sc && sc.code ? T('On') + (sn ? ' · ' + T('{0} TVs', sn + 1) : '') : T('Off'); }
     $('v-prof').textContent = profiles().length > 1 ? profAv(cp) + ' ' + profName(cp) + ' · ' + T('{0} profiles', profiles().length) : T('Off');
@@ -3174,7 +3181,7 @@
     if (x && S.data.positions) delete S.data.positions[pk];            // next time it starts from the beginning
     saveData(); renderCW(); renderHero();
     toast('✕ ' + x.name);
-    if (!keepFocus && S.screen === 'home') Nav.reset($('s-home').querySelector('[data-act="cw"]') || $('home-hero').querySelector('[data-f]') || $('s-home').querySelector('[data-act="section"]'));
+    if (!keepFocus && S.screen === 'home') Nav.reset($('s-home').querySelector('[data-act="cw"]') || $('s-home').querySelector('[data-act="section"]'));
   }
   /** 🧹 one list with everything in «Continue watching»: pick what goes, or clear all */
   function cwEdit(focus) {
@@ -3192,13 +3199,13 @@
         confirmBox(T('🗑 Remove everything ({0})', l.length), T('⏯ Continue watching'), T('Delete')).then(function (ok) {
           if (!ok) { cwEdit(); return; }
           S.data.cw.forEach(cwGone); S.data.cw = []; saveData(); renderCW(); renderHero(); toast(T('🧹 Done'));
-          if (S.screen === 'home') Nav.reset($('home-hero').querySelector('[data-f]') || $('s-home').querySelector('[data-act="section"]'));
+          if (S.screen === 'home') Nav.reset($('s-home').querySelector('[data-act="section"]'));
         });
         return;
       }
       var at = cwFind(v);
       cwRemove(v, true);
-      if (cwList().length) cwEdit(at); else if (S.screen === 'home') Nav.reset($('home-hero').querySelector('[data-f]') || $('s-home').querySelector('[data-act="section"]'));
+      if (cwList().length) cwEdit(at); else if (S.screen === 'home') Nav.reset($('s-home').querySelector('[data-act="section"]'));
     });
   }
 
@@ -3630,13 +3637,27 @@
     if (tg.q.year) tries.push({ query: tg.q.query, season: tg.q.season, episode: tg.q.episode });
     var shortQ = String(tg.q.query).split(/\s+[-:|]\s+|:/)[0].trim();
     if (shortQ.length >= 3 && shortQ.toLowerCase() !== String(tg.q.query).toLowerCase()) tries.push({ query: shortQ, season: tg.q.season, episode: tg.q.episode });
+    // 3.6 · the screen shows which name is searched where, and what came back
+    var steps = [];
+    var showSteps = function (extra) {
+      if (!modalOpen()) return;
+      modal({ title: T('💬 Subtitles online'), text: steps.join('\n') + (extra ? '\n\n' + extra : '') });
+    };
     tries.reduce(function (p, q) {
-      return p.then(function (found) { return found && found.length ? found : Core.pnSearch(q, langs); });
+      return p.then(function (found) {
+        if (found && found.length) return found;
+        var line = '🔎 «' + q.query + (q.year ? ' (' + q.year + ')' : '') + (q.season ? ' S' + q.season + 'E' + q.episode : '') + '»  ·  Podnapisi ';
+        steps.push(line + '…'); showSteps();
+        return Core.pnSearch(q, langs).then(function (r) {
+          steps[steps.length - 1] = line + (r && r.length ? '✔ ' + r.length : '✕');
+          return r;
+        }, function () { steps[steps.length - 1] = line + T('⚠ no answer'); return null; });
+      });
     }, Promise.resolve(null)).then(function (list) {
       list = list || [];
       if (!modalOpen()) return;
       list.sort(function (a, b) { return (langs.indexOf(a.lang) - langs.indexOf(b.lang)) || (b.dl - a.dl); });
-      if (!list.length) { modal({ title: T('💬 Subtitles online'), text: T('No subtitles found for «{0}».', tg.title) }); return; }
+      if (!list.length) { showSteps(T('No subtitles found for «{0}».', tg.title)); return; }
       modal({ title: T('💬 Subtitles – {0}', tg.title), list: list.slice(0, 30).map(function (x, i) {
         return { label: (FLAG[x.lang] || '🌐') + ' ' + x.lang.toUpperCase() + '  ·  ' + (x.release || x.title).slice(0, 70) + (x.hi ? '  ♿' : '') + (x.dl ? '   ⬇' + x.dl : ''), value: String(i) };
       }) }).then(function (v) {
@@ -4314,7 +4335,7 @@
       case 'set-log': logMenu(); break;
       case 'set-news': whatsNew(null); break;
       case 'set-sync': break;
-      case 'set-ui': settings().ui = classicUi() ? 'modern' : 'classic'; saveMeta(); applyUi(); renderSettings(); toast(classicUi() ? T('🪶 Classic look – light') : T('✨ Modern look')); break;
+      case 'set-ui': settings().ui = classicUi() ? 'modern' : 'classic'; saveMeta(); applyUi(); renderSettings(); toast(classicUi() ? T('🪶 Classic look – light') : T('✨ 4.0 – new look')); break;
       case 'set-one': settings().oneDevice = settings().oneDevice === false; saveMeta(); renderSettings(); if (settings().oneDevice !== false) oneListen(); else oneStop(); break;
       case 'set-about': aboutBox(); break;
       case 'nav-more': navMore(); break;
@@ -4555,7 +4576,7 @@
   function isFireTv() {
     try { return !!(window.AndroidApp && AndroidApp.deviceInfo && /amazon|\bAFT/i.test(String(AndroidApp.deviceInfo()))); } catch (e) { return false; }
   }
-  function classicUi() { var u = settings().ui; return u === 'classic' || (!u && isFireTv()); }
+  function classicUi() { return settings().ui === 'classic'; }      // 4.0: the new look for every TV, Fire TV and Android box too
   function applyUi() {
     var c = classicUi();
     document.body.classList.toggle('ui-classic', c);
@@ -4635,30 +4656,135 @@
     return r;
   }
   function progPct(p) { var nw = Date.now() / 1000; return p && p.st && p.en > p.st ? Math.max(0, Math.min(100, Math.round(100 * (nw - p.st) / (p.en - p.st)))) : 0; }
+  // ═════════ 4.0 · spotlight: the big panel on top shows what the cursor is on (light: no blur, one picture) ═════════
+  var SPOT = { t: null, bdT: null, info: {}, cur: '' };
   function renderHero() {
-    var box = $('home-hero'), h = null, nw = Date.now() / 1000;
+    var h = null, nw = Date.now() / 1000;
     if (S.data && !S.loadingData) {
       var m = (SP.res || []).filter(function (x) { return x.st <= nw && x.en > nw; })[0];
       var cw = cwList().filter(function (x) { var e = S.by[x.key]; return !e || allowed(e); })[0];
-      if (m) h = { kind: 'match', k: '⚽ ' + T('LIVE now'), t: m.t, s: '📺 ' + m.chans[0].name, img: m.chans[0].logo, logo: true, go: 'match', btn: T('▶ Watch') };
+      if (m) h = { k: '⚽ ' + T('LIVE now'), t: m.t, s: '📺 ' + m.chans[0].name, img: m.chans[0].logo, logo: true };
       else if (cw) {
         var pct = cw.dur > 0 ? Math.min(100, Math.round(100 * cw.pos / cw.dur)) : 0;
-        h = { kind: 'cw', k: T('⏯ Continue watching'), t: cw.name, s: (cw.ep ? 'S' + cw.ep.season + ' · ' + cw.ep.label + ' · ' : '') + T('stopped at {0}', fmt(cw.pos)), img: cw.img, pct: pct, go: 'cw:' + cw.pk, btn: T('▶ Continue') };
+        h = { k: T('⏯ Continue watching'), t: cw.name, s: (cw.ep ? 'S' + cw.ep.season + ' · ' + cw.ep.label + ' · ' : '') + T('stopped at {0}', fmt(cw.pos)), img: cw.img, poster: true, pct: pct };
       } else {
-        var f = S.data.favorites.map(function (k) { return S.by[k]; }).filter(function (e) { return e && e.g.section === 'live' && allowed(e); })[0];
-        if (f) { var pr = nowProg(f.c); h = { kind: 'fav', k: '⭐ ' + T('Your channel'), t: f.c.name, s: pr ? T('Now: {0}', pr.t) : '', img: f.c.logo, logo: true, go: 'live:' + f.c.key, btn: T('▶ Watch') }; }
+        var nm = homeNew('movie')[0] || homeNew('series')[0];
+        if (nm) h = spotVod(nm.c, nm.g);
+        else {
+          var f = S.data.favorites.map(function (k) { return S.by[k]; }).filter(function (e) { return e && e.g.section === 'live' && allowed(e); })[0];
+          if (f) { var pr = nowProg(f.c); h = { k: '⭐ ' + T('Your channel'), t: f.c.name, s: pr ? T('Now: {0}', pr.t) : '', img: f.c.logo, logo: true }; }
+        }
       }
     }
     HERO = h;
+    SPOT.cur = '';
+    spotShow(h);
+  }
+  function spotVod(c, g) {
+    var meta = [], yr = String(c.name).match(/\b(19[3-9]\d|20[0-4]\d)\b/);
+    if (c.rating && String(c.rating) !== '0') meta.push('★ ' + String(c.rating).slice(0, 3));
+    if (yr) meta.push(yr[1]);
+    if (g) meta.push(gname(g));
+    return { k: (g && g.section === 'series' ? '📼 ' + T('Series') : '🎬 ' + T('Movie')) + (isNew(c) ? '  ·  ' + T('NEW') : ''), t: c.name, s: meta.join('  ·  '), img: c.logo, poster: true, c: c };
+  }
+  function spotShow(h) {
+    var box = $('home-hero');
     box.classList.toggle('hidden', !h);
+    clearTimeout(SPOT.bdT);
+    SPOT.showing = (h && h.c && h.c.key) || '';
     if (!h) { box.innerHTML = ''; return; }
-    box.style.backgroundImage = h.img && !h.logo ? 'url("' + String(h.img).replace(/"/g, '%22') + '")' : 'none';
+    box.style.backgroundImage = 'none';
     box.classList.toggle('noimg', !h.img);
-    box.innerHTML = (h.logo && h.img ? '<img class="hlogo" src="' + esc(h.img) + '" alt="" onerror="this.remove()">' : '') +
+    box.innerHTML = (h.img ? '<img class="' + (h.logo ? 'hlogo' : 'hpost') + '" src="' + esc(h.img) + '" alt="" onerror="this.remove()">' : '') +
       '<div class="hb"><div class="hk">' + esc(h.k) + '</div><div class="ht">' + esc(h.t) + '</div>' + (h.s ? '<div class="hs">' + esc(h.s) + '</div>' : '') +
-      (h.pct ? '<div class="hbar"><i style="width:' + h.pct + '%"></i></div>' : '') +
-      '<div class="hbtns"><div class="btn primary" data-f data-zone="hero" data-act="hero" data-arg="' + esc(h.go) + '">' + esc(h.btn) + '</div>' +
-      (h.kind === 'cw' ? '<div class="btn" data-f data-zone="hero" data-act="cw-x" data-arg="' + esc(h.go.slice(3)) + '">' + esc(T('✓ Finished – remove')) + '</div>' : '') + '</div></div>';
+      '<div class="hp" id="spot-plot"></div>' + (h.pct ? '<div class="hbar"><i style="width:' + h.pct + '%"></i></div>' : '') + '</div>';
+    // the story and the big picture of a film come a moment later, only when the cursor stays on it
+    var c = h.c, src = source();
+    if (!c || !src || src.type !== 'xtream' || !(c.stream_id || c.series_id)) return;
+    var k = c.key;
+    SPOT.bdT = setTimeout(function () {
+      var have = SPOT.info[k];
+      (have ? Promise.resolve(have) : (c.series_id ? Core.xtSeriesInfo(src, c.series_id).then(function (r) { return r.info || {}; }) : Core.xtVodInfo(src, c.stream_id)))
+        .then(function (info) {
+          info = info || {};
+          SPOT.info[k] = info;
+          if (HERO_KEY() !== k) return;
+          var pl = $('spot-plot'); if (pl) pl.textContent = info.plot || info.description || '';
+          var bd = info.backdrop_path, u = (Array.isArray(bd) ? bd[0] : bd) || '';
+          if (u && /^https?:/i.test(u)) {
+            var im = new Image();
+            im.onload = function () { if (HERO_KEY() === k) { box.style.backgroundImage = 'url("' + u.replace(/"/g, '%22') + '")'; box.classList.add('bd'); } };
+            im.src = u;
+          }
+        }, function () { /* no info: the name is enough */ });
+    }, 700);
+    function HERO_KEY() { return SPOT.showing; }
+  }
+  /** the card the cursor is on → the spotlight (a short wait, so fast scrolling stays fast) */
+  function spotFor(el) {
+    clearTimeout(SPOT.t);
+    SPOT.t = setTimeout(function () {
+      if (S.screen !== 'home' || Nav.cur !== el) return;
+      var arg = el.getAttribute('data-arg') || '', act = el.getAttribute('data-act');
+      if (arg === SPOT.cur) return;
+      SPOT.cur = arg;
+      var h = null;
+      if (act === 'cw') {
+        var x = cwList()[cwFind(arg)];
+        if (x) { var pct = x.dur > 0 ? Math.min(100, Math.round(100 * x.pos / x.dur)) : 0;
+          h = { k: T('⏯ Continue watching'), t: x.name, s: (x.ep ? 'S' + x.ep.season + ' · ' + x.ep.label + ' · ' : '') + T('stopped at {0}', fmt(x.pos)), img: x.img, poster: true, pct: pct }; }
+      } else {
+        var i = arg.indexOf(':'), kind = arg.slice(0, i), key = arg.slice(i + 1), e = S.by[key] || (FEED.by[key]);
+        if (kind === 'vod' && e) h = spotVod(e.c, e.g);
+        else if (kind === 'live' && e) { var p = nowProg(e.c); h = { k: '📺 ' + gname(e.g), t: e.c.name, s: p ? T('Now: {0}', p.t) : '', img: e.c.logo, logo: true }; }
+        else if (kind === 'match') { var m = (SP.res || []).filter(function (x2) { return x2.en > Date.now() / 1000; })[+key]; if (m) h = { k: '⚽ ' + (m.st <= Date.now() / 1000 ? T('LIVE now') : dayLabel(m.st) + ' ' + fmtHM(m.st)), t: m.t, s: '📺 ' + m.chans[0].name, img: m.chans[0].logo, logo: true }; }
+      }
+      if (h) spotShow(h);
+    }, 140);
+  }
+  // ═════════ 4.0 · «New» rows also for big Xtream lists: a few categories are fetched in the background ═════════
+  var FEED = { by: {}, list: { movie: [], series: [] }, for: '', busy: false };
+  function homeNew(sec) {
+    var l = [], seen = {};
+    if (!S.data) return l;
+    S.data.groups.forEach(function (g) {
+      if (g.section === sec && !g.hidden && kidsOK(g) && !(g.locked && !S.unlocked)) g.channels.forEach(function (c) { if (!c.hidden && c.added && !seen[c.key]) { seen[c.key] = 1; l.push({ c: c, g: g }); } });
+    });
+    FEED.list[sec].forEach(function (x) { if (!seen[x.c.key] && !x.g.hidden && kidsOK(x.g)) { seen[x.c.key] = 1; l.push(x); } });
+    l.sort(function (a, b) { return (b.c.added || 0) - (a.c.added || 0); });
+    return l.slice(0, 30);
+  }
+  function homeFeed() {
+    var src = source();
+    if (!src || src.type !== 'xtream' || !S.data || S.loadingData || FEED.busy || classicUi()) return;
+    if (FEED.for === S.meta.active) return;
+    FEED.for = S.meta.active; FEED.by = {}; FEED.list = { movie: [], series: [] };
+    var adult = /adult|xxx|18\s*\+|\+\s*18|porn|erot/i, fresh = /new|νέ[εαο]|νεα|neu|nouv|novit|latest|recent|20(2[5-9])|cinema|σινεμά|κινηματογρ|box\s*office|top/i;
+    var pick = function (sec, n) {
+      var gs = S.data.groups.filter(function (g) { return g.section === sec && g.lazy && !g.hidden && kidsOK(g) && !g.locked && !adult.test(g.name); });
+      gs.sort(function (a, b) { return (fresh.test(b.name) ? 1 : 0) - (fresh.test(a.name) ? 1 : 0); });   // «New releases», «2026», «Cinema» first
+      return gs.slice(0, n);
+    };
+    var todo = pick('movie', 2).concat(pick('series', 1));
+    if (!todo.length) return;
+    FEED.busy = true;
+    var next = function () {
+      var g = todo.shift();
+      if (!g || FEED.for !== S.meta.active) { FEED.busy = false; return; }
+      (g.fetched ? Promise.resolve() : loadLazy(g)).then(function () {
+        g.channels.forEach(function (c) { if (c.added) { FEED.by[c.key] = { c: c, g: g }; FEED.list[g.section].push({ c: c, g: g }); } });
+        if (S.screen === 'home' && !S.playing) homeRefreshRows();
+      }, function () { /* this category did not come: the next one */ }).then(function () { setTimeout(next, 400); });
+    };
+    setTimeout(next, 1500);
+  }
+  /** new cards in the rows without losing the place of the cursor */
+  function homeRefreshRows() {
+    var cur = Nav.cur, arg = cur && cur.getAttribute('data-arg'), zone = cur && cur.getAttribute('data-zone');
+    var inRows = cur && $('home-rows').contains(cur);
+    renderRows();
+    if (!SPOT.cur) renderHero();
+    if (inRows) { var back = $('home-rows').querySelector('[data-zone="' + zone + '"][data-arg="' + String(arg).replace(/"/g, '\\"') + '"]'); Nav.focus(back || $('home-rows').querySelector('[data-f]')); }
   }
   function heroGo(arg) {
     if (!arg) return;
@@ -4671,6 +4797,14 @@
     if (!S.data || S.loadingData) { box.innerHTML = ''; return; }
     var row = function (title, cards) { if (cards.length) html.push('<div class="hrow-t">' + esc(title) + '</div><div class="hrow">' + cards.join('') + '</div>'); };
     var nw = Date.now() / 1000;
+    // 🆕 4.0: new films / series first, big posters (also from the categories fetched in the background)
+    ['movie', 'series'].forEach(function (sec) {
+      row(sec === 'movie' ? T('🆕 New movies') : T('🆕 New series'), homeNew(sec).slice(0, 24).map(function (x) {
+        var c = x.c;
+        return '<div class="hc p" data-f data-zone="hr-' + sec + '" data-act="hc" data-arg="vod:' + esc(c.key) + '"><div class="hi">' + hcImg(c.logo, sec === 'movie' ? '🎬' : '📼') +
+          (isNew(c) ? '<span class="nb">' + esc(T('NEW')) + '</span>' : '') + (c.rating ? '<span class="rb">★ ' + esc(String(c.rating).slice(0, 3)) + '</span>' : '') + '</div><div class="hn">' + esc(c.name) + '</div></div>';
+      }));
+    });
     // ⭐ favorite channels with what is on now
     row(T('⭐ Your channels'), S.data.favorites.map(function (k) { return S.by[k]; }).filter(function (e) { return e && e.g.section === 'live' && allowed(e); }).slice(0, 30).map(function (e) {
       var p = nowProg(e.c), pct = progPct(p);
@@ -4689,16 +4823,6 @@
       return '<div class="hc p" data-f data-zone="hr-wl" data-act="hc" data-arg="vod:' + esc(e.c.key) + '"><div class="hi">' + hcImg(e.c.logo, '🎬') + (nn ? '<span class="nb">🆕 ' + nn + '</span>' : '') +
         '</div><div class="hn">' + esc(e.c.name) + '</div></div>';
     }));
-    // 🆕 new films / series (of the categories already on the device)
-    ['movie', 'series'].forEach(function (sec) {
-      var l = [];
-      S.data.groups.forEach(function (g) { if (g.section === sec && !g.hidden && kidsOK(g) && !(g.locked && !S.unlocked)) g.channels.forEach(function (c) { if (!c.hidden && c.added) l.push(c); }); });
-      l.sort(function (a, b) { return (b.added || 0) - (a.added || 0); });
-      row(sec === 'movie' ? T('🆕 New movies') : T('🆕 New series'), l.slice(0, 24).map(function (c) {
-        return '<div class="hc p" data-f data-zone="hr-' + sec + '" data-act="hc" data-arg="vod:' + esc(c.key) + '"><div class="hi">' + hcImg(c.logo, sec === 'movie' ? '🎬' : '📼') +
-          (isNew(c) ? '<span class="nb">' + esc(T('NEW')) + '</span>' : '') + (c.rating ? '<span class="rb">★ ' + esc(String(c.rating).slice(0, 3)) + '</span>' : '') + '</div><div class="hn">' + esc(c.name) + '</div></div>';
-      }));
-    });
     // 📺 last watched channels
     row(T('🕘 Watched lately'), S.data.recent.map(function (k) { return S.by[k]; }).filter(function (e) { return e && e.g.section === 'live' && allowed(e) && S.data.favorites.indexOf(e.c.key) < 0; }).slice(0, 20).map(function (e) {
       var p = nowProg(e.c);
@@ -4713,6 +4837,7 @@
     if (kind === 'match') { var m = (SP.res || []).filter(function (x) { return x.en > Date.now() / 1000; })[+key]; if (!m) return;
       if (m.st <= Date.now() / 1000) { S.list = m.chans; playLive(m.chans[0]); } else sportsMenu(); return; }
     var e = S.by[key];
+    if (!e && FEED.by[key]) { e = FEED.by[key]; S.by[key] = e; }          // 4.0: a film of the «New» row whose category is not in memory now
     if (!e || !allowed(e)) { toast(T('Not in this playlist any more')); return; }
     if (kind === 'live') {
       var favs = S.data.favorites.map(function (x) { return S.by[x]; }).filter(function (x) { return x && x.g.section === 'live' && allowed(x); }).map(function (x) { return x.c; });
