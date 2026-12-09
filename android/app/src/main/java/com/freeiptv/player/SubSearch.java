@@ -39,6 +39,9 @@ public final class SubSearch {
     static String SG = "http://gr.greek-subtitles.com/";
     static String SG_DL = "http://www.greeksubtitles.info/getp.php?id=";
     static String PN = "https://www.podnapisi.net/subtitles/";
+    static String OS = "https://rest.opensubtitles.org/search/";       // 3.7 · OpenSubtitles (the biggest, many Greek ones), no account
+    static String YS = "https://yts-subs.com/";                        // 3.7 · YIFY subtitles (films), no account
+    static String YS_DL = "https://subtitles.yts-subs.com/subtitles/";
 
     private SubSearch() { }
 
@@ -221,15 +224,23 @@ public final class SubSearch {
             th.add(site("Subtitles.gr", st, sg, () -> subtitlesGr(query, year, season, episode)));
         }
         th.add(site("Podnapisi", st, pn, () -> podnapisi(query, year, season, episode, langs)));
+        final List<Result> os = Collections.synchronizedList(new ArrayList<>());
+        final List<Result> ys = Collections.synchronizedList(new ArrayList<>());
+        th.add(site("OpenSubtitles", st, os, () -> openSubtitles(query, year, season, episode, langs)));
+        if (season == 0) th.add(site("YIFY", st, ys, () -> yify(query, year, langs)));
         for (Thread t : th) t.start();
         long end = System.currentTimeMillis() + 25000;                  // a slow site does not hold up the others
         for (Thread t : th) try { t.join(Math.max(1, end - System.currentTimeMillis())); } catch (InterruptedException ignored) { }
         if (st != null) {                                               // still asking after 25 s = no answer
-            String[] names = greek ? new String[]{"GreekSubs", "Subtitles.gr", "Podnapisi"} : new String[]{"Podnapisi"};
+            List<String> nl = new ArrayList<>();
+            if (greek) { nl.add("GreekSubs"); nl.add("Subtitles.gr"); }
+            nl.add("Podnapisi"); nl.add("OpenSubtitles");
+            if (season == 0) nl.add("YIFY");
+            String[] names = nl.toArray(new String[0]);
             for (int i = 0; i < th.size(); i++) if (th.get(i).isAlive()) st.say("site", names[i], -1);
         }
         List<Result> out = new ArrayList<>();
-        for (List<Result> l : new List[]{gs, sg, pn}) {
+        for (List<Result> l : new List[]{gs, sg, os, pn, ys}) {
             List<Result> copy;
             synchronized (l) { copy = new ArrayList<>(l); }
             Collections.sort(copy, (x, y) -> y.downloads - x.downloads);
@@ -432,6 +443,81 @@ public final class SubSearch {
         return out;
     }
 
+    private static final String[][] OS_LANG = {{"el", "ell"}, {"en", "eng"}, {"de", "ger"}, {"fr", "fre"}, {"it", "ita"}, {"es", "spa"},
+            {"tr", "tur"}, {"ro", "rum"}, {"pl", "pol"}, {"pt", "por"}, {"nl", "dut"}, {"ru", "rus"}, {"bg", "bul"}, {"sr", "scc"}, {"hr", "hrv"}, {"ar", "ara"}};
+    private static String osLang(String two) { for (String[] l : OS_LANG) if (l[0].equals(two)) return l[1]; return null; }
+    private static String twoLang(String three) { for (String[] l : OS_LANG) if (l[1].equals(three)) return l[0]; return three; }
+
+    /** 3.7 · OpenSubtitles.org (old open search, no account): film by name, series by name + season + episode */
+    static List<Result> openSubtitles(String title, String year, int season, int episode, String langs) throws Exception {
+        List<String> ls = new ArrayList<>();
+        for (String l : (langs == null ? "el,en" : langs).split(",")) { String x = osLang(l.trim()); if (x != null && !ls.contains(x)) ls.add(x); }
+        if (ls.isEmpty()) return new ArrayList<>();
+        String q = URLEncoder.encode(title.toLowerCase(Locale.ROOT), "UTF-8").replace("+", "%20");
+        String url = OS + (season > 0 ? "episode-" + episode + "/" : "") + "query-" + q + (season > 0 ? "/season-" + season : "")
+                + "/sublanguageid-" + android.text.TextUtils.join(",", ls);
+        org.json.JSONArray a = new org.json.JSONArray(text(http("GET", url, null, null, null)));
+        List<Result> out = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+        for (int i = 0; i < a.length() && out.size() < 40; i++) {
+            org.json.JSONObject o = a.getJSONObject(i);
+            String name = o.optString("MovieName", "").replaceAll("^\"(.*)\".*$", "$1");      // series: «"Breaking Bad" Pilot»
+            if (titleScore(title, name) < 50 && titleScore(title, o.optString("MovieNameEng", "")) < 50) continue;   // another film with a similar name
+            String y = o.optString("MovieYear", "");
+            if (season == 0 && !year.isEmpty() && !y.isEmpty() && Math.abs(num(y) - num(year)) > 1) continue;
+            if (season > 0 && (num(o.optString("SeriesSeason")) != season || num(o.optString("SeriesEpisode")) != episode)) continue;
+            String link = o.optString("SubDownloadLink", "");
+            if (link.isEmpty() || !seen.add(o.optString("IDSubtitleFile"))) continue;
+            Result x = new Result();
+            x.source = "OpenSubtitles";
+            x.lang = twoLang(o.optString("SubLanguageID", ""));
+            String rel = o.optString("MovieReleaseName", "").trim();
+            x.label = rel.isEmpty() ? o.optString("SubFileName", name) : rel;
+            x.downloads = num(o.optString("SubDownloadsCnt", "0"));
+            x.a = link;
+            out.add(x);
+        }
+        return out;
+    }
+
+    private static final String[][] YS_LANG = {{"el", "Greek"}, {"en", "English"}, {"de", "German"}, {"fr", "French"}, {"it", "Italian"}, {"es", "Spanish"},
+            {"tr", "Turkish"}, {"ro", "Romanian"}, {"pl", "Polish"}, {"pt", "Portuguese"}, {"nl", "Dutch"}, {"ru", "Russian"}, {"bg", "Bulgarian"}, {"sr", "Serbian"}, {"hr", "Croatian"}, {"ar", "Arabic"}};
+
+    /** 3.7 · YIFY subtitles (films only): name → IMDb page → the lines of the wanted language */
+    static List<Result> yify(String title, String year, String langs) throws Exception {
+        Map<String, String> want = new HashMap<>();
+        for (String l : (langs == null ? "el,en" : langs).split(",")) for (String[] y : YS_LANG) if (y[0].equals(l.trim())) want.put(y[1].toLowerCase(Locale.ROOT), y[0]);
+        List<Result> out = new ArrayList<>();
+        if (want.isEmpty()) return out;
+        org.json.JSONArray a = new org.json.JSONArray(text(http("GET", YS + "search/ajax/" + URLEncoder.encode(title, "UTF-8").replace("+", "%20"), null, null, null)));
+        String imdb = null;
+        int best = 0;
+        for (int i = 0; i < a.length(); i++) {
+            org.json.JSONObject o = a.getJSONObject(i);
+            int sc = titleScore(title, o.optString("mov_title", ""));
+            if (!year.isEmpty()) sc += o.optString("mov_year", "").equals(year) ? 30 : -40;
+            if (sc > best) { best = sc; imdb = o.optString("mov_imdb_code", ""); }
+        }
+        if (imdb == null || imdb.isEmpty() || best < 60) return out;
+        String page = text(http("GET", YS + "movie-imdb/" + imdb, null, null, null));
+        Matcher m = Pattern.compile("<tr data-id=\"\\d+\"[^>]*>(.*?)</tr>", Pattern.DOTALL).matcher(page);
+        while (m.find() && out.size() < 30) {
+            String row = m.group(1);
+            String lang = want.get(find("class=\"sub-lang\">([^<]+)<", row).trim().toLowerCase(Locale.ROOT));
+            String slug = find("href=\"/subtitles/([^\"]+)\"", row);
+            if (lang == null || slug.isEmpty()) continue;
+            Result x = new Result();
+            x.source = "YIFY";
+            x.lang = lang;
+            String rel = find("</span>\\s*([^<]+)", find("<a href=\"/subtitles/[^\"]+\">([\\s\\S]*?)</a>", row)).trim();
+            x.label = rel.isEmpty() ? slug : rel;
+            x.downloads = num(find("<span class=\"label[^\"]*\">(-?\\d+)</span>", row));
+            x.a = slug;
+            out.add(x);
+        }
+        return out;
+    }
+
     // ─────────────────────────── download → subtitle bytes ───────────────────────────
     public static byte[] download(Result r, int season, int episode) throws Exception {
         byte[] data;
@@ -457,6 +543,10 @@ public final class SubSearch {
                 data = http("POST", dll, body, dll, jar);
             }
           }
+        } else if ("OpenSubtitles".equals(r.source)) {
+            data = http("GET", r.a, null, null, null);                 // a .gz with the .srt
+        } else if ("YIFY".equals(r.source)) {
+            data = http("GET", YS_DL + r.a + ".zip", null, YS, null);
         } else if ("Subtitles.gr".equals(r.source)) {
             data = http("GET", SG_DL + r.a, null, SG, null);
         } else {
@@ -475,6 +565,9 @@ public final class SubSearch {
     /** zip / rar (also one inside the other) → the subtitle file */
     static byte[] unpack(byte[] data, int season, int episode, int depth) throws Exception {
         if (data == null || depth > 3) return data;
+        if (data.length > 2 && (data[0] & 0xff) == 0x1f && (data[1] & 0xff) == 0x8b) {      // .gz (OpenSubtitles)
+            try (java.util.zip.GZIPInputStream g = new java.util.zip.GZIPInputStream(new java.io.ByteArrayInputStream(data))) { return unpack(readAll(g, 8 * 1024 * 1024), season, episode, depth + 1); }
+        }
         if (data.length > 4 && data[0] == 'P' && data[1] == 'K') return unpack(subFromZip(data, season, episode), season, episode, depth + 1);
         if (data.length > 4 && data[0] == 'R' && data[1] == 'a' && data[2] == 'r' && data[3] == '!') return unpack(subFromRar(data, season, episode), season, episode, depth + 1);
         return data;
@@ -610,6 +703,7 @@ public final class SubSearch {
             c.setReadTimeout(25000);
             c.setRequestProperty("User-Agent", UA);
             c.setRequestProperty("Accept-Language", "el-GR,el;q=0.9,en;q=0.8");
+            if (u.contains("opensubtitles.org")) c.setRequestProperty("X-User-Agent", "TemporaryUserAgent");
             if (referer != null) c.setRequestProperty("Referer", referer);
             if (jar != null && !jar.isEmpty()) {
                 StringBuilder ck = new StringBuilder();

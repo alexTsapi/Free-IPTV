@@ -30,10 +30,12 @@
   var CHUNK = /Android|Tizen|Web0S|webOS/i.test(navigator.userAgent) ? 60 : 120, RECENT_LIMIT = 60, SEARCH_LIMIT = 1000;
   var BACK_KEYS = [8, 27, 10009, 461], CH_UP = [33, 427], CH_DOWN = [34, 428];
   // ⚠ raise this with every new APK (same as versionName in android/app/build.gradle) – shown top right
-  var APP_VERSION = '4.0';
+  var APP_VERSION = '4.1';
   var APP_AUTHOR = 'Alexandros Tsapournias';
   /** 📰 What's new – newest first. Every line is English and is translated through i18n.js */
   var CHANGES = [
+    { v: '4.1', d: '09.12.2026', items: [
+      '💬 More sites for subtitles: now also OpenSubtitles (the biggest, many Greek ones) and YIFY (films) – no account needed'] },
     { v: '4.0', d: '09.12.2026', items: [
       '🎨 New look 4.0 for every TV, Fire TV and Android box (Xiaomi, Lenovo …): a big spotlight on top shows the film, series or channel you are on, with its story and picture',
       '🆕 «New movies» and «New series» with big posters right on the start screen – also for big lists, the newest categories are fetched in the background',
