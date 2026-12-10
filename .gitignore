@@ -1,0 +1,19 @@
+# not part of the project
+Claude outputs/
+start_pc_preview.bat
+*.zip
+__pycache__/
+*.pyc
+
+# Android build output
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/app/src/main/assets/www/
+
+# PC builds (Windows installer / Linux packages)
+/build/
+/dist/
+*.spec
+build_windows.bat
