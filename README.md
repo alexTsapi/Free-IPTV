@@ -1,188 +1,197 @@
-# <img src="www/icon.png" width="56" align="center"> Thea – IPTV Player
+<div align="center">
 
-*Made by Alexandros Tsapournias*
+<img src="www/icon.png" width="110" alt="Thea logo">
 
-**A free IPTV player for Android TV, Fire TV, Android boxes, phones, tablets, Samsung & LG TVs and Windows PCs.**
-No MAC address, no activation, no account, no payment – you add your own playlist (M3U link or Xtream login) and watch.
+# Thea – IPTV Player
 
-🇬🇷 [Ελληνικά](#-ελληνικά) · 🇩🇪 [Deutsch](#-deutsch)
+**A free, open-source IPTV player for TVs, boxes, phones and computers.**
+Bring your own Xtream Codes login or M3U playlist – no MAC address, no activation, no account, no ads.
 
-> ⚠️ **This app contains no channels, films or series.** It only plays the playlist you add from your own IPTV provider.
-> You are responsible for using content you have the right to watch.
+[![Latest release](https://img.shields.io/github/v/release/alexTsapi/Free-IPTV?label=release&color=2f6fed)](https://github.com/alexTsapi/Free-IPTV/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/alexTsapi/Free-IPTV/total?color=2f6fed)](https://github.com/alexTsapi/Free-IPTV/releases)
+[![Build](https://img.shields.io/github/actions/workflow/status/alexTsapi/Free-IPTV/build.yml?branch=main&label=build)](https://github.com/alexTsapi/Free-IPTV/actions)
+![Platforms](https://img.shields.io/badge/platforms-Android%20%7C%20Fire%20TV%20%7C%20Samsung%20%7C%20LG%20%7C%20Windows%20%7C%20Linux-555)
+![Languages](https://img.shields.io/badge/UI-English%20%7C%20Ελληνικά%20%7C%20Deutsch-555)
+
+[**Download**](#-download) · [Features](#-features) · [Quick start](#-quick-start) · [Build from source](#-build-from-source) · [Ελληνικά](#-ελληνικά) · [Deutsch](#-deutsch)
+
+</div>
+
+> [!IMPORTANT]
+> **Thea does not provide any channels, movies, series or playlists.** It only plays the playlist you add from your own provider.
+> Use it only with content you are legally allowed to watch.
 
 ---
 
 ## ✨ Features
 
-**Watching**
-- 📺 **Live TV** with categories, channel numbers, favorites ⭐, recently watched and fast zapping (▲▼ / CH±, number keys, ⇄ previous channel)
-- 🖼 **Live preview** on the right before going full screen
-- 📅 **TV guide grid** (channels × hours, like a cable box) – ▶ watch, ⏪ catch-up or 🔔 **remind me** before a programme starts
-- 📅 **Now / next** under every channel, ⏪ **catch-up** (TV archive) when the provider offers it
-- 🔁 **Backup sources**: if a channel fails or freezes, the player switches by itself to the same channel from another category (HD → SD …)
-- ▣ **Two channels at once** (side by side) and ℹ **signal info** (resolution, fps, bitrate, lost frames)
-- 🎬 **Movies & series** with posters, plot, rating, seasons and episodes
-- ⏯ **Continue watching** row on the home screen – one OK resumes where you stopped
-- ⏭ **Auto-play next episode** and **Skip intro** button (seconds set per series)
-- 🆕 **NEW** badges on titles the provider added since your last visit
-- ⇅ **Sort & filter** movies / series by A–Z, newest, year, rating, genre
-- 💬 **Subtitles from the internet** inside the player, per film / episode – free sources (GreekSubs, Subtitles.gr, Podnapisi), **no API key, no account**; automatic timing fix and a ⏱ sync button
-- 🎧 Preferred audio and subtitle language, adjustable buffer against stuttering
-- Built-in players: **VLC** (plays almost everything) or **ExoPlayer** (lighter)
+### 📺 Live TV
+- Categories, channel numbers, favourites ⭐ and recently watched, fast zapping (▲▼ / CH±, number keys, ⇄ previous channel)
+- Live preview next to the channel list before going full screen
+- **TV guide grid** (channels × hours) with now / next on every channel, 🔔 reminders and ⏪ **catch-up / timeshift** when the provider offers it
+- **Backup sources** – if a channel fails, Thea switches by itself to the same channel in another category (HD → SD …)
+- ▣ Two channels side by side, ℹ signal info (resolution, fps, bitrate, dropped frames)
 
-**Finding things**
-- 🔍 **One search for everything**: channels, programmes on TV, movies and series at once
+### 🎬 Movies & series
+- Posters, plot, rating, trailer, seasons and episodes
+- ⏯ **Continue watching**, auto-play next episode, ⏭ skip intro
+- 🆕 **New movies / new series** rows with big posters on the home screen, ⇅ sort and filter (A–Z, newest, year, rating, genre)
 
-**Organising**
-- ☑ **Manage** categories and channels: show / hide with one button, move, rename, lock with PIN
-- 🩺 **Check channels**: finds channels that no longer answer and offers to hide them
-- 👤 **Profiles**, including a 👶 **kids profile** with only the allowed categories, a **daily time limit** and **bedtime**
-- 🎨 **Themes** (dark, OLED black, light) and **text size** (small → extra large)
-- ⏳ **Days left** on your IPTV subscription in the corner, and a warning 7 days before it ends
-- 🌙 Sleep timer and an OLED-friendly **screen saver** (clock)
+### 💬 Subtitles – free, no API key
+- Searched inside the player on **OpenSubtitles, Podnapisi, YIFY, GreekSubs and Subtitles.gr** at the same time
+- You choose the languages (Settings → Subtitles) – only those are searched, the first one is preferred
+- Live progress: which site was asked and what it found (✔ / ✕ / ⚠ no answer)
+- Automatic subtitles in the background, automatic timing fix and a ⏱ sync button
 
-**Adding playlists the easy way**
-- 📱 **From your phone**: scan the QR code on the TV, type the link / login on the phone – works on **any network** (Wi-Fi, 4G, another house)
-- 🌍 **From another country**: every TV has its own short code (e.g. `Q9BQ-8DUT`). Open
-  **[alextsapi.github.io/Free-IPTV/send.html](https://alextsapi.github.io/Free-IPTV/send.html)** on any phone, type the TV's code, send – done. Perfect for setting up your parents' TV from far away.
-- 🛟 **Remote help**: set up a whole TV far away (playlists, favorites, order, settings) with its code – it can even accept by itself
-- 📤 **Device to device**: send all your lists, categories and favorites to another TV – on the same Wi-Fi, or anywhere with a 10-character transfer code
-- 💾 Backup & restore through your phone
+### 🔍 Finding things
+- **One search for everything** – channels, TV programmes, movies and series of *all* categories at once
+- On-screen keyboard made for the remote, results while you type, accent-insensitive (`ταινια` finds `Ταινία`)
+- PC: <kbd>Ctrl</kbd>+<kbd>K</kbd>, <kbd>Ctrl</kbd>+<kbd>F</kbd> or <kbd>/</kbd> opens the search
 
-**Everything else**
-- ⬆ **Automatic updates** on Android: the app tells you when a new version is out and installs it over the old one – your lists stay
-- 🌐 English, Ελληνικά, Deutsch (follows the device language)
-- 📐 Works on every screen size – phone, tablet, 720p, Full HD, 4K
-- 🔒 Your playlists stay on your device. Nothing is collected, there is no server of ours.
+### 🗂 Organising
+- Show / hide, move, rename and PIN-lock categories and channels
+- 🩺 Channel check that finds channels which no longer answer
+- 👤 Profiles, including a 👶 kids profile with allowed categories, daily time limit and bedtime
+- Themes (dark, OLED black, light), text size, sleep timer, screen saver
+- ⏳ Days left on your subscription, with a warning before it ends
+- 🕵 Custom User-Agent per playlist for providers that require one
 
----
+### 📱 Adding playlists the easy way
+- **From your phone:** scan the QR code on the TV and type the login on the phone – works on any network
+- **From another country:** every TV has a short code. Open [alextsapi.github.io/Free-IPTV/send.html](https://alextsapi.github.io/Free-IPTV/send.html), enter the code, send – ideal for setting up a relative's TV
+- **Device to device:** copy all lists, favourites and settings to another TV
+- End-to-end encrypted (AES-GCM) on the phone – the relay only ever sees scrambled text
 
-## 📥 Install
-
-### Android TV, Fire TV Stick, Android boxes, phones, tablets
-1. Download **`FreeIPTV-Player.apk`** from the [latest release](https://github.com/alexTsapi/Free-IPTV/releases/latest).
-2. **Phone / tablet:** open the file and allow “install unknown apps”.
-3. **Fire TV / Android TV:** install the free **Downloader** app, allow it to install apps
-   (Fire TV: *Settings → My Fire TV → Developer options → Install unknown apps*), then enter:
-   ```
-   https://github.com/alexTsapi/Free-IPTV/releases/latest/download/FreeIPTV-Player.apk
-   ```
-4. Later updates are offered inside the app – no need to uninstall.
-
-### Windows PC
-1. Install **Python 3** and **VLC (64-bit)**.
-2. Download this repository (*Code → Download ZIP*) and unzip it.
-3. Double-click **`start_pc.bat`** (the first time it installs PySide6 and python-vlc by itself), or run `python run_pc.py`.
-
-Keys: arrows, Enter = OK, Esc = back, F11 = full screen. In the player: ▲▼ / PgUp-PgDn = channel, ◀▶ = seek, Space = pause, G = audio, Y = subtitles, mouse wheel = volume.
-
-### LG (webOS) and Samsung (Tizen)
-These TVs only install apps from their stores or in developer mode:
-- **LG:** the `.ipk` is built by GitHub Actions (*Actions → artifacts*). On the TV install the LG **Developer Mode** app, then on the PC:
-  `npm install -g @webos-tools/cli` → `ares-setup-device` (TV IP, port 9922, user `prisoner`) → `ares-novacom --device tv --getkey` → `ares-install --device tv com.freeiptv.player_*.ipk`.
-  Developer mode expires after 50 h unless you press *Extend* in the Developer Mode app.
-- **Samsung:** install **Tizen Studio** (+ TV Extensions and Samsung Certificate Extension), create a Samsung TV certificate,
-  turn on developer mode on the TV (*Apps* → press **1 2 3 4 5** → enter the PC's IP), then build a web project from `www/` + `tizen/` and *Run As → Tizen Web Application*.
-
-On these TVs the system does not allow receiving lists over the local Wi-Fi and the channel check; adding lists with the remote or with the QR / TV code through the internet should work.
+### ⚙ Under the hood
+- **VLC** player built in (plays TS, HLS, MKV, MP4, AC3/E-AC3 …) with optional Dolby passthrough to a soundbar, or the lighter ExoPlayer
+- Light 4.0 interface tuned for Fire TV Stick and low-power Android boxes
+- In-app updates on Android – the new version installs over the old one, your lists stay
+- Nothing is collected – your playlists stay on your device
 
 ---
 
-## 🚀 First steps
-1. Open the app → **📋 Playlists**.
-2. Either type your playlist with the remote (**➕ Add playlist**), or scan the **QR code** with your phone and fill in the form there.
+## 📥 Download
+
+All files are on the [**latest release**](https://github.com/alexTsapi/Free-IPTV/releases/latest) page.
+
+| Platform | File | How to install |
+|---|---|---|
+| Android TV, Google TV, Android boxes (Xiaomi, Nvidia Shield …) | `FreeIPTV-Player-arm64.apk` or `-arm32.apk` | Open the file, allow *install unknown apps* |
+| Amazon Fire TV / Fire TV Stick | `FreeIPTV-Player-arm32.apk` | With the **Downloader** app (see below) |
+| Phones & tablets (Android) | `FreeIPTV-Player.apk` | Open the file, allow *install unknown apps* |
+| Windows 10 / 11 (64-bit) | `Thea-Setup.exe` | Double-click and follow the steps – VLC is included |
+| Linux – Ubuntu, Debian, Mint | `thea_<version>_amd64.deb` | `sudo apt install ./thea_<version>_amd64.deb` |
+| Linux – other distributions | `thea_<version>_linux_x64.tar.gz` | Unpack, install VLC, run `thea/thea` |
+| Samsung TV (Tizen) | `FreeIPTV-Player-Samsung.wgt` | Developer mode – see below |
+| LG TV (webOS) | `FreeIPTV-Player-LG.ipk` | Developer mode – see below |
+
+> Not sure which APK? `FreeIPTV-Player.apk` works on every Android device; the `-arm32` / `-arm64` files are just smaller.
+
+<details>
+<summary><b>Fire TV / Android TV with the Downloader app</b></summary>
+
+1. Install the free **Downloader** app from the store.
+2. Fire TV: *Settings → My Fire TV → Developer options → Install unknown apps → Downloader → On*.
+3. In Downloader enter:
+   ```
+   https://github.com/alexTsapi/Free-IPTV/releases/latest/download/FreeIPTV-Player-arm32.apk
+   ```
+4. Later updates are offered inside the app.
+</details>
+
+<details>
+<summary><b>Samsung (Tizen) and LG (webOS)</b></summary>
+
+These TVs only install apps from their stores or in developer mode.
+
+- **Samsung:** turn on developer mode on the TV (*Apps* → press **1 2 3 4 5** → enter your PC's IP), then install the `.wgt` with a Tizen installer on the PC (e.g. *Jellyfin2Samsung → custom .wgt*), which signs it for your TV.
+- **LG:** install the **Developer Mode** app on the TV, then on the PC:
+  `npm install -g @webos-tools/cli` → `ares-setup-device` (TV IP, port 9922, user `prisoner`) → `ares-novacom --device tv --getkey` → `ares-install --device tv FreeIPTV-Player-LG.ipk`.
+  LG developer mode expires after 50 h unless you press *Extend*.
+</details>
+
+---
+
+## 🚀 Quick start
+
+1. Open Thea → **📋 Playlists → ➕ Add playlist**.
+2. Enter your **Xtream Codes** server, user name and password – or an **M3U link** – with the remote, or scan the QR code and type it on your phone.
 3. Choose **📺 Live TV**, **🎬 Movies** or **📼 Series**.
 
-| Remote key | Action |
-|---|---|
-| Arrows / OK | Move / select |
-| BACK | Back |
-| OK on the playing channel | Full screen |
-| ▲▼ or CH± | Change channel |
-| Number keys | Go to channel number |
-| ◀▶ in a film | −10 s / +30 s |
-| 🔴 RED (or long press) | Add / remove favorite |
-| 🟢 GREEN / 🟡 YELLOW | Audio language / subtitles |
+| Remote | Keyboard (PC) | Action |
+|---|---|---|
+| Arrows / OK | Arrows / <kbd>Enter</kbd> | Move / select |
+| BACK | <kbd>Esc</kbd> | Back |
+| ▲▼ or CH± | ▲▼ / <kbd>PgUp</kbd> <kbd>PgDn</kbd> | Change channel |
+| ◀▶ in a film | ◀▶ | −10 s / +30 s |
+| Number keys | Number keys | Go to channel number |
+| 🔴 RED / long OK | — | Add / remove favourite |
+| 🟢 GREEN / 🟡 YELLOW | <kbd>G</kbd> / <kbd>Y</kbd> | Audio language / subtitles |
+| — | <kbd>Ctrl</kbd>+<kbd>K</kbd> or <kbd>/</kbd> | Search |
+| — | <kbd>F11</kbd> | Full screen |
 
 The parental PIN is **0000** at the start – change it in ⚙ Settings.
 
 ---
 
-## 🔐 How sending from far away works (privacy)
-The phone page locks (encrypts, AES-GCM) your playlist **on the phone** with a key that comes only from the TV's QR code or code.
-The locked text is passed through [ntfy.sh](https://ntfy.sh), a free open-source relay that needs no account, and the TV unlocks it.
-The relay only ever sees scrambled text. On the same Wi-Fi you can also send directly, without the internet.
+## 🛠 Build from source
+
+One code base: the interface in `www/` is the same on every platform, each platform only adds a thin shell and a native player.
+
+| Folder / file | What it is |
+|---|---|
+| `www/` | The app (HTML / JS / CSS). Translations in `www/js/i18n.js` |
+| `android/` | Android shell: WebView, VLC + ExoPlayer players, subtitle search, in-app updates |
+| `run_pc.py` | Windows / Linux app (PySide6 Qt WebEngine + python-vlc) |
+| `installer/` | Windows installer (Inno Setup 6) – built automatically by GitHub Actions |
+| `build_linux.sh` | Linux `.deb` and `.tar.gz` |
+| `tizen/`, `webos/` | Samsung and LG packaging |
+| `docs/send.html` | The phone page (GitHub Pages) for sending playlists |
+| `.github/workflows/build.yml` | Builds every platform on each push and publishes a GitHub Release |
+
+**Android** – open `android/` in Android Studio, copy `www/` to `android/app/src/main/assets/www`, then *Build → Build APK*. The APK is signed with a fixed key so updates install over the old version.
+
+**Windows** – the installer `Thea-Setup.exe` is built by GitHub Actions (PyInstaller + VLC + Inno Setup 6, see the `windows` job).
+To run from source: install Python 3 (64-bit) and VLC 64-bit, then `pip install -r requirements_pc.txt` and `python run_pc.py`.
+
+**Linux** – `./build_linux.sh` → `dist/thea_<version>_amd64.deb` (needs Python 3 and `dpkg-deb`).
+
+**Releases** – push to `main`; GitHub Actions builds the APKs, the Windows installer, the Linux packages, the LG and Samsung packages and publishes them.
 
 ---
 
-## 🛠 For developers
+## 🤝 Contributing
 
-| Folder | Content |
-|---|---|
-| `www/` | The app itself (HTML / JS / CSS) – the same code runs on every platform. Translations: `www/js/i18n.js` |
-| `android/` | Android project: WebView menu, VLC + ExoPlayer, local server for the phone, in-app updates |
-| `run_pc.py` | Windows / PC app (PySide6 + python-vlc) |
-| `docs/send.html` | The phone page (GitHub Pages) for sending lists from anywhere |
-| `tizen/`, `webos/` | Samsung and LG packaging |
-| `.github/workflows/build.yml` | Builds the APK (and the LG package) on every push and publishes a GitHub Release |
+Bug reports, translations and pull requests are welcome – please open an [issue](https://github.com/alexTsapi/Free-IPTV/issues) first for larger changes.
+New interface text goes through `T('…')` in English, with the Greek and German lines added in `www/js/i18n.js`.
 
-The APK is signed with a fixed key (`android/app/freeiptv.keystore`) so updates install over the old version.
-To build it yourself: open `android/` in Android Studio, copy `www/` to `android/app/src/main/assets/www`, then *Build → Build APK*.
+## ⚖️ Disclaimer
 
-The phone page needs **GitHub Pages**: *Settings → Pages → Deploy from a branch → `main` / `/docs`*.
+Thea is a media player. It does not host, provide, sell or link to any streams, playlists or copyrighted content, and it is not affiliated with any IPTV provider or TV channel.
+Subtitles are fetched from public subtitle sites on the user's request. All trademarks belong to their owners.
 
-Contributions, translations and bug reports are welcome – open an issue.
+Made by **Alexandros Tsapournias**.
 
 ---
 
 ## 🇬🇷 Ελληνικά
 
-**Δωρεάν IPTV player για Android TV, Fire TV, boxάκια, κινητά, tablet, Samsung, LG και Windows.** Χωρίς MAC, χωρίς ενεργοποίηση, χωρίς λογαριασμό, χωρίς πληρωμή. Βάζεις τη δική σου λίστα (link M3U ή στοιχεία Xtream) και βλέπεις.
-> Η εφαρμογή **δεν περιέχει κανάλια ή ταινίες**. Παίζει μόνο τη λίστα του δικού σου παρόχου.
+**Δωρεάν IPTV player για Android TV, Fire TV, Android boxes, κινητά, tablet, Samsung, LG, Windows και Linux.**
+Χωρίς MAC, χωρίς ενεργοποίηση, χωρίς λογαριασμό. Βάζεις τη δική σου λίστα (Xtream ή M3U) και βλέπεις.
+Η εφαρμογή **δεν περιέχει κανάλια ή ταινίες** – παίζει μόνο τη λίστα του δικού σου παρόχου.
 
-**Τι κάνει:**
-- **Ζωντανή TV:** προεπισκόπηση, πρόγραμμα, catch-up.
-- **Ταινίες και σειρές:** «⏯ Συνέχισε να βλέπεις», αυτόματο επόμενο επεισόδιο, «⏭ Skip intro», σήμα **ΝΕΟ**, ταξινόμηση και φίλτρα.
-- **Υπότιτλοι από το internet** μέσα στον player, χωρίς λογαριασμό, με αυτόματο συγχρονισμό.
-- **Οργάνωση:** απόκρυψη και μετακίνηση καναλιών, έλεγχος για νεκρά κανάλια, προφίλ και παιδικό προφίλ.
-- **Συνδρομή:** μέρες που μένουν και ειδοποίηση πριν λήξει.
-- **Οθόνη:** χρονοδιακόπτης ύπνου και προφύλαξη οθόνης.
-- **Ενημερώσεις:** εγκαθίστανται από μέσα από την εφαρμογή, χωρίς απεγκατάσταση.
-
-**Εγκατάσταση:**
-- **Android:** κατέβασε το `FreeIPTV-Player.apk` από τα [Releases](https://github.com/alexTsapi/Free-IPTV/releases/latest).
-- **Fire TV:** με την εφαρμογή *Downloader* και το link `https://github.com/alexTsapi/Free-IPTV/releases/latest/download/FreeIPTV-Player.apk`.
-- **PC:** Python 3 + VLC, μετά διπλό κλικ στο `start_pc.bat`.
-
-**Λίστα από το κινητό:**
-- **Μπροστά στην τηλεόραση:** σκάναρε το QR στην οθόνη 📋 Λίστες, από οποιοδήποτε δίκτυο.
-- **Από άλλη χώρα:** άνοιξε το [alextsapi.github.io/Free-IPTV/send.html](https://alextsapi.github.io/Free-IPTV/send.html) και γράψε τον κωδικό της τηλεόρασης.
-
-Όλα κρυπτογραφούνται στο κινητό. Το αρχικό PIN είναι **0000**.
-
----
+- **Λήψη:** από τα [Releases](https://github.com/alexTsapi/Free-IPTV/releases/latest) – APK για Android / Fire TV, `Thea-Setup.exe` για Windows, `.deb` για Linux.
+- **Υπότιτλοι:** ψάχνει μαζί σε OpenSubtitles, Podnapisi, YIFY, GreekSubs και Subtitles.gr, στις γλώσσες που διαλέγεις στις Ρυθμίσεις.
+- **Λίστα από το κινητό:** σκάναρε το QR στην οθόνη 📋 Λίστες ή άνοιξε το [send.html](https://alextsapi.github.io/Free-IPTV/send.html) και γράψε τον κωδικό της τηλεόρασης.
+- Το αρχικό PIN είναι **0000**.
 
 ## 🇩🇪 Deutsch
 
-**Kostenloser IPTV-Player für Android TV, Fire TV, Android-Boxen, Handys, Tablets, Samsung, LG und Windows.** Keine MAC-Adresse, keine Aktivierung, kein Konto, keine Zahlung. Du fügst deine eigene Playlist hinzu (M3U-Link oder Xtream-Login).
-> Die App enthält **keine Sender oder Filme**. Sie spielt nur die Playlist deines eigenen Anbieters.
+**Kostenloser IPTV-Player für Android TV, Fire TV, Android-Boxen, Handys, Tablets, Samsung, LG, Windows und Linux.**
+Keine MAC-Adresse, keine Aktivierung, kein Konto. Du fügst deine eigene Playlist hinzu (Xtream oder M3U).
+Die App enthält **keine Sender oder Filme** – sie spielt nur die Playlist deines eigenen Anbieters.
 
-**Funktionen:**
-- **Live-TV:** Vorschau, EPG, Catch-up.
-- **Filme und Serien:** „⏯ Weiterschauen“, nächste Folge automatisch, „⏭ Intro überspringen“, **NEU**-Markierung, Sortieren und Filter.
-- **Untertitel aus dem Internet** im Player, ohne Konto, mit automatischer Synchronisierung.
-- **Organisieren:** Sender ausblenden und verschieben, tote Sender finden, Profile inkl. Kinderprofil.
-- **Abo:** Resttage und Warnung vor Ablauf.
-- **Bildschirm:** Sleep-Timer und Bildschirmschoner.
-- **Updates:** direkt in der App, ohne Deinstallation.
-
-**Installation:**
-- **Android:** `FreeIPTV-Player.apk` aus den [Releases](https://github.com/alexTsapi/Free-IPTV/releases/latest).
-- **Fire TV:** mit der App *Downloader* und `https://github.com/alexTsapi/Free-IPTV/releases/latest/download/FreeIPTV-Player.apk`.
-- **PC:** Python 3 + VLC, dann `start_pc.bat`.
-
-**Playlist vom Handy:**
-- **Vor dem Fernseher:** QR-Code auf dem Bildschirm 📋 Playlists scannen, aus jedem Netz.
-- **Aus einem anderen Land:** [alextsapi.github.io/Free-IPTV/send.html](https://alextsapi.github.io/Free-IPTV/send.html) öffnen und den Code des Fernsehers eingeben.
-
-Alles wird auf dem Handy verschlüsselt. Start-PIN: **0000**.
+- **Download:** in den [Releases](https://github.com/alexTsapi/Free-IPTV/releases/latest) – APK für Android / Fire TV, `Thea-Setup.exe` für Windows, `.deb` für Linux.
+- **Untertitel:** gleichzeitig auf OpenSubtitles, Podnapisi, YIFY, GreekSubs und Subtitles.gr, in den Sprachen aus den Einstellungen.
+- **Playlist vom Handy:** QR-Code auf dem Bildschirm 📋 Playlists scannen oder [send.html](https://alextsapi.github.io/Free-IPTV/send.html) öffnen und den Code des Fernsehers eingeben.
+- Start-PIN: **0000**.

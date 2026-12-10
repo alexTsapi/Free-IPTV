@@ -30,10 +30,15 @@
   var CHUNK = /Android|Tizen|Web0S|webOS/i.test(navigator.userAgent) ? 60 : 120, RECENT_LIMIT = 60, SEARCH_LIMIT = 1000;
   var BACK_KEYS = [8, 27, 10009, 461], CH_UP = [33, 427], CH_DOWN = [34, 428];
   // ⚠ raise this with every new APK (same as versionName in android/app/build.gradle) – shown top right
-  var APP_VERSION = '4.1';
+  var APP_VERSION = '4.2';
   var APP_AUTHOR = 'Alexandros Tsapournias';
   /** 📰 What's new – newest first. Every line is English and is translated through i18n.js */
   var CHANGES = [
+    { v: '4.2', d: '10.12.2026', items: [
+      '🌐 Settings → Subtitles: choose the languages for the subtitle search – only these are searched, the first one is preferred',
+      '🕵 Own User-Agent per playlist (Playlists → ⋯), for providers that ask for one',
+      '⌨ PC: Ctrl+K, Ctrl+F or / opens the search',
+      '💻 Windows installer and Linux package (.deb) – Thea runs on Android, Fire TV, Samsung, LG, Windows and Linux'] },
     { v: '4.1', d: '09.12.2026', items: [
       '💬 More sites for subtitles: now also OpenSubtitles (the biggest, many Greek ones) and YIFY (films) – no account needed'] },
     { v: '4.0', d: '09.12.2026', items: [
@@ -110,7 +115,11 @@
   // in-app update: GitHub releases of this repository (the build publishes the APK there)
   var UPDATE_REPO = 'alexTsapi/Free-IPTV';
   var LANGS = [['el', 'Ελληνικά'], ['en', 'English'], ['de', 'Deutsch'], ['fr', 'Français'], ['it', 'Italiano'], ['es', 'Español'], ['tr', 'Türkçe']];
-  function langName(v) { var l = LANGS.filter(function (x) { return x[0] === v; })[0]; return l ? l[1] : v; }
+  // 💬 4.2 · languages the subtitle search may use (the player sites know all of these)
+  var SUB_LANGS = [['el', 'Ελληνικά'], ['en', 'English'], ['de', 'Deutsch'], ['fr', 'Français'], ['it', 'Italiano'], ['es', 'Español'], ['tr', 'Türkçe'],
+    ['ro', 'Română'], ['pl', 'Polski'], ['pt', 'Português'], ['nl', 'Nederlands'], ['ru', 'Русский'], ['bg', 'Български'], ['sr', 'Srpski'], ['hr', 'Hrvatski'], ['ar', 'العربية']];
+  function subSearchLangs() { var l = settings().subSearch; return Array.isArray(l) && l.length ? l : null; }
+  function langName(v) { var l = SUB_LANGS.filter(function (x) { return x[0] === v; })[0]; return l ? l[1] : v; }
   var DEFAULT_SETTINGS = { pin: '0000', liveFormat: 'auto', lang: 'auto', player: 'vlc' };
   var android = Player.mode() === 'native';   // Android app or Python PC app: native player
 
@@ -671,9 +680,14 @@
     var it = S.meta.items.filter(function (i) { return i.id === id; })[0];
     if (!it) return;
     modal({ title: it.name, list: [{ label: T('✔ Use this playlist'), value: 'use' }, { label: T('🔄 Reload from provider'), value: 'reload' },
-      { label: T('✎ Rename'), value: 'rename' }, { label: T('🗑 Delete'), value: 'delete' }] }).then(function (v) {
+      { label: T('✎ Rename'), value: 'rename' }, { label: T('🕵 User-Agent') + (it.ua ? ' ✓' : ''), value: 'ua' }, { label: T('🗑 Delete'), value: 'delete' }] }).then(function (v) {
       if (v === 'use') activatePlaylist(id, false);
       else if (v === 'reload') activatePlaylist(id, true);
+      else if (v === 'ua') askText(T('🕵 User-Agent for this playlist – only if the provider asks for one (empty = normal)'), it.ua || '').then(function (n) {
+        if (n == null) return; n = n.trim();
+        if (n) it.ua = n.slice(0, 300); else delete it.ua;
+        saveMeta(); toast(n ? T('🕵 User-Agent saved') : T('🕵 Normal User-Agent'));
+      });
       else if (v === 'rename') askText(T('Rename playlist'), it.name).then(function (n) { if (n) { it.name = n; saveMeta(); renderPlaylists(); Nav.reset(); } });
       else if (v === 'delete') confirmBox(T('Delete playlist'), T('Delete “{0}”?', it.name), T('Delete')).then(function (ok) {
         if (!ok) return;
@@ -2349,6 +2363,7 @@
       $('v-pass').textContent = pt === 'on' ? T('On') : pt === 'off' ? T('Off') : T('Auto') + ' · ' + (ok ? T('✔ your TV / soundbar takes Dolby') : T('TV does not report Dolby → normal sound'));
     }
     $('v-saver').textContent = saverMin() ? T('After {0} minutes', saverMin()) : T('Off');
+    $('v-sublangs').textContent = subSearchLangs() ? subSearchLangs().map(langName).join(', ') : T('Automatic') + ' – ' + langsForSubs().split(',').map(langName).join(', ');
     $('v-autosubs').textContent = autoSubLang() ? T('On') + ' – ' + langName(autoSubLang()) : T('Off');
     $('v-zima').textContent = settings().zima ? settings().zima.replace(/^https?:\/\//, '') : T('Off');
     $('v-theme').textContent = { dark: T('🌑 Dark (default)'), oled: T('⚫ OLED black'), light: T('☀ Light') }[settings().theme || 'dark'];
@@ -3454,7 +3469,8 @@
     o.autoSubs = autoSubLang();
     o.afr = settings().afr2 || 'off';                     // 🎞 the TV follows the frame rate (opt-in since 2.9)
     o.passthrough = settings().pass2 || 'off';            // 🔊 Dolby to the soundbar (opt-in since 2.9)
-    if (!o.live && settings().zima) o.zima = settings().zima;   // 🗣 3.1 Greek subtitles made by the Zima
+    if (!o.live && settings().zima) o.zima = settings().zima;
+    var pit = activeItem(); if (pit && pit.ua) o.ua = pit.ua;          // 🕵 4.2 · the playlist's own User-Agent   // 🗣 3.1 Greek subtitles made by the Zima
     return o;
   }
   function playLive(c) {
@@ -3618,14 +3634,37 @@
   function autoSubLang() {
     var sl = settings().subLang;
     if (settings().autoSubs === 'off' || sl === 'off') return '';
+    var ss = subSearchLangs();
+    if (ss) return sl && ss.indexOf(sl) >= 0 ? sl : ss[0];        // 4.2: only a language you chose for the search
     return sl || I18N.lang();
   }
   function langsForSubs() {
+    var ss = subSearchLangs();
+    if (ss) return ss.join(',');                                  // 4.2: exactly the languages chosen in the settings – no others
     var sl = settings().subLang;
     var l = sl && sl !== 'off' ? sl : (I18N.lang() === 'en' ? 'en' : I18N.lang() + ',en');
     return l.indexOf('en') < 0 ? l + ',en' : l;
   }
   var FLAG = { el: '🇬🇷', en: '🇬🇧', de: '🇩🇪', fr: '🇫🇷', it: '🇮🇹', es: '🇪🇸', tr: '🇹🇷' };
+  /** 4.2 · tick the languages; the search (internet, automatic, all sites) uses only these, in this order */
+  function subLangsMenu() {
+    var cur = (subSearchLangs() || langsForSubs().split(',')).slice();
+    var list = [{ label: '✔ ' + T('Done'), value: '__done' }].concat(SUB_LANGS.map(function (l) {
+      var i = cur.indexOf(l[0]);
+      return { label: (i >= 0 ? '☑ ' + (i + 1) + '. ' : '☐ ') + l[1], value: l[0] };
+    }));
+    modal({ title: T('🌐 Languages to search for subtitles'), text: T('Tick one or more. Only these are searched; the first one is preferred.'), list: list }).then(function (v) {
+      if (v == null || v === '__done') {
+        if (v === '__done') { settings().subSearch = cur.length ? cur : null; if (!cur.length) delete settings().subSearch; saveMeta(); renderSettings(); toast(cur.length ? T('💬 Subtitles: {0}', cur.map(langName).join(', ')) : T('💬 Subtitles: automatic')); }
+        return;
+      }
+      var i = cur.indexOf(v);
+      if (i >= 0) cur.splice(i, 1); else cur.push(v);
+      settings().subSearch = cur.length ? cur : null; if (!cur.length) delete settings().subSearch;
+      saveMeta(); renderSettings();
+      subLangsMenu();
+    });
+  }
   function onlineSubs() {
     var tg = subsTarget();
     if (!tg) return;
@@ -4363,6 +4402,7 @@
       case 'set-theme': lookMenu('theme'); break;
       case 'set-zima': zimaSetup(); break;
       case 'i-zima': zimaPrepare(); break;
+      case 'set-sublangs': subLangsMenu(); break;
       case 'set-autosubs': settings().autoSubs = settings().autoSubs === 'off' ? 'on' : 'off'; saveMeta(); renderSettings();
         if (settings().autoSubs !== 'off' && settings().subLang === 'off') toast(T('Choose the subtitle language in «💬 Preferred subtitles»')); break;
       case 'set-text': lookMenu('text'); break;
@@ -4442,6 +4482,8 @@
         if (k === 38 || k === 40) { e.preventDefault(); ae.blur(); Nav.move(k === 38 ? 'up' : 'down'); return; }
         return;
       }
+      // ⌨ 4.2 · PC keyboard: Ctrl+K / Ctrl+F / «/» = search everywhere (like IPTVnator's command palette)
+      if (S.data && !modalOpen() && S.screen !== 'search' && (((e.ctrlKey || e.metaKey) && (k === 75 || k === 70)) || e.key === '/')) { e.preventDefault(); globalSearch(); return; }
       if (S.screen === 'search' && !modalOpen() && !isMobile()) {
         if (e.key && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); kbPress(e.key.toUpperCase()); return; }
         if (k === 8) { e.preventDefault(); kbPress('⌫'); return; }

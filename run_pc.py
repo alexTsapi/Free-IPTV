@@ -34,6 +34,19 @@ from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import (QApplication, QFileDialog, QFrame, QHBoxLayout, QLabel, QMainWindow, QMenu,
                                QMessageBox, QPushButton, QSlider, QVBoxLayout, QWidget)
 
+# 💻 4.2 · the installed version (Windows installer) brings its own VLC in the folder «vlc» next to Thea.exe
+if getattr(sys, "frozen", False):
+    _own_vlc = Path(sys.executable).resolve().parent / "vlc"
+    if (_own_vlc / "libvlc.dll").exists():
+        os.environ.setdefault("PYTHON_VLC_MODULE_PATH", str(_own_vlc))
+        os.environ.setdefault("PYTHON_VLC_LIB_PATH", str(_own_vlc / "libvlc.dll"))
+        os.environ.setdefault("VLC_PLUGIN_PATH", str(_own_vlc / "plugins"))
+        try:
+            os.add_dll_directory(str(_own_vlc))
+        except Exception:
+            pass
+        os.environ["PATH"] = str(_own_vlc) + os.pathsep + os.environ.get("PATH", "")
+
 try:
     import vlc
     VLC_ERROR = None
@@ -671,6 +684,7 @@ class PlayerWindow(QWidget):
         self.subs = [x for x in (payload.get("subs") or []) if isinstance(x, dict) and x.get("url")]
         self.subq = payload.get("subq") or None          # what to search online for this film / episode
         self.auto_sub_lang = payload.get("autoSubs") or ""   # 💬 find subtitles in the background
+        self.ua = (payload.get("ua") or "").strip() or USER_AGENT   # 🕵 4.2 · the playlist's own User-Agent
         self.dubbed = bool(payload.get("dubbed"))            # 🗣 already spoken in the subtitle language
         self.ended_all = False
         self.auto_done = False
@@ -857,7 +871,7 @@ class PlayerWindow(QWidget):
     def play_second(self):
         self.index2 %= len(self.items)
         media = self.inst.media_new(self.items[self.index2]["url"])
-        media.add_option(":http-user-agent=" + USER_AGENT)
+        media.add_option(":http-user-agent=" + getattr(self, "ua", USER_AGENT))
         media.add_option(":http-reconnect")
         media.add_option(":network-caching=%d" % self.cache_ms)
         self.mp2.set_media(media)
@@ -1198,7 +1212,7 @@ class PlayerWindow(QWidget):
             self.prev_index = old
         self._started = True
         media = self.inst.media_new(self.items[self.index]["url"])
-        media.add_option(":http-user-agent=" + USER_AGENT)
+        media.add_option(":http-user-agent=" + self.ua)
         media.add_option(":http-reconnect")
         media.add_option(":network-caching=%d" % self.cache_ms)
         if self.audio_lang:

@@ -115,6 +115,7 @@ public class VlcPlayerActivity extends Activity {
     private static final int ONLINE = -999, SYNC = -998, ZIMA = -997;
     private String zimaBase = "";          // 3.1 · 🗣 Greek subtitles made by the Zima at home
     private ZimaSubs zima;
+    private String ua = "VLC/3.0.20 LibVLC/3.0.20";
     private boolean zimaWanted = false;
     private long subDelayMs = 0;
     private int introSec = 0;
@@ -177,6 +178,8 @@ public class VlcPlayerActivity extends Activity {
             introSec = p.optInt("introSec", 0);
             autoSubLang = p.optString("autoSubs", "");
             zimaBase = p.optString("zima", "");
+            String u0 = p.optString("ua", "").trim();            // 🕵 4.2 · the playlist's own User-Agent
+            if (!u0.isEmpty()) ua = u0;
             dubbed = p.optBoolean("dubbed");
             afr = !"off".equals(p.optString("afr", "on"));
             String pt = p.optString("passthrough", "auto");
@@ -507,7 +510,7 @@ public class VlcPlayerActivity extends Activity {
         m.setHWDecoderEnabled(true, false);
         int cache = cacheMs > 0 ? cacheMs : (live ? 3000 : 12000);
         m.addOption(":network-caching=" + cache);
-        m.addOption(":http-user-agent=VLC/3.0.20 LibVLC/3.0.20");
+        m.addOption(":http-user-agent=" + ua);
         m.addOption(":http-reconnect");
         if (fromMs > 0) m.addOption(":start-time=" + (fromMs / 1000.0));
         if (!audioLang.isEmpty()) m.addOption(":audio-language=" + langCodes(audioLang));
@@ -1464,7 +1467,7 @@ public class VlcPlayerActivity extends Activity {
         Media m = new Media(libVLC, Uri.parse(urls.get(index2)));
         m.setHWDecoderEnabled(true, false);
         m.addOption(":network-caching=" + (cacheMs > 0 ? cacheMs : 3000));
-        m.addOption(":http-user-agent=VLC/3.0.20 LibVLC/3.0.20");
+        m.addOption(":http-user-agent=" + ua);
         m.addOption(":http-reconnect");
         mp2.setMedia(m);
         m.release();
