@@ -71,7 +71,11 @@ jobs:
           # the same version as the APK
           sed -i -E "s/\"version\": *\"[^\"]*\"/\"version\": \"$V\"/" build/webos/appinfo.json
           ares-package build/webos -o dist
-          mv dist/*.ipk dist/FreeIPTV-Player-LG.ipk
+          ls -la dist
+          # the newest .ipk gets the fixed name (copy, not mv: works with any number of files)
+          f=$(ls -t dist/*.ipk | head -n 1)
+          [ "$f" = "dist/FreeIPTV-Player-LG.ipk" ] || cp "$f" dist/FreeIPTV-Player-LG.ipk
+          ls -la dist
       - uses: actions/upload-artifact@v4
         with:
           name: FreeIPTV-Player-LG-webOS
@@ -113,9 +117,20 @@ jobs:
           grep -o 'version="[^"]*"' build/FreeIPTV/config.xml
           cd build/FreeIPTV
           tizen build-web -- .
-          tizen package -t wgt -s FreeIPTV -o "$GITHUB_WORKSPACE/dist" -- .buildResult
-          cd "$GITHUB_WORKSPACE"
-          mv dist/*.wgt dist/FreeIPTV-Player-Samsung.wgt
+          if tizen package -t wgt -s FreeIPTV -o "$GITHUB_WORKSPACE/dist" -- .buildResult && ls "$GITHUB_WORKSPACE"/dist/*.wgt >/dev/null 2>&1; then
+            cd "$GITHUB_WORKSPACE"
+            f=$(ls -t dist/*.wgt | head -n 1)
+            [ "$f" = "dist/FreeIPTV-Player-Samsung.wgt" ] || cp "$f" dist/FreeIPTV-Player-Samsung.wgt
+          else
+            # the Tizen signing tool failed: show why, then make the package without its signature
+            # (the installer on the PC – e.g. Jellyfin2Samsung – signs it for the TV anyway)
+            echo "::warning::tizen package failed – making an unsigned .wgt"
+            cat "$HOME/tizen-studio-data/cli/logs/cli.log" 2>/dev/null | tail -n 40 || true
+            cd .buildResult
+            zip -qr "$GITHUB_WORKSPACE/dist/FreeIPTV-Player-Samsung.wgt" . -x '.*'
+            cd "$GITHUB_WORKSPACE"
+          fi
+          ls -la dist
       - uses: actions/upload-artifact@v4
         with:
           name: FreeIPTV-Player-Samsung-Tizen
