@@ -121,10 +121,63 @@ jobs:
           name: FreeIPTV-Player-Samsung-Tizen
           path: dist/FreeIPTV-Player-Samsung.wgt
 
+  windows:
+    name: Windows installer (Thea-Setup.exe)
+    needs: android
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: VLC and Inno Setup
+        shell: pwsh
+        run: |
+          choco install vlc -y --no-progress
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+      - name: Build Thea.exe
+        shell: pwsh
+        run: |
+          python -m pip install -r requirements_pc.txt pyinstaller pillow
+          python -m PyInstaller --noconfirm --clean --windowed --name Thea --icon installer\thea.ico --add-data "www;www" run_pc.py
+          $vlc = "$env:ProgramFiles\VideoLAN\VLC"
+          New-Item -ItemType Directory -Force dist\Thea\vlc | Out-Null
+          Copy-Item "$vlc\libvlc.dll","$vlc\libvlccore.dll" dist\Thea\vlc\
+          Copy-Item "$vlc\plugins" dist\Thea\vlc\plugins -Recurse
+      - name: Installer
+        shell: pwsh
+        run: |
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=${{ needs.android.outputs.version }}" installer\thea.iss
+          Get-ChildItem dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Thea-Windows
+          path: dist/Thea-Setup.exe
+
+  linux:
+    name: Linux package (.deb + .tar.gz)
+    needs: android
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build
+        run: |
+          chmod +x build_linux.sh
+          ./build_linux.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Thea-Linux
+          path: |
+            dist/thea_*_amd64.deb
+            dist/thea_*_linux_x64.tar.gz
+
   release:
-    name: Publish release (APK + LG + Samsung)
-    needs: [android, webos, tizen]
-    # the APK is enough – if LG or Samsung fail, the release still comes out without them
+    name: Publish release (APK + LG + Samsung + Windows + Linux)
+    needs: [android, webos, tizen, windows, linux]
+    # the APK is enough – if LG, Samsung, Windows or Linux fail, the release still comes out without them
     if: ${{ always() && needs.android.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
@@ -141,6 +194,8 @@ jobs:
             📺 Android TV / Fire TV / boxes / phones: install from the app (Settings → Check for a new version) or download **FreeIPTV-Player.apk** (works everywhere; the -arm32 / -arm64 ones are smaller).
             🟥 LG webOS: **FreeIPTV-Player-LG.ipk** – install with the LG Developer Mode app + webOS Dev Manager (or Homebrew Channel).
             🟦 Samsung Tizen: **FreeIPTV-Player-Samsung.wgt** – install with a Tizen installer on the PC (e.g. Jellyfin2Samsung → custom .wgt), which signs it for your TV.
+            🪟 Windows 10/11: **Thea-Setup.exe** – double-click and follow the steps (VLC is included).
+            🐧 Linux (Ubuntu/Debian): **thea_…_amd64.deb** – `sudo apt install ./thea_…_amd64.deb` (installs VLC too) · other distributions: the **.tar.gz**.
           files: |
             dist/FreeIPTV-Player.apk
             dist/FreeIPTV-Player-arm32.apk
@@ -148,6 +203,9 @@ jobs:
             dist/FreeIPTV-Player-x86_64.apk
             dist/FreeIPTV-Player-LG.ipk
             dist/FreeIPTV-Player-Samsung.wgt
+            dist/Thea-Setup.exe
+            dist/thea_*_amd64.deb
+            dist/thea_*_linux_x64.tar.gz
           fail_on_unmatched_files: false
           make_latest: true
           overwrite_files: true
