@@ -30,10 +30,15 @@
   var CHUNK = /Android|Tizen|Web0S|webOS/i.test(navigator.userAgent) ? 60 : 120, RECENT_LIMIT = 60, SEARCH_LIMIT = 1000;
   var BACK_KEYS = [8, 27, 10009, 461], CH_UP = [33, 427], CH_DOWN = [34, 428];
   // ⚠ raise this with every new APK (same as versionName in android/app/build.gradle) – shown top right
-  var APP_VERSION = '4.2';
+  var APP_VERSION = '4.3';
   var APP_AUTHOR = 'Alexandros Tsapournias';
   /** 📰 What's new – newest first. Every line is English and is translated through i18n.js */
   var CHANGES = [
+    { v: '4.3', d: '12.12.2026', items: [
+      '🔌 Before playing, Thea checks whether your account is already playing on another device (connection limit) and tells you, instead of a black screen',
+      '🧠 A channel that only worked in the other format or from a backup source starts that way the next time – faster',
+      '⚡ A channel that does not start at all goes to the backup source after 9 seconds (was 20)',
+      '📜 Playlists → ⋯ → Changes: what the provider added or removed at each refresh'] },
     { v: '4.2', d: '10.12.2026', items: [
       '🌐 Settings → Subtitles: choose the languages for the subtitle search – only these are searched, the first one is preferred',
       '🕵 Own User-Agent per playlist (Playlists → ⋯), for providers that ask for one',
@@ -680,9 +685,10 @@
     var it = S.meta.items.filter(function (i) { return i.id === id; })[0];
     if (!it) return;
     modal({ title: it.name, list: [{ label: T('✔ Use this playlist'), value: 'use' }, { label: T('🔄 Reload from provider'), value: 'reload' },
-      { label: T('✎ Rename'), value: 'rename' }, { label: T('🕵 User-Agent') + (it.ua ? ' ✓' : ''), value: 'ua' }, { label: T('🗑 Delete'), value: 'delete' }] }).then(function (v) {
+      { label: T('✎ Rename'), value: 'rename' }, { label: T('🕵 User-Agent') + (it.ua ? ' ✓' : ''), value: 'ua' }, { label: T('📜 Changes') + (it.hist && it.hist.length ? ' (' + it.hist.length + ')' : ''), value: 'hist' }, { label: T('🗑 Delete'), value: 'delete' }] }).then(function (v) {
       if (v === 'use') activatePlaylist(id, false);
       else if (v === 'reload') activatePlaylist(id, true);
+      else if (v === 'hist') histShow(it);
       else if (v === 'ua') askText(T('🕵 User-Agent for this playlist – only if the provider asks for one (empty = normal)'), it.ua || '').then(function (n) {
         if (n == null) return; n = n.trim();
         if (n) it.ua = n.slice(0, 300); else delete it.ua;
@@ -769,7 +775,8 @@
       if (opts.merge && S.data.groups.length) {
         var r = Core.mergeLibrary(S.data.groups, res.groups);
         S.data.groups = r.groups;
-        msg += ' · ' + T('new items: {0}', r.added);
+        var dtx = histAdd(activeItem(), r.diff);
+        msg += ' · ' + (dtx || T('no changes'));
       } else S.data.groups = res.groups;
       S.data.groups = applyRemoved(S.data.groups);
       S.data.groups.forEach(function (g) { if (g.lazy && !g.channels.length) { g.fetched = false; g.loading = null; } });
@@ -4577,6 +4584,7 @@
       var r; try { r = JSON.parse(json); } catch (e) { return; }
       S.nativeOn = false; S.lastKeyAt = Date.now(); kidsStopTrack();
       if (settings().inPlayer) { settings().inPlayer = 0; saveMeta(); }
+      CONN.endAt = Date.now();
       if (r.pass === 'on' || r.pass === 'off') { settings().pass2 = r.pass; saveMeta(); }   // 🔊 3.4: the Soundbar button in the player is kept
       if (UPD && Date.now() - (updAsked[UPD.tag] || 0) > 3600000) setTimeout(askUpdate, 1500);   // a new version came out while watching
       if (r.live) {
@@ -4604,7 +4612,7 @@
         if (S.epCtx && r.key && (r.ended || nearEnd(r.pos, r.dur))) offerNext();
       }
     },
-    _key: handleKey, _state: S, _nav: Nav, _t: { checkReminders: checkReminders, epCheck: epCheck, buildLog: function () { return buildLog(); }, dlog: dlog, saveData: saveData }
+    _key: handleKey, _state: S, _nav: Nav, _t: { checkReminders: checkReminders, epCheck: epCheck, buildLog: function () { return buildLog(); }, dlog: dlog, saveData: saveData, histText: histText, histShow: histShow, connGuard: connGuard, connReset: function () { CONN.at = 0; } }
   };
 
 
@@ -5212,7 +5220,55 @@
     renderHome();
     dlog('background refresh: applied, new ' + r.added);
     setTimeout(xmltvInit, 2000);
-    if (r.added) toast(T('✔ Playlist updated · new: {0}', r.added));
+    var dtx = histAdd(it, r.diff);
+    if (dtx) toast(T('✔ Playlist updated · {0}', dtx));
+  }
+  // ═════════ 📜 4.3 · history of the playlist: what came and what went at each refresh ═════════
+  // ═════════ 🔌 4.3 · connection limit: is the account already playing somewhere else? ═════════
+  var CONN = { at: 0, acc: null, endAt: 0 };
+  function connGuard() {
+    var src = source();
+    if (!src || (src.type !== 'xtream' && !(src.location && /get\.php\?/i.test(src.location)))) return Promise.resolve(true);
+    if (Date.now() - CONN.endAt < 90000) return Promise.resolve(true);        // our own last connection may still be counted
+    var ask = Date.now() - CONN.at < 20000 && CONN.acc ? Promise.resolve(CONN.acc) : Core.xtAccount(src, 1800).then(function (a) { CONN.at = Date.now(); CONN.acc = a; return a; });
+    return ask.then(function (a) {
+      var max = parseInt(a.max, 10) || 0;
+      if (!max || a.active == null || a.active < max) return true;
+      dlog('connections ' + a.active + '/' + max + ' – asking');
+      return modal({ title: T('⚠ The account is already playing'), text: T('Your provider allows {0} connection(s) and {1} are in use right now – probably on another device. The channel may not open until it stops there.', max, a.active),
+        buttons: [{ label: T('▶ Play anyway'), value: true, primary: true }, { label: T('Cancel'), value: false }] }).then(function (v) { CONN.at = 0; return v === true; });
+    }, function () { return true; });                                        // slow / no answer: play as always
+  }
+  function histText(d) {
+    if (!d) return '';
+    var out = [], lab = { live: T('channels'), movie: T('movies'), series: T('series') };
+    ['live', 'movie', 'series'].forEach(function (k) {
+      if (d.add[k]) out.push('+' + d.add[k] + ' ' + lab[k]);
+      if (d.del[k]) out.push('−' + d.del[k] + ' ' + lab[k]);
+      if (d.catAdd[k]) out.push('+' + d.catAdd[k] + ' ' + T('categories ({0})', lab[k]));
+      if (d.catDel[k]) out.push('−' + d.catDel[k] + ' ' + T('categories ({0})', lab[k]));
+    });
+    return out.join(', ');
+  }
+  function histAdd(it, d) {
+    var t = histText(d);
+    if (!it || !t) return t;
+    var h = it.hist || (it.hist = []);
+    h.unshift({ t: Date.now(), d: { add: d.add, del: d.del, catAdd: d.catAdd, catDel: d.catDel }, an: d.addNames.slice(0, 8), dn: d.delNames.slice(0, 8) });
+    if (h.length > 30) h.length = 30;
+    saveMeta();
+    dlog('playlist changes: ' + t);
+    return t;
+  }
+  function histShow(it) {
+    var h = (it && it.hist) || [];
+    var rows = h.map(function (e) {
+      var d = new Date(e.t), when = d.toLocaleDateString(I18N.lang() === 'el' ? 'el-GR' : I18N.lang() === 'de' ? 'de-DE' : 'en-GB') + ' ' + fmtHM(e.t / 1000);
+      return '<div class="hist-r"><b>' + esc(when) + '</b> · ' + esc(histText(e.d)) +
+        (e.an && e.an.length ? '<div class="hist-n">➕ ' + esc(e.an.join(' · ')) + '</div>' : '') +
+        (e.dn && e.dn.length ? '<div class="hist-n">➖ ' + esc(e.dn.join(' · ')) + '</div>' : '') + '</div>';
+    }).join('');
+    modal({ title: T('📜 Changes of «{0}»', it.name), html: rows || '<p>' + esc(T('No changes recorded yet – they appear after the next refresh.')) + '</p>', wide: true });
   }
 
   // ═════════════════════════ 🧾 send the log (for help) ═════════════════════════
@@ -5874,6 +5930,10 @@
       setInterval(function () { if (!away()) bgRefresh(); }, 30 * 60 * 1000);                                                    // ⚡ playlist fresh from the provider once a day
       var np = Player.nativePlay;                    // know when the native player is on top
       Player.nativePlay = function (p) {
+        var self = this, args = arguments;
+        connGuard().then(function (go) { if (go) nativeGo.apply(self, args); });
+      };
+      var nativeGo = function (p) {
         oneTake('play');                             // 📺 one device at a time: the others stop
         settings().inPlayer = Date.now(); saveMeta();
         if (castOn()) { castPlay(p); return; }       // 📺 connected to a TV → it plays there

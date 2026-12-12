@@ -72,6 +72,10 @@ public class VlcPlayerActivity extends Activity {
     private final List<List<String>> alts = new ArrayList<>();
     private final List<Integer> altPos = new ArrayList<>();
     private long playAt = 0, lastGoodAt = 0;
+    // 4.3 · 🧠 which address worked last time (the other format, a backup source) → it is tried first next time
+    private final List<String> firstUrls = new ArrayList<>();
+    private android.content.SharedPreferences worked;
+    private static String wkey(String u) { return Integer.toHexString(u.hashCode()) + ":" + u.length(); }
     private boolean userPaused = false;
     // ℹ signal info, ▣ second channel
     private TextView infoView;
@@ -147,15 +151,15 @@ public class VlcPlayerActivity extends Activity {
         String[][] el = {{"audio", "🎧 Ήχος"}, {"sbon", "🔊 Soundbar: ναι"}, {"sboff", "🔊 Soundbar: όχι"}, {"subs", "💬 Υπότιτλοι"}, {"off", "Κλειστό"}, {"none", "Δεν υπάρχουν"},
                 {"loading", "Φόρτωση…"}, {"error", "⚠ Αυτή η ροή δεν παίζει\n(εκτός λειτουργίας ή όριο συνδέσεων)"}, {"close", "✕ Κλείσιμο"},
                 {"noprev", "Δεν υπάρχει προηγούμενο κανάλι"}, {"backup", "⚠ Το κανάλι δεν απαντά – δοκιμάζω εφεδρική πηγή"}, {"info", "ℹ Σήμα"}, {"multi", "▣ 2 κανάλια"}, {"pick2", "Δεύτερο κανάλι"}, {"multihelp", "◀ ▶ αλλάζει ποιο ακούγεται · ▲▼ αλλάζει κανάλι · BACK κλείνει το δεύτερο"},
-                {"online", "🌐 Αναζήτηση υποτίτλων στο internet"}, {"autosub", "Υπότιτλοι μπήκαν αυτόματα"}, {"autosearch", "Ψάχνω υπότιτλους…"}, {"autonone", "Δεν βρέθηκαν υπότιτλοι"}, {"dubbed", "Μεταγλωττισμένο στη γλώσσα σου – δεν χρειάζονται υπότιτλοι"}, {"autoown", "Το βίντεο έχει ήδη υπότιτλους στη γλώσσα σου"}, {"sync", "⏱ Συγχρονισμός υποτίτλων"}, {"later", "Αργότερα"}, {"earlier", "Νωρίτερα"}, {"reset", "Μηδενισμός"}, {"fixed", "διορθώθηκε αυτόματα ο χρόνος"}, {"searching", "🌐 Ψάχνω υπότιτλους…"}, {"notfound", "Δεν βρέθηκαν υπότιτλοι στο internet"}, {"channels", "☰ Κανάλια"}, {"fill", "⛶ Γεμίζει την οθόνη"}, {"fit", "▭ Κανονικό μέγεθος"}, {"bright", "☀ Φωτεινότητα"}, {"vol", "🔊 Ένταση"}, {"zima", "🗣 Ελληνικοί υπότιτλοι από τον Zima (AI)"}, {"zimaoff", "🗣 Zima υπότιτλοι: κλείσιμο"}};
+                {"online", "🌐 Αναζήτηση υποτίτλων στο internet"}, {"autosub", "Υπότιτλοι μπήκαν αυτόματα"}, {"autosearch", "Ψάχνω υπότιτλους…"}, {"autonone", "Δεν βρέθηκαν υπότιτλοι"}, {"dubbed", "Μεταγλωττισμένο στη γλώσσα σου – δεν χρειάζονται υπότιτλοι"}, {"autoown", "Το βίντεο έχει ήδη υπότιτλους στη γλώσσα σου"}, {"sync", "⏱ Συγχρονισμός υποτίτλων"}, {"later", "Αργότερα"}, {"earlier", "Νωρίτερα"}, {"reset", "Μηδενισμός"}, {"fixed", "διορθώθηκε αυτόματα ο χρόνος"}, {"searching", "🌐 Ψάχνω υπότιτλους…"}, {"notfound", "Δεν βρέθηκαν υπότιτλοι στο internet"}, {"channels", "☰ Κανάλια"}, {"fill", "⛶ Γεμίζει την οθόνη"}, {"fit", "▭ Κανονικό μέγεθος"}, {"bright", "☀ Φωτεινότητα"}, {"vol", "🔊 Ένταση"}, {"format", "⚠ Δοκιμάζω άλλη μορφή:"}, {"zima", "🗣 Ελληνικοί υπότιτλοι από τον Zima (AI)"}, {"zimaoff", "🗣 Zima υπότιτλοι: κλείσιμο"}};
         String[][] de = {{"audio", "🎧 Ton"}, {"sbon", "🔊 Soundbar: an"}, {"sboff", "🔊 Soundbar: aus"}, {"subs", "💬 Untertitel"}, {"off", "Aus"}, {"none", "Keine Spuren"},
                 {"loading", "Wird geladen…"}, {"error", "⚠ Dieser Stream kann nicht abgespielt werden\n(offline oder Verbindungslimit erreicht)"}, {"close", "✕ Schließen"},
                 {"noprev", "Kein vorheriger Sender"}, {"backup", "⚠ Sender antwortet nicht – versuche Ersatzquelle"}, {"info", "ℹ Signal"}, {"multi", "▣ 2 Sender"}, {"pick2", "Zweiter Sender"}, {"multihelp", "◀ ▶ wählt den Ton · ▲▼ wechselt Sender · BACK schließt den zweiten"},
-                {"online", "🌐 Untertitel im Internet suchen"}, {"autosub", "Untertitel automatisch eingeschaltet"}, {"autosearch", "Suche Untertitel…"}, {"autonone", "Keine Untertitel gefunden"}, {"dubbed", "In deiner Sprache synchronisiert – keine Untertitel nötig"}, {"autoown", "Das Video hat schon Untertitel in deiner Sprache"}, {"sync", "⏱ Untertitel synchronisieren"}, {"later", "Später"}, {"earlier", "Früher"}, {"reset", "Zurücksetzen"}, {"fixed", "Timing automatisch korrigiert"}, {"searching", "🌐 Suche Untertitel…"}, {"notfound", "Keine Untertitel im Internet gefunden"}, {"channels", "☰ Sender"}, {"fill", "⛶ Bildschirm füllen"}, {"fit", "▭ Normale Größe"}, {"bright", "☀ Helligkeit"}, {"vol", "🔊 Lautstärke"}, {"zima", "🗣 Griechische Untertitel vom Zima (KI)"}, {"zimaoff", "🗣 Zima-Untertitel ausschalten"}};
+                {"online", "🌐 Untertitel im Internet suchen"}, {"autosub", "Untertitel automatisch eingeschaltet"}, {"autosearch", "Suche Untertitel…"}, {"autonone", "Keine Untertitel gefunden"}, {"dubbed", "In deiner Sprache synchronisiert – keine Untertitel nötig"}, {"autoown", "Das Video hat schon Untertitel in deiner Sprache"}, {"sync", "⏱ Untertitel synchronisieren"}, {"later", "Später"}, {"earlier", "Früher"}, {"reset", "Zurücksetzen"}, {"fixed", "Timing automatisch korrigiert"}, {"searching", "🌐 Suche Untertitel…"}, {"notfound", "Keine Untertitel im Internet gefunden"}, {"channels", "☰ Sender"}, {"fill", "⛶ Bildschirm füllen"}, {"fit", "▭ Normale Größe"}, {"bright", "☀ Helligkeit"}, {"vol", "🔊 Lautstärke"}, {"format", "⚠ Versuche anderes Format:"}, {"zima", "🗣 Griechische Untertitel vom Zima (KI)"}, {"zimaoff", "🗣 Zima-Untertitel ausschalten"}};
         String[][] en = {{"audio", "🎧 Audio"}, {"sbon", "🔊 Soundbar: on"}, {"sboff", "🔊 Soundbar: off"}, {"subs", "💬 Subtitles"}, {"off", "Off"}, {"none", "No tracks"},
                 {"loading", "Loading…"}, {"error", "⚠ This stream could not be played\n(offline, or account limit reached)"}, {"close", "✕ Close"},
                 {"noprev", "No previous channel"}, {"backup", "⚠ Channel not answering – trying a backup source"}, {"info", "ℹ Signal"}, {"multi", "▣ 2 channels"}, {"pick2", "Second channel"}, {"multihelp", "◀ ▶ picks the sound · ▲▼ changes channel · BACK closes the second"},
-                {"online", "🌐 Search subtitles on the internet"}, {"autosub", "Subtitles switched on automatically"}, {"autosearch", "Looking for subtitles…"}, {"autonone", "No subtitles found"}, {"dubbed", "Dubbed in your language – no subtitles needed"}, {"autoown", "The video already has subtitles in your language"}, {"sync", "⏱ Subtitle timing"}, {"later", "Later"}, {"earlier", "Earlier"}, {"reset", "Reset"}, {"fixed", "timing fixed automatically"}, {"searching", "🌐 Searching subtitles…"}, {"notfound", "No subtitles found on the internet"}, {"channels", "☰ Channels"}, {"fill", "⛶ Fill screen"}, {"fit", "▭ Normal size"}, {"bright", "☀ Brightness"}, {"vol", "🔊 Volume"}, {"zima", "🗣 Greek subtitles from the Zima (AI)"}, {"zimaoff", "🗣 Turn Zima subtitles off"}};
+                {"online", "🌐 Search subtitles on the internet"}, {"autosub", "Subtitles switched on automatically"}, {"autosearch", "Looking for subtitles…"}, {"autonone", "No subtitles found"}, {"dubbed", "Dubbed in your language – no subtitles needed"}, {"autoown", "The video already has subtitles in your language"}, {"sync", "⏱ Subtitle timing"}, {"later", "Later"}, {"earlier", "Earlier"}, {"reset", "Reset"}, {"fixed", "timing fixed automatically"}, {"searching", "🌐 Searching subtitles…"}, {"notfound", "No subtitles found on the internet"}, {"channels", "☰ Channels"}, {"fill", "⛶ Fill screen"}, {"fit", "▭ Normal size"}, {"bright", "☀ Brightness"}, {"vol", "🔊 Volume"}, {"format", "⚠ Trying another format:"}, {"zima", "🗣 Greek subtitles from the Zima (AI)"}, {"zimaoff", "🗣 Turn Zima subtitles off"}};
         String[][] d = "el".equals(lang) ? el : "de".equals(lang) ? de : en;
         for (String[] p : d) if (p[0].equals(key)) return p[1];
         return key;
@@ -456,9 +460,10 @@ public class VlcPlayerActivity extends Activity {
                 long now = System.currentTimeMillis();
                 if (mp.isPlaying()) lastGoodAt = now;
                 // live channel stuck for 20 s (no picture since the start or since it stopped): go to a backup source
-                if (live && !userPaused && !mp.isPlaying() && playAt > 0 && now - Math.max(playAt, lastGoodAt) > 20000) {
+                long limit = lastGoodAt < playAt ? 9000 : 20000;      // 4.3: never started → backup after 9 s, a stall after playing → 20 s
+                if (live && !userPaused && !mp.isPlaying() && playAt > 0 && now - Math.max(playAt, lastGoodAt) > limit) {
                     playAt = now;
-                    if (!tryBackup()) message(t("error"), 6000);
+                    if (!tryForget() && !tryBackup()) message(t("error"), 6000);
                 }
                 if (infoOn) infoView.setText(signalInfo());
                 if (!live) {
@@ -506,6 +511,16 @@ public class VlcPlayerActivity extends Activity {
         playAt = System.currentTimeMillis();
         lastGoodAt = 0;
         userPaused = false;
+        if (live) {
+            if (worked == null) worked = getSharedPreferences("worked_urls", MODE_PRIVATE);
+            while (firstUrls.size() < urls.size()) firstUrls.add(urls.get(firstUrls.size()));
+            String orig = firstUrls.get(index);
+            String good = worked.getString(wkey(orig), null);
+            if (good != null && urls.get(index).equals(orig) && !good.equals(orig) && !switched.contains(index)) {
+                urls.set(index, good);                        // started straight with what worked last time
+                switched.add(index);
+            }
+        }
         Media m = new Media(libVLC, Uri.parse(urls.get(index)));
         m.setHWDecoderEnabled(true, false);
         int cache = cacheMs > 0 ? cacheMs : (live ? 3000 : 12000);
@@ -538,6 +553,11 @@ public class VlcPlayerActivity extends Activity {
                 break;
             case MediaPlayer.Event.Playing:
                 lastGoodAt = System.currentTimeMillis();
+                if (live && worked != null && index < firstUrls.size()) {         // 🧠 remember (or forget) the address that plays
+                    String orig = firstUrls.get(index), cur = urls.get(index);
+                    if (cur.equals(orig)) worked.edit().remove(wkey(orig)).apply();
+                    else worked.edit().putString(wkey(orig), cur).apply();
+                }
                 handler.removeCallbacks(afrCheck);
                 handler.postDelayed(afrCheck, 1200);
                 if (!live && !autoSubsDone && !autoSubLang.isEmpty() && !subQ.isEmpty() && subUrls.isEmpty()) {
@@ -553,11 +573,11 @@ public class VlcPlayerActivity extends Activity {
                 handler.postDelayed(hideOsd, 2500);
                 break;
             case MediaPlayer.Event.EncounteredError:
-                if (!tryOtherFormat() && !tryBackup()) { message(t("error"), 9000); showBar(); }
+                if (!tryForget() && !tryOtherFormat() && !tryBackup()) { message(t("error"), 9000); showBar(); }
                 break;
             case MediaPlayer.Event.EndReached:
                 if (!live) { endedAll = true; finishWithResult(); }
-                else if (!tryOtherFormat() && !tryBackup()) message(t("error"), 9000);
+                else if (!tryForget() && !tryOtherFormat() && !tryBackup()) message(t("error"), 9000);
                 break;
             default:
                 break;
@@ -578,6 +598,18 @@ public class VlcPlayerActivity extends Activity {
         return true;
     }
 
+    /** the remembered address does not work any more: forget it and go back to the channel's own one */
+    private boolean tryForget() {
+        if (!live || worked == null || index >= firstUrls.size()) return false;
+        String orig = firstUrls.get(index), cur = urls.get(index), good = worked.getString(wkey(orig), null);
+        if (good == null || !good.equals(cur) || cur.equals(orig)) return false;
+        worked.edit().remove(wkey(orig)).apply();
+        urls.set(index, orig);
+        switched.remove(index);
+        handler.post(() -> play(index, 0));
+        return true;
+    }
+
     /** some servers only deliver .m3u8 or only .ts – try the other one once */
     private boolean tryOtherFormat() {
         if (switched.contains(index)) return false;
@@ -587,6 +619,7 @@ public class VlcPlayerActivity extends Activity {
         if (alt == null) return false;
         switched.add(index);
         urls.set(index, alt);
+        message(t("format") + (alt.toLowerCase(Locale.US).contains(".m3u8") ? " HLS (.m3u8)" : " TS (.ts)"), 3000);
         handler.post(() -> play(index, 0));
         return true;
     }

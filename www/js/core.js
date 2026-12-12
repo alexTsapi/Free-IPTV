@@ -315,13 +315,14 @@ var Core = (function () {
   function accountOf(ui) {
     var exp = ui.exp_date;
     return { status: String(ui.status || ''), exp: (exp && /^\d+$/.test(String(exp))) ? parseInt(exp, 10) : null,
-      max: ui.max_connections != null ? String(ui.max_connections) : '', checked: Math.floor(Date.now() / 1000) };
+      max: ui.max_connections != null ? String(ui.max_connections) : '', active: ui.active_cons != null ? parseInt(ui.active_cons, 10) || 0 : null,
+      checked: Math.floor(Date.now() / 1000) };
   }
   // small request: only the account info (works also for get.php M3U links of Xtream panels)
-  function xtAccount(src) {
+  function xtAccount(src, timeoutMs) {
     var x = src && src.type === 'xtream' ? src : (src && src.location ? parseXtreamUrl(src.location) : null);
     if (!x) return Promise.reject(new Error('not xtream'));
-    return httpJson(xtApi(x)).then(function (info) {
+    return (timeoutMs ? httpGet(xtApi(x), null, timeoutMs).then(function (t) { return JSON.parse(t); }) : httpJson(xtApi(x))).then(function (info) {
       var ui = info && info.user_info;
       if (!ui || String(ui.auth) === '0') throw new Error('no user_info');
       return accountOf(ui);
@@ -486,6 +487,11 @@ var Core = (function () {
 
   function mergeLibrary(old, fresh) {
     var newAll = {}, used = {}, result = [], byOrig = {}, added = 0, lazyNew = {}, lazyUsed = {};
+    // 📜 4.3 · what changed: per section, channels / films added and gone, categories added and gone
+    var z = function () { return { live: 0, movie: 0, series: 0 }; };
+    var diff = { add: z(), del: z(), catAdd: z(), catDel: z(), addNames: [], delNames: [] };
+    var oldLazy = {};
+    old.forEach(function (og) { if (og.lazy) oldLazy[og.orig_name] = 1; });
     fresh.forEach(function (g) { if (g.lazy) lazyNew[g.orig_name] = g; });
     fresh.forEach(function (g) { g.channels.forEach(function (c) { newAll[c.key] = c; }); });
     old.forEach(function (og) {
@@ -496,7 +502,7 @@ var Core = (function () {
         result.push(og); byOrig[og.orig_name] = og;
         return;
       }
-      if (og.lazy) return;                   // category no longer offered by the provider
+      if (og.lazy) { if (diff.catDel[og.section] != null && !og.custom) diff.catDel[og.section]++; return; }   // category no longer offered by the provider
       var kept = [];
       og.channels.forEach(function (oc) {
         var nc = newAll[oc.key];
@@ -504,22 +510,30 @@ var Core = (function () {
           used[oc.key] = 1;
           ['url', 'logo', 'tvg_id', 'tvg_name', 'opts', 'stream_id', 'series_id', 'archive'].forEach(function (k) { oc[k] = nc[k]; });
           kept.push(oc);
+        } else if (!nc) {
+          if (diff.del[og.section] != null) diff.del[og.section]++;
+          if (diff.delNames.length < 15) diff.delNames.push(oc.name);
         }
       });
       og.channels = kept;
       if (kept.length || og.custom) { result.push(og); if (!byOrig[og.orig_name]) byOrig[og.orig_name] = og; }
     });
     fresh.forEach(function (ng) {
-      if (ng.lazy) { if (!lazyUsed[ng.orig_name]) { lazyUsed[ng.orig_name] = 1; result.push(ng); } return; }
+      if (ng.lazy) {
+        if (!lazyUsed[ng.orig_name]) { lazyUsed[ng.orig_name] = 1; result.push(ng); if (!oldLazy[ng.orig_name] && diff.catAdd[ng.section] != null) diff.catAdd[ng.section]++; }
+        return;
+      }
       ng.channels.forEach(function (nc) {
         if (used[nc.key]) return;
         used[nc.key] = 1;
         var t = byOrig[ng.orig_name];
         if (!t) { t = newGroup(ng.name, ng.section, false, ng.orig_name); result.push(t); byOrig[ng.orig_name] = t; }
         t.channels.push(nc); added++;
+        if (diff.add[ng.section] != null) diff.add[ng.section]++;
+        if (diff.addNames.length < 15) diff.addNames.push(nc.name);
       });
     });
-    return { groups: result, added: added };
+    return { groups: result, added: added, diff: diff };
   }
 
   function describeSource(src) {
