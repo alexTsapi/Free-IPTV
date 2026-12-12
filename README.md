@@ -13,13 +13,41 @@ Bring your own Xtream Codes login or M3U playlist – no MAC address, no activat
 ![Platforms](https://img.shields.io/badge/platforms-Android%20%7C%20Fire%20TV%20%7C%20Samsung%20%7C%20LG%20%7C%20Windows%20%7C%20Linux-555)
 ![Languages](https://img.shields.io/badge/UI-English%20%7C%20Ελληνικά%20%7C%20Deutsch-555)
 
-[**Download**](#-download) · [Features](#-features) · [Quick start](#-quick-start) · [Build from source](#-build-from-source) · [Ελληνικά](#-ελληνικά) · [Deutsch](#-deutsch)
+[**Download**](#-download) · [Screenshots](#-screenshots) · [Features](#-features) · [Quick start](#-quick-start) · [Build from source](#-build-from-source) · [Ελληνικά](#-ελληνικά) · [Deutsch](#-deutsch)
 
 </div>
 
 > [!IMPORTANT]
 > **Thea does not provide any channels, movies, series or playlists.** It only plays the playlist you add from your own provider.
 > Use it only with content you are legally allowed to watch.
+
+<div align="center">
+
+<img src="docs/screenshots/demo.gif" width="860" alt="Thea on a TV: home screen, live TV with preview, TV guide and series">
+
+**📺 Fire TV / Android TV:** install the free *Downloader* app and enter the code&nbsp;**`1634421`**
+
+</div>
+
+---
+
+## 📸 Screenshots
+
+| Home | Live TV with preview |
+|---|---|
+| <img src="docs/screenshots/home.jpg" alt="Home screen with spotlight and new movies"> | <img src="docs/screenshots/live.jpg" alt="Live TV: categories, channels with now/next and live preview"> |
+| **TV guide** | **Movies** |
+| <img src="docs/screenshots/guide.jpg" alt="TV guide grid with live preview"> | <img src="docs/screenshots/movies.jpg" alt="Movies grid with details"> |
+| **Series – seasons and episodes** | **One search for everything** |
+| <img src="docs/screenshots/series.jpg" alt="Series page with seasons and episodes"> | <img src="docs/screenshots/search.jpg" alt="Search with the remote keyboard"> |
+
+<p align="center">
+<img src="docs/screenshots/phone-home.jpg" width="260" alt="Thea on a phone – home">
+&nbsp;&nbsp;
+<img src="docs/screenshots/phone-series.jpg" width="260" alt="Thea on a phone – series">
+</p>
+
+<sub>The channels, films, posters and programmes in these pictures are made up for the demo – Thea comes with no content.</sub>
 
 ---
 
@@ -77,7 +105,7 @@ All files are on the [**latest release**](https://github.com/alexTsapi/Free-IPTV
 | Platform | File | How to install |
 |---|---|---|
 | Android TV, Google TV, Android boxes (Xiaomi, Nvidia Shield …) | `FreeIPTV-Player-arm64.apk` or `-arm32.apk` | Open the file, allow *install unknown apps* |
-| Amazon Fire TV / Fire TV Stick | `FreeIPTV-Player-arm32.apk` | With the **Downloader** app (see below) |
+| Amazon Fire TV / Fire TV Stick | `FreeIPTV-Player-arm32.apk` | **Downloader** app → code **`1634421`** (see below) |
 | Phones & tablets (Android) | `FreeIPTV-Player.apk` | Open the file, allow *install unknown apps* |
 | Windows 10 / 11 (64-bit) | `Thea-Setup.exe` | Double-click and follow the steps – VLC is included |
 | Linux – Ubuntu, Debian, Mint | `thea_<version>_amd64.deb` | `sudo apt install ./thea_<version>_amd64.deb` |
@@ -92,11 +120,11 @@ All files are on the [**latest release**](https://github.com/alexTsapi/Free-IPTV
 
 1. Install the free **Downloader** app from the store.
 2. Fire TV: *Settings → My Fire TV → Developer options → Install unknown apps → Downloader → On*.
-3. In Downloader enter:
+3. In Downloader enter the code **`1634421`** – or the full link:
    ```
    https://github.com/alexTsapi/Free-IPTV/releases/latest/download/FreeIPTV-Player-arm32.apk
    ```
-4. Later updates are offered inside the app.
+4. Press *Install*. Later updates are offered inside the app.
 </details>
 
 <details>
@@ -181,6 +209,7 @@ Made by **Alexandros Tsapournias**.
 Η εφαρμογή **δεν περιέχει κανάλια ή ταινίες** – παίζει μόνο τη λίστα του δικού σου παρόχου.
 
 - **Λήψη:** από τα [Releases](https://github.com/alexTsapi/Free-IPTV/releases/latest) – APK για Android / Fire TV, `Thea-Setup.exe` για Windows, `.deb` για Linux.
+- **Fire TV:** εφαρμογή *Downloader* → κωδικός **`1634421`**.
 - **Υπότιτλοι:** ψάχνει μαζί σε OpenSubtitles, Podnapisi, YIFY, GreekSubs και Subtitles.gr, στις γλώσσες που διαλέγεις στις Ρυθμίσεις.
 - **Λίστα από το κινητό:** σκάναρε το QR στην οθόνη 📋 Λίστες ή άνοιξε το [send.html](https://alextsapi.github.io/Free-IPTV/send.html) και γράψε τον κωδικό της τηλεόρασης.
 - Το αρχικό PIN είναι **0000**.
@@ -192,6 +221,7 @@ Keine MAC-Adresse, keine Aktivierung, kein Konto. Du fügst deine eigene Playlis
 Die App enthält **keine Sender oder Filme** – sie spielt nur die Playlist deines eigenen Anbieters.
 
 - **Download:** in den [Releases](https://github.com/alexTsapi/Free-IPTV/releases/latest) – APK für Android / Fire TV, `Thea-Setup.exe` für Windows, `.deb` für Linux.
+- **Fire TV:** App *Downloader* → Code **`1634421`**.
 - **Untertitel:** gleichzeitig auf OpenSubtitles, Podnapisi, YIFY, GreekSubs und Subtitles.gr, in den Sprachen aus den Einstellungen.
 - **Playlist vom Handy:** QR-Code auf dem Bildschirm 📋 Playlists scannen oder [send.html](https://alextsapi.github.io/Free-IPTV/send.html) öffnen und den Code des Fernsehers eingeben.
 - Start-PIN: **0000**.

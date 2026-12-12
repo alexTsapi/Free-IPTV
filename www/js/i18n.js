@@ -135,6 +135,17 @@ var I18N = (function () {
   add('🧠 A channel that only worked in the other format or from a backup source starts that way the next time – faster', '🧠 Ένα κανάλι που δούλεψε μόνο με την άλλη μορφή ή από εφεδρική πηγή ξεκινάει έτσι την επόμενη φορά – πιο γρήγορα', '🧠 Ein Sender, der nur im anderen Format oder aus einer Ersatzquelle lief, startet beim nächsten Mal gleich so – schneller');
   add('⚡ A channel that does not start at all goes to the backup source after 9 seconds (was 20)', '⚡ Ένα κανάλι που δεν ξεκινάει καθόλου πάει στην εφεδρική πηγή μετά από 9 δευτερόλεπτα (ήταν 20)', '⚡ Ein Sender, der gar nicht startet, wechselt nach 9 Sekunden zur Ersatzquelle (vorher 20)');
   add('📜 Playlists → ⋯ → Changes: what the provider added or removed at each refresh', '📜 Λίστες → ⋯ → Αλλαγές: τι πρόσθεσε ή αφαίρεσε ο πάροχος σε κάθε ανανέωση', '📜 Listen → ⋯ → Änderungen: was der Anbieter bei jeder Aktualisierung hinzugefügt oder entfernt hat');
+  add('🎨 Colour', '🎨 Χρώμα', '🎨 Farbe');
+  add('Blue', 'Μπλε', 'Blau');
+  add('Violet', 'Μωβ', 'Violett');
+  add('Teal', 'Τιρκουάζ', 'Türkis');
+  add('Green', 'Πράσινο', 'Grün');
+  add('Orange', 'Πορτοκαλί', 'Orange');
+  add('Pink', 'Ροζ', 'Pink');
+  add('Red', 'Κόκκινο', 'Rot');
+  add('✨ New modern look: the picture of the film fills the top of the screen, round buttons, coloured cards, new line icons and new fonts', '✨ Νέα μοντέρνα εμφάνιση: η εικόνα της ταινίας γεμίζει το πάνω μέρος της οθόνης, στρογγυλά κουμπιά, χρωματιστές κάρτες, νέα εικονίδια και νέες γραμματοσειρές', '✨ Neues modernes Aussehen: das Bild des Films füllt den oberen Bildschirm, runde Tasten, farbige Karten, neue Symbole und neue Schriften');
+  add('🎨 Settings → Look → Colour: choose the main colour (blue, violet, teal, green, orange, pink, red)', '🎨 Ρυθμίσεις → Εμφάνιση → Χρώμα: διάλεξε το κύριο χρώμα (μπλε, μωβ, τιρκουάζ, πράσινο, πορτοκαλί, ροζ, κόκκινο)', '🎨 Einstellungen → Aussehen → Farbe: wähle die Hauptfarbe (Blau, Violett, Türkis, Grün, Orange, Pink, Rot)');
+  add('⚙ Settings, TV guide, lists and the player got the same new style', '⚙ Ρυθμίσεις, οδηγός TV, λίστες και player πήραν το ίδιο νέο στυλ', '⚙ Einstellungen, TV-Guide, Listen und Player im selben neuen Stil');
   add('␣ Space', '␣ Κενό', '␣ Leerzeichen');
   add('✕ Clear', '✕ Καθαρισμός', '✕ Löschen');
   add('Type with the remote…', 'Γράψε με το τηλεχειριστήριο…', 'Mit der Fernbedienung tippen…');

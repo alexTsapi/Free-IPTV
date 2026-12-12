@@ -30,10 +30,14 @@
   var CHUNK = /Android|Tizen|Web0S|webOS/i.test(navigator.userAgent) ? 60 : 120, RECENT_LIMIT = 60, SEARCH_LIMIT = 1000;
   var BACK_KEYS = [8, 27, 10009, 461], CH_UP = [33, 427], CH_DOWN = [34, 428];
   // ⚠ raise this with every new APK (same as versionName in android/app/build.gradle) – shown top right
-  var APP_VERSION = '4.3';
+  var APP_VERSION = '4.4';
   var APP_AUTHOR = 'Alexandros Tsapournias';
   /** 📰 What's new – newest first. Every line is English and is translated through i18n.js */
   var CHANGES = [
+    { v: '4.4', d: '12.12.2026', items: [
+      '✨ New modern look: the picture of the film fills the top of the screen, round buttons, coloured cards, new line icons and new fonts',
+      '🎨 Settings → Look → Colour: choose the main colour (blue, violet, teal, green, orange, pink, red)',
+      '⚙ Settings, TV guide, lists and the player got the same new style'] },
     { v: '4.3', d: '12.12.2026', items: [
       '🔌 Before playing, Thea checks whether your account is already playing on another device (connection limit) and tells you, instead of a black screen',
       '🧠 A channel that only worked in the other format or from a backup source starts that way the next time – faster',
@@ -630,7 +634,7 @@
       } else inp.classList.add('hidden');
       var list = o.list || [];
       $('m-list').innerHTML = list.map(function (l, i) {
-        return '<div class="li" data-f data-zone="m" data-act="m-item" data-i="' + i + '"><span class="tx">' + esc(l.label) + '</span></div>';
+        return '<div class="li" data-f data-zone="m" data-act="m-item" data-i="' + i + '"><span class="tx">' + (l.html || esc(l.label)) + '</span></div>';
       }).join('');
       var btns = o.buttons || (o.list ? [{ label: T('Cancel'), value: null }]
         : (o.input ? [{ label: T('OK'), value: '__ok', primary: true }, { label: T('Cancel'), value: null }] : [{ label: T('OK'), value: true, primary: true }]));
@@ -2016,8 +2020,20 @@
   }
 
   // ═════════════════════════ 🎨 themes and text size ═════════════════════════
+  // 4.4 · 🎨 the main colour – chosen by the user
+  var ACCENTS = { blue: ['#3b82f6', '#7cb0ff', '59,130,246', 'Blue'], violet: ['#8b5cf6', '#b9a3ff', '139,92,246', 'Violet'], teal: ['#14b8a6', '#5eead4', '20,184,166', 'Teal'],
+    green: ['#22c55e', '#86efac', '34,197,94', 'Green'], orange: ['#f97316', '#fdba74', '249,115,22', 'Orange'], pink: ['#ec4899', '#f9a8d4', '236,72,153', 'Pink'], red: ['#ef4444', '#fca5a5', '239,68,68', 'Red'] };
+  function accentOf() { return ACCENTS[settings().accent] ? settings().accent : 'blue'; }
+  function accentMenu() {
+    var cur = accentOf();
+    modal({ title: T('🎨 Colour'), list: Object.keys(ACCENTS).map(function (k) {
+      return { label: (k === cur ? '✓ ' : '') + T(ACCENTS[k][3]), value: k, html: '<span class="acc-dot" style="background:' + ACCENTS[k][0] + '"></span> ' + esc((k === cur ? '✓ ' : '') + T(ACCENTS[k][3])) };
+    }) }).then(function (v) { if (!v) return; settings().accent = v; saveMeta(); applyLook(); renderSettings(); });
+  }
   function applyLook() {
     var st = settings(), th = st.theme || 'dark', fs = st.textSize || 'm';
+    var a = ACCENTS[accentOf()], rs = document.documentElement.style;
+    rs.setProperty('--acc', a[0]); rs.setProperty('--acc2', a[1]); rs.setProperty('--acc-rgb', a[2]);
     ['light', 'oled'].forEach(function (t) { document.body.classList.toggle('theme-' + t, th === t); });
     ['s', 'l', 'xl'].forEach(function (f) { document.documentElement.classList.toggle('fs-' + f, fs === f); });
   }
@@ -2373,6 +2389,7 @@
     $('v-sublangs').textContent = subSearchLangs() ? subSearchLangs().map(langName).join(', ') : T('Automatic') + ' – ' + langsForSubs().split(',').map(langName).join(', ');
     $('v-autosubs').textContent = autoSubLang() ? T('On') + ' – ' + langName(autoSubLang()) : T('Off');
     $('v-zima').textContent = settings().zima ? settings().zima.replace(/^https?:\/\//, '') : T('Off');
+    if ($('v-accent')) $('v-accent').innerHTML = '<span class="acc-dot" style="background:' + ACCENTS[accentOf()][0] + '"></span> ' + esc(T(ACCENTS[accentOf()][3]));
     $('v-theme').textContent = { dark: T('🌑 Dark (default)'), oled: T('⚫ OLED black'), light: T('☀ Light') }[settings().theme || 'dark'];
     $('v-text').textContent = { s: T('Small'), m: T('Normal'), l: T('Large'), xl: T('Extra large') }[settings().textSize || 'm'];
     $('v-remauto').textContent = (settings().remoteAuto ? T('Accept automatically') : T('Ask first')) + (cryptoOK() ? '  ·  ' + T('code {0}', tvCode()) : '');
@@ -3475,7 +3492,8 @@
     o.audioLang = settings().audioLang || ''; o.subLang = settings().subLang || '';
     o.autoSubs = autoSubLang();
     o.afr = settings().afr2 || 'off';                     // 🎞 the TV follows the frame rate (opt-in since 2.9)
-    o.passthrough = settings().pass2 || 'off';            // 🔊 Dolby to the soundbar (opt-in since 2.9)
+    o.passthrough = settings().pass2 || 'off';
+    o.accent = ACCENTS[accentOf()][0];                     // 🎨 4.4 · the player's buttons in the chosen colour            // 🔊 Dolby to the soundbar (opt-in since 2.9)
     if (!o.live && settings().zima) o.zima = settings().zima;
     var pit = activeItem(); if (pit && pit.ua) o.ua = pit.ua;          // 🕵 4.2 · the playlist's own User-Agent   // 🗣 3.1 Greek subtitles made by the Zima
     return o;
@@ -4407,6 +4425,7 @@
       case 'kb': kbPress(arg); break;
       case 'kb-lay': SQ.lay = arg; renderKb(); Nav.reset($('sr-kb').querySelector('[data-arg="' + arg + '"]') || $('sr-kb').querySelector('[data-f]')); break;
       case 'set-theme': lookMenu('theme'); break;
+      case 'set-accent': accentMenu(); break;
       case 'set-zima': zimaSetup(); break;
       case 'i-zima': zimaPrepare(); break;
       case 'set-sublangs': subLangsMenu(); break;
@@ -4737,11 +4756,12 @@
     if (c.rating && String(c.rating) !== '0') meta.push('★ ' + String(c.rating).slice(0, 3));
     if (yr) meta.push(yr[1]);
     if (g) meta.push(gname(g));
-    return { k: (g && g.section === 'series' ? '📼 ' + T('Series') : '🎬 ' + T('Movie')) + (isNew(c) ? '  ·  ' + T('NEW') : ''), t: c.name, s: meta.join('  ·  '), img: c.logo, poster: true, c: c };
+    return { k: (g && g.section === 'series' ? T('Series') : T('Movie')) + (isNew(c) ? '  ·  ' + T('NEW') : ''), t: c.name, s: meta.join('  ·  '), img: c.logo, poster: true, c: c };
   }
   function spotShow(h) {
     var box = $('home-hero');
     box.classList.toggle('hidden', !h);
+    $('s-home').classList.toggle('with-spot', !!h && !classicUi());
     clearTimeout(SPOT.bdT);
     SPOT.showing = (h && h.c && h.c.key) || '';
     if (!h) { box.innerHTML = ''; return; }
@@ -4847,7 +4867,7 @@
   function renderRows() {
     var box = $('home-rows'), html = [];
     if (!S.data || S.loadingData) { box.innerHTML = ''; return; }
-    var row = function (title, cards) { if (cards.length) html.push('<div class="hrow-t">' + esc(title) + '</div><div class="hrow">' + cards.join('') + '</div>'); };
+    var row = function (title, cards) { if (!classicUi()) title = String(title).replace(/^[^0-9A-Za-z\u00C0-\u024F\u0370-\u03FF\u0400-\u04FF]+/, ''); if (cards.length) html.push('<div class="hrow-t">' + esc(title) + '</div><div class="hrow">' + cards.join('') + '</div>'); };
     var nw = Date.now() / 1000;
     // 🆕 4.0: new films / series first, big posters (also from the categories fetched in the background)
     ['movie', 'series'].forEach(function (sec) {

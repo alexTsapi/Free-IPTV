@@ -72,6 +72,7 @@ public class VlcPlayerActivity extends Activity {
     private final List<List<String>> alts = new ArrayList<>();
     private final List<Integer> altPos = new ArrayList<>();
     private long playAt = 0, lastGoodAt = 0;
+    private int accent = 0xFF3B82F6;                              // 🎨 4.4 · the colour chosen in the settings
     // 4.3 · 🧠 which address worked last time (the other format, a backup source) → it is tried first next time
     private final List<String> firstUrls = new ArrayList<>();
     private android.content.SharedPreferences worked;
@@ -186,6 +187,7 @@ public class VlcPlayerActivity extends Activity {
             if (!u0.isEmpty()) ua = u0;
             dubbed = p.optBoolean("dubbed");
             afr = !"off".equals(p.optString("afr", "on"));
+            try { String ac = p.optString("accent", ""); if (ac.matches("#[0-9a-fA-F]{6}")) accent = Color.parseColor(ac); } catch (Exception ignored) { }   // 🎨 4.4
             String pt = p.optString("passthrough", "auto");
             passOn = "on".equals(pt) || ("auto".equals(pt) && DisplayHelper.hdmiDolby(this));
             JSONObject sq = p.optJSONObject("subq");
@@ -336,11 +338,11 @@ public class VlcPlayerActivity extends Activity {
         b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
         b.setPadding(dp(14), dp(6), dp(14), dp(6));
         GradientDrawable normal = new GradientDrawable();
-        normal.setColor(0xFF232835);
-        normal.setCornerRadius(dp(8));
+        normal.setColor(0x33FFFFFF);
+        normal.setCornerRadius(dp(23));                         // 4.4 · round "pill" buttons
         GradientDrawable focused = new GradientDrawable();
-        focused.setColor(0xFF2F6FED);
-        focused.setCornerRadius(dp(8));
+        focused.setColor(accent);
+        focused.setCornerRadius(dp(23));
         focused.setStroke(dp(2), Color.WHITE);
         StateListDrawable sl = new StateListDrawable();
         sl.addState(new int[]{android.R.attr.state_focused}, focused);
@@ -378,6 +380,7 @@ public class VlcPlayerActivity extends Activity {
         seek = new SeekBar(this);
         seek.setMax(1000);
         seek.setFocusable(false);
+        try { seek.setProgressTintList(android.content.res.ColorStateList.valueOf(accent)); seek.setThumbTintList(android.content.res.ColorStateList.valueOf(accent)); } catch (Throwable ignored) { }
         seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar s, int p, boolean fromUser) { }
             @Override public void onStartTrackingTouch(SeekBar s) { userSeeking = true; }
@@ -1220,7 +1223,7 @@ public class VlcPlayerActivity extends Activity {
         chList.setItemsCanFocus(false);
         chList.setFocusable(true);
         GradientDrawable sel = new GradientDrawable();
-        sel.setColor(0xFF2F6FED);
+        sel.setColor(accent);
         sel.setCornerRadius(dp(10));
         chList.setSelector(sel);
         chList.setDrawSelectorOnTop(false);
