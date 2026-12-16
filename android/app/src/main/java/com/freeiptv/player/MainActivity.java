@@ -599,6 +599,27 @@ public class MainActivity extends Activity {
         public void exit() { runOnUiThread(MainActivity.this::fullExit); }
 
         /** 📺 the IPTV account was opened on another device: this one stops its video */
+        /** 📱 4.5 · a key from the phone remote → the screen in front (app or player) gets it like a real remote key */
+        @JavascriptInterface
+        public void remoteKey(int code) {
+            if (code == android.view.KeyEvent.KEYCODE_VOLUME_UP || code == android.view.KeyEvent.KEYCODE_VOLUME_DOWN || code == android.view.KeyEvent.KEYCODE_VOLUME_MUTE) {
+                try {
+                    android.media.AudioManager am = (android.media.AudioManager) getSystemService(AUDIO_SERVICE);
+                    int dir = code == android.view.KeyEvent.KEYCODE_VOLUME_UP ? android.media.AudioManager.ADJUST_RAISE
+                            : code == android.view.KeyEvent.KEYCODE_VOLUME_DOWN ? android.media.AudioManager.ADJUST_LOWER : android.media.AudioManager.ADJUST_TOGGLE_MUTE;
+                    am.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, dir, android.media.AudioManager.FLAG_SHOW_UI);
+                } catch (Throwable ignored) { }
+                return;
+            }
+            new Thread(() -> { try { new android.app.Instrumentation().sendKeyDownUpSync(code); } catch (Throwable ignored) { } }).start();
+        }
+
+        // ⬇ 4.5 · downloads (films / episodes on the device)
+        @JavascriptInterface public String dlStart(String json) { return Downloads.start(MainActivity.this, json); }
+        @JavascriptInterface public String dlList() { return Downloads.list(MainActivity.this); }
+        @JavascriptInterface public void dlDelete(String key) { Downloads.delete(MainActivity.this, key); }
+        @JavascriptInterface public String dlSpace() { return Downloads.space(MainActivity.this); }
+
         @JavascriptInterface
         public void stopPlayer() { runOnUiThread(() -> { try { stopPreview(); finishActivity(REQ_PLAY); } catch (Throwable ignored) { } }); }
 

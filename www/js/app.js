@@ -30,10 +30,17 @@
   var CHUNK = /Android|Tizen|Web0S|webOS/i.test(navigator.userAgent) ? 60 : 120, RECENT_LIMIT = 60, SEARCH_LIMIT = 1000;
   var BACK_KEYS = [8, 27, 10009, 461], CH_UP = [33, 427], CH_DOWN = [34, 428];
   // ⚠ raise this with every new APK (same as versionName in android/app/build.gradle) – shown top right
-  var APP_VERSION = '4.4';
+  var APP_VERSION = '4.5';
   var APP_AUTHOR = 'Alexandros Tsapournias';
   /** 📰 What's new – newest first. Every line is English and is translated through i18n.js */
   var CHANGES = [
+    { v: '4.5', d: '16.12.2026', items: [
+      '📱 Phone as remote: the phone becomes a remote – arrows, OK, channels, volume and search with the phone keyboard, from any network (⚙ Settings → General)',
+      '⬇ Download films and episodes (Android) and watch them without internet – also a whole season at once',
+      '📡 Radar in Live TV: what started a little while ago and what starts in the next 2 hours on all your channels, by kind',
+      '🕒 Playlists → ⋯ → TV guide time: move a guide that is in the wrong time zone',
+      '🌙 «Sound only» in the player for music channels and radio: the picture goes off, the sound goes on',
+      '🎨 Settings → Player → Colour buttons: choose what red, green, yellow and blue do'] },
     { v: '4.4', d: '12.12.2026', items: [
       '✨ New modern look: the picture of the film fills the top of the screen, round buttons, coloured cards, new line icons and new fonts',
       '🎨 Settings → Look → Colour: choose the main colour (blue, violet, teal, green, orange, pink, red)',
@@ -685,12 +692,30 @@
     }).join('') : '<div class="more">' + esc(T('No playlists yet. Press “Add playlist”.')) + '</div>';
   }
 
+  // 🕒 4.5 · the TV guide of a playlist is in the wrong time zone → move it by ± hours
+  function shiftText(h) { h = +h || 0; var a = Math.abs(h), m = Math.round((a % 1) * 60); return (h < 0 ? '−' : '+') + Math.floor(a) + (m ? ':' + ('0' + m).slice(-2) : '') + ' h'; }
+  function epgShiftOf() { var it = activeItem(); return it && it.epgShift ? +it.epgShift * 3600 : 0; }
+  Core.setEpgShift(epgShiftOf);
+  function epgShiftMenu(it) {
+    var vals = [-6, -5, -4, -3, -2, -1.5, -1, -0.5, 0, 0.5, 1, 1.5, 2, 3, 4, 5, 6], cur = +it.epgShift || 0;
+    modal({ title: T('🕒 TV guide time'), text: T('If the programmes in the TV guide start too early or too late, move them here. It applies to this playlist only.'),
+      list: vals.map(function (h) { return { label: (h === cur ? '✓ ' : '') + (h ? shiftText(h) : T('No change')), value: String(h) }; }) }).then(function (v) {
+      if (v == null) return;
+      var h = +v; if (h) it.epgShift = h; else delete it.epgShift;
+      saveMeta();
+      Object.keys(EPG).forEach(function (k) { delete EPG[k]; }); Object.keys(GUIDE).forEach(function (k) { delete GUIDE[k]; }); XMLTV.cache = {};
+      if (S.screen === 'browse' && S.section === 'live') renderItems();
+      toast(h ? T('🕒 TV guide moved by {0}', shiftText(h)) : T('🕒 TV guide time as sent by the provider'));
+    });
+  }
   function playlistMenu(id) {
     var it = S.meta.items.filter(function (i) { return i.id === id; })[0];
     if (!it) return;
     modal({ title: it.name, list: [{ label: T('✔ Use this playlist'), value: 'use' }, { label: T('🔄 Reload from provider'), value: 'reload' },
-      { label: T('✎ Rename'), value: 'rename' }, { label: T('🕵 User-Agent') + (it.ua ? ' ✓' : ''), value: 'ua' }, { label: T('📜 Changes') + (it.hist && it.hist.length ? ' (' + it.hist.length + ')' : ''), value: 'hist' }, { label: T('🗑 Delete'), value: 'delete' }] }).then(function (v) {
+      { label: T('✎ Rename'), value: 'rename' }, { label: T('🕵 User-Agent') + (it.ua ? ' ✓' : ''), value: 'ua' }, { label: T('📜 Changes') + (it.hist && it.hist.length ? ' (' + it.hist.length + ')' : ''), value: 'hist' },
+      { label: T('🕒 TV guide time') + (it.epgShift ? ' (' + shiftText(it.epgShift) + ')' : ''), value: 'shift' }, { label: T('🗑 Delete'), value: 'delete' }] }).then(function (v) {
       if (v === 'use') activatePlaylist(id, false);
+      else if (v === 'shift') epgShiftMenu(it);
       else if (v === 'reload') activatePlaylist(id, true);
       else if (v === 'hist') histShow(it);
       else if (v === 'ua') askText(T('🕵 User-Agent for this playlist – only if the provider asks for one (empty = normal)'), it.ua || '').then(function (n) {
@@ -1087,6 +1112,87 @@
       if (S.screen !== 'playlists' && !(modalOpen() && M.opts && M.opts.rx)) { clearInterval(rxT); rxT = null; return; }
       rxPoll(); tvCodePoll();
     }, 3000); }
+  }
+
+  // ═════════ 📱 4.5 · the phone as the remote: a page on the phone sends encrypted key presses over the relay ═════════
+  // The pairing (topic + key) is kept, so the page saved on the phone keeps working after a restart.
+  var REMOTE_PAGE = 'https://alextsapi.github.io/Free-IPTV/remote.html';
+  var RC = { es: null, seen: {}, retry: null };
+  var RC_KEYS = { up: [19, 38], down: [20, 40], left: [21, 37], right: [22, 39], ok: [23, 13], back: [4, 27], play: [85, 415],
+    chup: [166, 33], chdown: [167, 34], red: [183, 403], green: [184, 404], yellow: [185, 405], blue: [186, 406], menu: [82, 457],
+    volup: [24, 447], voldown: [25, 448], mute: [164, 449], info: [165, 457] };
+  for (var rci = 0; rci <= 9; rci++) RC_KEYS['n' + rci] = [7 + rci, 48 + rci];
+  function rcPair(fresh) {
+    var st = settings();
+    if (fresh || !st.rc || !st.rc.t) { st.rc = { t: 'fiptvr_' + b64u(randBytes(15)), k: b64u(randBytes(16)) }; saveMeta(); }
+    return st.rc;
+  }
+  function rcLink() { var p = rcPair(false); return REMOTE_PAGE + '#t=' + p.t + '&k=' + p.k + '&l=' + I18N.lang(); }
+  function rcStop() { if (RC.es) { try { RC.es.close(); } catch (e) { } RC.es = null; } clearTimeout(RC.retry); }
+  function rcListen() {
+    var p = settings().rc;
+    if (!p || !p.t || settings().rcOff || !cryptoOK() || !window.EventSource) { rcStop(); return; }
+    if (RC.es && RC.es.__t === p.t && RC.es.readyState !== 2) return;
+    rcStop();
+    var key = unb64u(p.k), es = new EventSource(RELAY + p.t + '/sse?since=' + Math.floor(Date.now() / 1000));
+    es.__t = p.t;
+    es.onmessage = function (ev) {
+      var m; try { m = JSON.parse(ev.data); } catch (e) { return; }
+      if (!m || m.event !== 'message' || !m.message || RC.seen[m.id]) return;
+      RC.seen[m.id] = 1;
+      unlockData(key, m.message).then(function (o) { rcHandle(o, key, p.t); }, function () { /* not ours */ });
+    };
+    es.onerror = function () { if (es.readyState === 2) { RC.es = null; clearTimeout(RC.retry); RC.retry = setTimeout(rcListen, 20000); } };
+    RC.es = es;
+  }
+  function rcState() {
+    var c = S.playing, st = { type: 'state', at: Date.now(), name: (S.meta.items.length && activeItem() ? activeItem().name : ''), screen: S.screen };
+    if (c && (S.full || S.nativeOn)) { st.now = c.name; st.kind = S.kind; }
+    return st;
+  }
+  function rcHandle(o, key, topic) {
+    if (!o || !o.type || o.type === 'state') return;
+    if (o.type === 'key' && RC_KEYS[o.k]) rcKey(o.k);
+    else if (o.type === 'text' && typeof o.q === 'string') {
+      if (S.nativeOn && window.AndroidApp && AndroidApp.stopPlayer) AndroidApp.stopPlayer();
+      if (S.full) exitFull();
+      if (modalOpen()) closeModal(null);
+      globalSearch();
+      setTimeout(function () { SQ.q = o.q.slice(0, 80); var inp = $('sr-q'); if (inp) inp.value = SQ.q; searchShow(); searchRun(false); }, 250);
+    }
+    else if (o.type === 'act' && o.a) {
+      if (S.nativeOn && window.AndroidApp && AndroidApp.stopPlayer && o.a !== 'fav') AndroidApp.stopPlayer();
+      setTimeout(function () { runKeyAct(o.a); }, S.nativeOn ? 600 : 0);
+    }
+    if (o.type === 'hello' || o.type === 'text' || o.type === 'act' || o.k === 'ok' || o.k === 'back' || o.k === 'chup' || o.k === 'chdown') {
+      setTimeout(function () { lockData(key, rcState()).then(function (t) { return relayPost(topic, t); })['catch'](function () { }); }, o.type === 'hello' ? 0 : 1200);
+    }
+    if (o.type === 'hello') toast(T('📱 Phone remote connected'));
+  }
+  function rcKey(name) {
+    var c = RC_KEYS[name];
+    S.lastKeyAt = Date.now();
+    if (window.AndroidApp && AndroidApp.remoteKey) { try { AndroidApp.remoteKey(c[0]); return; } catch (e) { } }
+    if (name === 'volup' || name === 'voldown' || name === 'mute') {               // browser / Samsung / LG: the volume of our own video
+      var v = document.querySelector('#player video') || document.querySelector('video');
+      if (v) { if (name === 'mute') v.muted = !v.muted; else v.volume = Math.max(0, Math.min(1, v.volume + (name === 'volup' ? 0.1 : -0.1))); toast('🔊 ' + Math.round(v.volume * 100) + '%'); }
+      return;
+    }
+    if (handleKey(c[1]) === false && c[1] === 13 && Nav.cur) activate(Nav.cur);
+  }
+  function rcMenu() {
+    if (!cryptoOK() || !window.EventSource) { modal({ title: T('📱 Phone as remote'), text: T('This TV cannot do it (its browser is too old).') }); return; }
+    var link = rcLink(), qr = '';
+    try { var q = qrcode(0, 'M'); q.addData(link); q.make(); qr = q.createSvgTag({ cellSize: 4, margin: 1, scalable: true }); } catch (e) { }
+    if (settings().rcOff) { delete settings().rcOff; saveMeta(); }
+    rcListen();
+    modal({ title: T('📱 Phone as remote'), html: '<div class="rc-qr">' + qr + '</div><p class="rc-t">' + esc(T('Scan with the phone camera. Arrows, OK, channels, volume, search with the phone keyboard – from any network. Add the page to your home screen: it keeps working.')) + '</p>',
+      buttons: [{ label: T('OK'), value: '', primary: true }, { label: T('🔄 New code (old phones stop)'), value: 'new' }, { label: T('⏸ Turn off'), value: 'off' }] })
+      .then(function (v) {
+        if (v === 'new') { rcPair(true); rcStop(); rcListen(); rcMenu(); }
+        else if (v === 'off') { settings().rcOff = 1; saveMeta(); rcStop(); renderSettings(); toast(T('📱 Phone remote off')); }
+        else renderSettings();
+      });
   }
 
   // ── transfer code: this device sends all its lists, the other one types the code (any network) ──
@@ -1834,6 +1940,76 @@
     G.per = Math.max(4, Math.floor(($('gd-rows').clientHeight || 400) / guideRowH()));
     renderGuide();
   }
+  // ═════════ 📡 4.5 · Radar: what started a little while ago and what starts soon, on all your channels ═════════
+  var RADAR_KIND = {
+    sport: /sport|football|soccer|match|liga|league|cup\b|nba|nfl|tennis|f1|formula|moto|basket|ποδόσφαιρ|μπάσκετ|αγών|σπορ|αθλητ|fußball|bundesliga|spiel/i,
+    film: /movie|film|cinema|ταινί|σινεμ|kino/i,
+    news: /news|ειδήσ|δελτίο|nachricht|tagesschau|journal/i,
+    kids: /kids|cartoon|junior|disney|nick|παιδ|κινούμ|kinder/i };
+  function radarKind(c, p) { var t = (p.t || '') + ' ' + (p.d || '').slice(0, 120) + ' ' + (S.by[c.key] && S.by[c.key].g ? gname(S.by[c.key].g) : ''); for (var k in RADAR_KIND) if (RADAR_KIND[k].test(t)) return k; return ''; }
+  function radarChannels() {
+    var seen = {}, out = [], add = function (c) { if (c && !seen[c.key] && !c.hidden && hasGuide(c)) { seen[c.key] = 1; out.push(c); } };
+    var xtOnly = !XMLTV.data, cap = xtOnly ? 120 : 4000;
+    if (S.data) {
+      S.data.favorites.concat(S.data.recent).forEach(function (k) { var e = S.by[k]; if (e && e.g.section === 'live' && allowed(e)) add(e.c); });
+      if (S.section === 'live' && S.list) S.list.forEach(function (c) { if (out.length < cap) add(c); });
+      S.data.groups.forEach(function (g) {
+        if (g.section !== 'live' || g.hidden || g.lazy || !kidsOK(g) || (g.locked && !S.unlocked)) return;
+        g.channels.forEach(function (c) { if (out.length < cap) add(c); });
+      });
+    }
+    return out;
+  }
+  function radarGuide(c) {
+    var sid = gk(c), g = GUIDE[sid], now = Date.now() / 1000;
+    if (g && g.until > now) return Promise.resolve(g.l);
+    if (!c.stream_id) { var l = xmltvList(c) || []; GUIDE[sid] = { l: l, until: now + 1800 }; return Promise.resolve(l); }
+    return Core.xtGuide(source(), c.stream_id, 8).then(function (l) { GUIDE[sid] = { l: l, until: now + 1800 }; return l; }, function () { return []; });
+  }
+  function openRadar(kind) {
+    if (!guideOK()) { modal({ title: T('📡 Radar'), text: T('The TV guide needs an Xtream login, or an M3U list with a guide link (XMLTV) – you can add one in ⚙ Settings.') }); return; }
+    var chans = radarChannels();
+    if (!chans.length) { toast(T('No channels')); return; }
+    var i = 0, done = 0, res = [], now = Date.now() / 1000, busy = true;
+    toast(T('📡 Looking at {0} channels…', chans.length));
+    var finish = function () {
+      busy = false;
+      var started = res.filter(function (x) { return x.p.st <= now && x.p.st > now - 1800 && x.p.en > now; }).sort(function (a, b) { return b.p.st - a.p.st; });
+      var soon = res.filter(function (x) { return x.p.st > now && x.p.st <= now + 7200; }).sort(function (a, b) { return a.p.st - b.p.st; });
+      var f = function (x) { return !kind || x.k === kind; };
+      started = started.filter(f); soon = soon.filter(f);
+      var list = [], rows = [];
+      var push = function (x, pre) { rows.push(x); list.push({ label: pre + fmtHM(x.p.st) + '  ·  ' + x.c.name + '  –  ' + x.p.t, value: String(rows.length - 1) }); };
+      if (started.length) { list.push({ label: '— ' + T('▶ Started in the last 30 minutes') + ' —', value: 'h1' }); started.slice(0, 60).forEach(function (x) { push(x, '▶ '); }); }
+      if (soon.length) { list.push({ label: '— ' + T('⏭ Starts in the next 2 hours') + ' —', value: 'h2' }); soon.slice(0, 120).forEach(function (x) { push(x, (hasReminder(x.c, x.p) ? '🔔 ' : '')); }); }
+      if (!rows.length) list.push({ label: T('Nothing found'), value: 'h0' });
+      var kinds = [['', T('All')], ['sport', T('⚽ Sports')], ['film', T('🎬 Films')], ['news', T('📰 News')], ['kids', T('🧸 Kids')]];
+      modal({ title: T('📡 Radar') + (kind ? ' · ' + kinds.filter(function (k) { return k[0] === kind; })[0][1] : ''), wide: true,
+        text: T('OK on a running programme starts the channel, on a coming one it sets a 🔔 reminder.'), list: list,
+        buttons: kinds.filter(function (k) { return k[0] !== (kind || ''); }).map(function (k) { return { label: k[1], value: 'k:' + k[0] }; }) })
+        .then(function (v) {
+          if (v == null) return;
+          if (String(v).indexOf('k:') === 0) { openRadarCached(String(v).slice(2)); return; }
+          var x = rows[+v]; if (!x) { if (/^h/.test(v)) openRadarCached(kind); return; }
+          if (x.p.st <= Date.now() / 1000) { S.list = chans; playLive(x.c); }
+          else { if (hasReminder(x.c, x.p)) delReminder(x.c, x.p); else addReminder(x.c, x.p); openRadarCached(kind); }
+        });
+    };
+    RADAR.res = res; RADAR.at = now; RADAR.chans = chans;
+    var step = function () {
+      while (busy && i < chans.length && (i - done) < 4) {
+        (function (c) {
+          i++;
+          radarGuide(c).then(function (l) {
+            l.forEach(function (p) { if (p.en > now && p.st <= now + 7200 && p.st > now - 1800) res.push({ c: c, p: p, k: radarKind(c, p) }); });
+          }).then(function () { done++; if (done >= chans.length) finish(); else step(); });
+        })(chans[i]);
+      }
+    };
+    step();
+  }
+  var RADAR = { res: null, at: 0, chans: null };
+  function openRadarCached(kind) { RADAR.at = 0; openRadar(kind); }
   function guideRowH() { var r = document.querySelector('#gd-rows .gr'); return r ? r.offsetHeight : 56; }
   function guideFetch(c) {
     var sid = gk(c);
@@ -2389,6 +2565,8 @@
     $('v-sublangs').textContent = subSearchLangs() ? subSearchLangs().map(langName).join(', ') : T('Automatic') + ' – ' + langsForSubs().split(',').map(langName).join(', ');
     $('v-autosubs').textContent = autoSubLang() ? T('On') + ' – ' + langName(autoSubLang()) : T('Off');
     $('v-zima').textContent = settings().zima ? settings().zima.replace(/^https?:\/\//, '') : T('Off');
+    if ($('v-keys')) $('v-keys').textContent = keysText();
+    if ($('v-rc')) $('v-rc').textContent = settings().rc && !settings().rcOff ? T('On') : T('Off');
     if ($('v-accent')) $('v-accent').innerHTML = '<span class="acc-dot" style="background:' + ACCENTS[accentOf()][0] + '"></span> ' + esc(T(ACCENTS[accentOf()][3]));
     $('v-theme').textContent = { dark: T('🌑 Dark (default)'), oled: T('⚫ OLED black'), light: T('☀ Light') }[settings().theme || 'dark'];
     $('v-text').textContent = { s: T('Small'), m: T('Normal'), l: T('Large'), xl: T('Extra large') }[settings().textSize || 'm'];
@@ -3094,13 +3272,13 @@
         .then(function (d) {
           if (!d) return;
           var ps = byDay[d];
-          modal({ title: dayName(d) + ' – ' + c.name, list: ps.map(function (p, i) { return { label: p.start.slice(11, 16) + '  ' + p.title, value: String(i) }; }) })
+          modal({ title: dayName(d) + ' – ' + c.name, list: ps.map(function (p, i) { return { label: (p.sh ? new Date(p.st * 1000).toTimeString().slice(0, 5) : p.start.slice(11, 16)) + '  ' + p.title, value: String(i) }; }) })
             .then(function (i) { if (i != null) playCatchup(c, ps[+i]); });
         });
     }, function (e) { toast(T('Could not load: {0}', e && e.message || e)); });
   }
   function playCatchup(c, p) {
-    var url = Core.xtCatchupUrl(source(), c.stream_id, p), title = '⏪ ' + c.name + ' · ' + p.start.slice(11, 16) + ' ' + p.title;
+    var url = Core.xtCatchupUrl(source(), c.stream_id, p), title = '⏪ ' + c.name + ' · ' + (p.sh ? new Date(p.st * 1000).toTimeString().slice(0, 5) : p.start.slice(11, 16)) + ' ' + p.title;
     saveVodPos();
     S.kind = 'vod'; S.posKey = null; S.vodTitle = title;
     if (android) { Player.nativePlay(playPrefs({ live: false, index: 0, startMs: 0, items: [{ url: url, title: title, key: '' }] })); return; }
@@ -3113,6 +3291,51 @@
   // ───── sleep timer ─────
   var sleepT = null;
   function sleepLeft() { return Math.max(1, Math.round((S.sleepAt - Date.now()) / 60000)) + ' ' + T('min'); }
+  // ═════════ 🎨 4.5 · the colour buttons of the remote do what you choose ═════════
+  var KEYS = [['red', 403, '🔴', 'Red'], ['green', 404, '🟢', 'Green'], ['yellow', 405, '🟡', 'Yellow'], ['blue', 406, '🔵', 'Blue']];
+  var KEY_ACTS = [['', 'As before'], ['fav', '⭐ Favorite'], ['audio', '🎧 Audio'], ['subs', '💬 Subtitles'], ['guide', '📅 TV guide'], ['radar', '📡 Radar'],
+    ['search', '🔍 Search'], ['prev', '⇄ Previous channel'], ['dark', '🌙 Sound only'], ['live', '📺 Live TV'], ['home', '🏠 Home'], ['sleep', '😴 Sleep timer']];
+  function keyMap() { return settings().keys || {}; }
+  function keyActName(a) { for (var i = 0; i < KEY_ACTS.length; i++) if (KEY_ACTS[i][0] === (a || '')) return T(KEY_ACTS[i][1]); return T('As before'); }
+  function keysText() { var m = keyMap(), n = KEYS.filter(function (k) { return m[k[0]]; }).length; return n ? KEYS.map(function (k) { return k[2]; }).join('') + ' · ' + n : T('As before'); }
+  function keysMenu() {
+    var m = keyMap();
+    modal({ title: T('🎨 Colour buttons of the remote'), text: T('Choose what each colour button does – in the lists and while watching.'),
+      list: KEYS.map(function (k) { return { label: k[2] + ' ' + T(k[3]) + '  →  ' + keyActName(m[k[0]]), value: k[0] }; }) }).then(function (b) {
+      if (!b) return;
+      var kk = KEYS.filter(function (k) { return k[0] === b; })[0];
+      modal({ title: kk[2] + ' ' + T(kk[3]), list: KEY_ACTS.map(function (a) { return { label: ((m[b] || '') === a[0] ? '✓ ' : '') + T(a[1]), value: a[0] || '-' }; }) }).then(function (a) {
+        if (a == null) return keysMenu();
+        var st = settings(); st.keys = st.keys || {};
+        if (a === '-') delete st.keys[b]; else st.keys[b] = a;
+        saveMeta(); renderSettings(); keysMenu();
+      });
+    });
+  }
+  /** a colour key with an action of its own → do it (true = handled) */
+  function keyAction(k) {
+    var m = keyMap(), b = null;
+    KEYS.forEach(function (x) { if (x[1] === k) b = x[0]; });
+    var a = b && m[b];
+    if (!a || modalOpen()) return false;
+    runKeyAct(a);
+    return true;
+  }
+  function runKeyAct(a) {
+    var full = S.full, cur = S.screen === 'browse' && Nav.cur && Nav.cur.getAttribute('data-act') === 'item' ? S.list[+Nav.cur.getAttribute('data-i')] : null;
+    var nav = function (sel) { var el = document.querySelector(sel); if (el) { if (full) exitFull(); activate(el); } };
+    if (a === 'fav') toggleFav(cur || S.selected || S.playing);
+    else if (a === 'audio') { if (full) trackMenu('audio'); else toast(T('Only while watching')); }
+    else if (a === 'subs') { if (full) trackMenu('text'); else toast(T('Only while watching')); }
+    else if (a === 'guide') { if (full) exitFull(); openGuide(); }
+    else if (a === 'radar') { if (full) exitFull(); openRadar(''); }
+    else if (a === 'search') { if (full) exitFull(); globalSearch(); }
+    else if (a === 'prev') { if (S.prevLive) { S.list = S.zap && S.zap.indexOf(S.prevLive) >= 0 ? S.zap : [S.prevLive]; playLive(S.prevLive); } else toast(T('No previous channel')); }
+    else if (a === 'dark') { if (full) screenOff(true); else toast(T('Only while watching')); }
+    else if (a === 'live') nav('[data-nav="live"]');
+    else if (a === 'home') nav('[data-nav="home"]');
+    else if (a === 'sleep') sleepMenu();
+  }
   function sleepMenu() {
     var opts = [15, 30, 60, 90, 120].map(function (m) { return { label: T('Stop after {0} minutes', m), value: String(m) }; });
     if (S.sleepAt) opts.unshift({ label: T('Off') + ' (' + sleepLeft() + ')', value: '0' });
@@ -3309,6 +3532,7 @@
     $('i-zima').classList.toggle('hidden', series || !settings().zima);
     $('i-intro').classList.toggle('hidden', !series);
     $('i-intro').textContent = introLabel(c);
+    if (dlAvail()) dlRefresh(); dlBtn();
     $('i-fav').classList.remove('hidden');
     $('i-wl').classList.remove('hidden'); $('i-trailer').classList.add('hidden'); S.trailer = '';
     updateWlBtn();
@@ -3493,7 +3717,8 @@
     o.autoSubs = autoSubLang();
     o.afr = settings().afr2 || 'off';                     // 🎞 the TV follows the frame rate (opt-in since 2.9)
     o.passthrough = settings().pass2 || 'off';
-    o.accent = ACCENTS[accentOf()][0];                     // 🎨 4.4 · the player's buttons in the chosen colour            // 🔊 Dolby to the soundbar (opt-in since 2.9)
+    o.accent = ACCENTS[accentOf()][0];
+    o.ckeys = keyMap();                                     // 🎨 4.5 · colour buttons
     if (!o.live && settings().zima) o.zima = settings().zima;
     var pit = activeItem(); if (pit && pit.ua) o.ua = pit.ua;          // 🕵 4.2 · the playlist's own User-Agent   // 🗣 3.1 Greek subtitles made by the Zima
     return o;
@@ -3534,6 +3759,7 @@
     var url = ep ? ep.url : c.url;
     if (!url) return;
     var pk = ep ? c.key + '|' + ep.id : c.key, start = S.data.positions[pk] || 0;
+    if (dlAvail()) { dlRefresh(); var lf = dlLocal(pk); if (lf) { url = lf; toast(T('▶ From the device (downloaded)')); } }      // ⬇ 4.5
     var go = function (st) {
       saveVodPos();
       S.epCtx = ep ? { c: c, seasons: S.seasons, si: S.season, i: S.seasons[S.season].episodes.indexOf(ep) } : null;
@@ -3560,6 +3786,107 @@
     else modal({ title: T('Continue watching?'), text: T('You stopped at {0}.', fmt(start)),
       buttons: [{ label: T('⏯ Resume'), value: 'r', primary: true }, { label: T('⏮ From start'), value: 's' }] })
       .then(function (v) { if (v === 'r') go(start); else if (v === 's') go(0); });
+  }
+
+  // ═════════ ⬇ 4.5 · downloads: films and episodes on the device, to watch without internet (Android) ═════════
+  var DL = { map: {}, t: null };
+  function dlAvail() { return !!(android && window.AndroidApp && AndroidApp.dlStart); }
+  function dlRefresh() {
+    if (!dlAvail()) return DL.map;
+    var l = []; try { l = JSON.parse(AndroidApp.dlList() || '[]'); } catch (e) { }
+    DL.map = {}; l.forEach(function (x) { DL.map[x.key] = x; });
+    $('nav-dl').classList.toggle('hidden', !l.length);
+    return DL.map;
+  }
+  function dlLocal(pk) { var x = DL.map[pk]; return x && x.st === 'done' && x.file ? x.file : ''; }
+  function gb(b) { return b >= 1e9 ? (b / 1e9).toFixed(1) + ' GB' : Math.max(1, Math.round(b / 1e6)) + ' MB'; }
+  function dlState(x) {
+    if (!x) return '';
+    if (x.st === 'done') return '✔ ' + (x.total > 0 ? gb(x.total) : '');
+    if (x.st === 'fail') return '⚠ ' + T('failed');
+    if (x.st === 'wait' || x.st === 'pause') return '⏳ ' + T('waiting');
+    return '⬇ ' + (x.total > 0 ? Math.floor(100 * x.done / x.total) + '%' : gb(x.done));
+  }
+  function dlExt(url) { var m = /\.([a-z0-9]{2,4})(?:\?|$)/i.exec(url || ''); return m ? m[1].toLowerCase() : 'mp4'; }
+  function dlStart(pk, url, title, c) {
+    var it = activeItem(), err = AndroidApp.dlStart(JSON.stringify({ key: pk, url: url, title: title, ext: dlExt(url), ua: (it && it.ua) || '', img: c.logo || '', ck: c.key }));
+    if (err) { modal({ title: T('⬇ Download'), text: T('It did not start: {0}', err) }); return false; }
+    dlRefresh(); dlWatch();
+    return true;
+  }
+  function dlWatch() {                       // the detail page follows the progress while it is open
+    clearInterval(DL.t);
+    DL.t = setInterval(function () {
+      dlRefresh();
+      if (S.screen === 'browse' && S.selected && $('s-browse').classList.contains('full-detail')) dlBtn();
+      var run = Object.keys(DL.map).some(function (k) { return /run|wait|pause/.test(DL.map[k].st); });
+      if (!run) { clearInterval(DL.t); DL.t = null; }
+    }, 3000);
+  }
+  function dlBtn() {
+    var c = S.selected, b = $('i-dl');
+    if (!b) return;
+    b.classList.toggle('hidden', !dlAvail() || !c || isLiveItem(c));
+    if (!dlAvail() || !c) return;
+    if (c.series_id && !c.url) {
+      var n = Object.keys(DL.map).filter(function (k) { return k.indexOf(c.key + '|') === 0; }).length;
+      b.textContent = n ? T('⬇ Downloads ({0})', n) : T('⬇ Download');
+    } else { var x = DL.map[c.key]; b.textContent = x ? dlState(x) : T('⬇ Download'); }
+  }
+  function isLiveItem(c) { var e = S.by[c.key]; return !!(e && e.g.section === 'live'); }
+  function spaceText() { try { var s = JSON.parse(AndroidApp.dlSpace()); return s.free >= 0 ? T('Free space on this device: {0}', gb(s.free)) : ''; } catch (e) { return ''; } }
+  function dlDetail() {
+    var c = S.selected; if (!c) return;
+    dlRefresh();
+    if (c.series_id && !c.url) return dlSeason(c);
+    var x = DL.map[c.key];
+    if (!x) {
+      modal({ title: T('⬇ Download') + ' – ' + c.name, text: T('The film is saved on this device, so you can watch it without internet. A film is usually 1–4 GB.') + '\n' + spaceText(),
+        buttons: [{ label: T('⬇ Download'), value: 'go', primary: true }, { label: T('Cancel'), value: '' }] })
+        .then(function (v) { if (v === 'go' && dlStart(c.key, c.url, c.name, c)) { toast(T('⬇ Download started – you can keep using the app')); dlBtn(); } });
+      return;
+    }
+    dlItemMenu(c.key, x);
+  }
+  function dlSeason(c) {
+    var s = S.seasons && S.seasons[S.season];
+    if (!s) { toast(T('Open a season first')); return; }
+    var opts = [{ label: T('⬇ Whole season {0} ({1} episodes)', s.season, s.episodes.length), value: 'all' }];
+    s.episodes.forEach(function (e, i) { var pk = c.key + '|' + e.id, x = DL.map[pk]; opts.push({ label: (x ? dlState(x) + '  ' : '⬇  ') + 'S' + s.season + ' · ' + e.label, value: 'e' + i }); });
+    modal({ title: T('⬇ Download') + ' – ' + c.name, text: spaceText(), list: opts }).then(function (v) {
+      if (!v) return;
+      if (v === 'all') {
+        var n = 0;
+        s.episodes.forEach(function (e) { var pk = c.key + '|' + e.id; if (!DL.map[pk] && e.url && dlStart(pk, e.url, c.name + ' · S' + s.season + ' ' + e.label, c)) n++; });
+        toast(T('⬇ {0} episodes are downloading', n)); dlBtn(); return;
+      }
+      var e = s.episodes[+v.slice(1)], pk = c.key + '|' + e.id;
+      if (DL.map[pk]) dlItemMenu(pk, DL.map[pk]);
+      else if (e.url && dlStart(pk, e.url, c.name + ' · S' + s.season + ' ' + e.label, c)) { toast(T('⬇ Download started – you can keep using the app')); dlBtn(); }
+    });
+  }
+  function dlItemMenu(pk, x) {
+    var btns = [];
+    if (x.st === 'done') btns.push({ label: T('▶ Play'), value: 'play', primary: true });
+    btns.push({ label: x.st === 'done' ? T('🗑 Delete from the device') : T('✕ Stop the download'), value: 'del' }, { label: T('Cancel'), value: '' });
+    modal({ title: x.title || pk, text: dlState(x) + (x.st === 'fail' ? '\n' + T('The provider stopped the download. Delete it and try again later.') : ''), buttons: btns }).then(function (v) {
+      if (v === 'del') { AndroidApp.dlDelete(pk); dlRefresh(); dlBtn(); toast(T('🗑 Deleted')); }
+      else if (v === 'play') dlPlay(pk, x);
+    });
+  }
+  function dlPlay(pk, x) {
+    var st = S.data.positions[pk] || 0;
+    S.playing = S.by[x.ck] ? S.by[x.ck].c : null; S.kind = 'vod'; S.posKey = pk; S.epCtx = null;
+    Player.nativePlay(playPrefs({ live: false, index: 0, startMs: st, items: [{ url: x.file, title: x.title, key: pk }], introSec: 0, subs: [] }));
+  }
+  function dlMenu() {
+    dlRefresh();
+    var keys = Object.keys(DL.map).sort(function (a, b) { return (DL.map[b].at || 0) - (DL.map[a].at || 0); });
+    if (!keys.length) { modal({ title: T('⬇ Downloads'), text: T('Nothing downloaded yet. Open a film or a series and press «⬇ Download».') }); return; }
+    var used = 0; keys.forEach(function (k) { if (DL.map[k].st === 'done' && DL.map[k].total > 0) used += DL.map[k].total; });
+    modal({ title: T('⬇ Downloads'), text: T('{0} on the device', gb(used)) + ' · ' + spaceText(),
+      list: keys.map(function (k) { var x = DL.map[k]; return { label: dlState(x) + '   ' + (x.title || k), value: k }; }) })
+      .then(function (k) { if (k && DL.map[k]) { if (DL.map[k].st === 'done') dlPlay(k, DL.map[k]); else dlItemMenu(k, DL.map[k]); } });
   }
 
   // ✓ watched films / episodes (seen to the end)
@@ -4004,6 +4331,13 @@
     else if (a === 'subs') { if (settings().zima && S.kind === 'vod' && !android) zimaWebMenu(); else trackMenu('text'); }
     else if (a === 'fav') toggleFav(S.playing);
     else if (a === 'close') exitFull();
+    else if (a === 'dark') screenOff(true);
+  }
+  // 🌙 4.5 · sound only: black screen over the player, the sound goes on – any key / tap brings the picture back
+  function screenOff(on) {
+    var b = $('blackout');
+    b.classList.toggle('hidden', !on);
+    if (on) { $('osd').classList.add('off'); $('bo-hint').style.opacity = '1'; clearTimeout(S.boT); S.boT = setTimeout(function () { $('bo-hint').style.opacity = '0'; }, 4000); }
   }
 
   function playerKey(k) {
@@ -4411,12 +4745,15 @@
       case 'wz': wizard(arg); break;
       case 'who': closeModal(arg); break;
       case 'i-intro': cycleIntro(); break;
+      case 'i-dl': dlDetail(); break;
+      case 'downloads': dlMenu(); break;
       case 'filter': filterMenu(); break;
       case 'cw': cwPlay(arg); break;
       case 'cw-x': cwRemove(arg); break;
       case 'cw-edit': cwEdit(); break;
       case 'set-check': checkChannels(); break;
       case 'guide': openGuide(); break;
+      case 'radar': openRadar(''); break;
       case 'gsearch': globalSearch(); break;
       case 'cast': castMenu(); break;
       case 'cast-pp': case 'cast-back': case 'cast-fwd': case 'cast-prev': case 'cast-next': case 'cast-vdn': case 'cast-vup': case 'cast-stop': castAct(a); break;
@@ -4426,6 +4763,8 @@
       case 'kb-lay': SQ.lay = arg; renderKb(); Nav.reset($('sr-kb').querySelector('[data-arg="' + arg + '"]') || $('sr-kb').querySelector('[data-f]')); break;
       case 'set-theme': lookMenu('theme'); break;
       case 'set-accent': accentMenu(); break;
+      case 'set-keys': keysMenu(); break;
+      case 'set-rc': rcMenu(); break;
       case 'set-zima': zimaSetup(); break;
       case 'i-zima': zimaPrepare(); break;
       case 'set-sublangs': subLangsMenu(); break;
@@ -4457,6 +4796,8 @@
   function handleKey(k) {
     S.lastKeyAt = Date.now();
     if (saverOff()) return true;                    // the first key only wakes the screen
+    if (!$('blackout').classList.contains('hidden')) { if (k !== 447 && k !== 448 && k !== 449) screenOff(false); return k !== 447 && k !== 448 && k !== 449; }   // 🌙 picture back (volume keys stay volume)
+    if (keyAction(k)) return true;                  // 🎨 4.5 · colour buttons the user set
     if (S.trailerOn) { if (inArr(k, BACK_KEYS) || k === 13) closeTrailer(); return true; }   // 🎞 trailer on screen
     if (inArr(k, BACK_KEYS)) { back(); return true; }
     if (modalOpen()) {
@@ -4521,6 +4862,7 @@
       var t = e.target;
       var gp = t.closest('#gd-rows .gp[data-r]');
       if (gp) { G.row = +gp.getAttribute('data-r'); var gc = GUIDE[gk(G.rows[G.row])], gj = +gp.getAttribute('data-j'); if (gc && gc.l[gj]) G.selT = gc.l[gj].st + 1; guideMark(); guideOpenProg(); return; }
+      if (t.closest && t.closest('#blackout')) { screenOff(false); return; }
       var pa = t.closest('[data-pact]');
       if (pa) { playerAction(pa.getAttribute('data-pact')); return; }
       if (t.closest('#cb-prog')) { castSeekTap(e); return; }
@@ -4604,7 +4946,9 @@
       S.nativeOn = false; S.lastKeyAt = Date.now(); kidsStopTrack();
       if (settings().inPlayer) { settings().inPlayer = 0; saveMeta(); }
       CONN.endAt = Date.now();
-      if (r.pass === 'on' || r.pass === 'off') { settings().pass2 = r.pass; saveMeta(); }   // 🔊 3.4: the Soundbar button in the player is kept
+      if (r.pass === 'on' || r.pass === 'off') { settings().pass2 = r.pass; saveMeta(); }
+      if (r.favs && r.favs.length) r.favs.forEach(function (k) { var e = S.by[k]; if (e) toggleFav(e.c); });   // ⭐ pressed in the player
+      if (r.then) setTimeout(function () { runKeyAct(r.then); }, 300);                                      // 🎨 colour button: guide / radar / search … after the player   // 🔊 3.4: the Soundbar button in the player is kept
       if (UPD && Date.now() - (updAsked[UPD.tag] || 0) > 3600000) setTimeout(askUpdate, 1500);   // a new version came out while watching
       if (r.live) {
         var e = r.key && S.by[r.key], c = e ? e.c : S.zap[r.index + (S.zapOff || 0)];
@@ -5057,7 +5401,8 @@
     if (XMLTV.cache.hasOwnProperty(c.key)) return XMLTV.cache[c.key];
     var id = c.tvg_id && d.ch[c.tvg_id] ? c.tvg_id : (d.map[epgNorm(c.tvg_name || c.name)] || d.map[epgNorm(c.name)]);
     var raw = id && d.ch[id], l = null;
-    if (raw) l = raw.map(function (a) { return { st: a[0], en: a[1], t: a[2], d: a[3] || '', start: '', arch: false }; }).sort(function (a, b) { return a.st - b.st; });
+    var sh = epgShiftOf();
+    if (raw) l = raw.map(function (a) { return { st: a[0] + sh, en: a[1] + sh, t: a[2], d: a[3] || '', start: '', arch: false }; }).sort(function (a, b) { return a.st - b.st; });
     XMLTV.cache[c.key] = l;
     return l;
   }
@@ -5942,6 +6287,8 @@
         if (source()) oneListen(); else if (n < 60) setTimeout(function () { first(n + 1); }, 10000);
       })(0);
       setInterval(function () { if (!away()) oneListen(); }, 120000);
+      setTimeout(function () { if (dlAvail()) { dlRefresh(); dlWatch(); } }, 3000);                        // ⬇ downloads
+      setTimeout(rcListen, 5000); setInterval(function () { if (!away()) rcListen(); }, 120000);       // 📱 phone remote (if paired)
       setTimeout(function () { sportsScan(false); }, 40000);
       setInterval(function () { if (!away() && Date.now() - SP.t > 2 * 3600 * 1000) sportsScan(false); }, 10 * 60 * 1000);   // ⚽ every 2 hours
       setTimeout(epCheck, 60000);
@@ -5951,6 +6298,7 @@
       var np = Player.nativePlay;                    // know when the native player is on top
       Player.nativePlay = function (p) {
         var self = this, args = arguments;
+        if (p && p.items && p.items[0] && /^file:/.test(p.items[0].url || '')) { nativeGo.apply(self, args); return; }   // ⬇ a downloaded file needs no connection
         connGuard().then(function (go) { if (go) nativeGo.apply(self, args); });
       };
       var nativeGo = function (p) {

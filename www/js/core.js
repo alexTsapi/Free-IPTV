@@ -402,11 +402,17 @@ var Core = (function () {
     try { return decodeURIComponent(escape(atob(s))); } catch (e) { return s; }
   }
 
+  // 🕒 4.5 · TV guide time shift (seconds) of the active playlist – set by the app
+  var epgShiftFn = function () { return 0; };
+  function epgShift() { try { return +epgShiftFn() || 0; } catch (e) { return 0; } }
+  function hhmm(t) { var d = new Date(t * 1000); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
   // now / next for the channel list: [{s:'21:00', e:'22:00', t:'title', end: unixSec}]
   function xtNowNext(src, id) {
     return httpJson(xtApi(src) + '&action=get_short_epg&stream_id=' + id + '&limit=2').then(function (d) {
+      var sh = epgShift();
       return asList(d && d.epg_listings).slice(0, 2).map(function (e) {
-        var end = parseInt(e.stop_timestamp || e.end_timestamp, 10);
+        var end = parseInt(e.stop_timestamp || e.end_timestamp, 10), st = parseInt(e.start_timestamp, 10);
+        if (sh && st > 0 && end > 0) return { s: hhmm(st + sh), e: hhmm(end + sh), t: b64utf8(e.title || ''), end: end + sh };
         return { s: String(e.start || '').slice(11, 16), e: String(e.end || e.stop || '').slice(11, 16), t: b64utf8(e.title || ''),
           end: isNaN(end) ? 0 : end };
       });
@@ -420,8 +426,9 @@ var Core = (function () {
         var st = parseInt(e.start_timestamp, 10), en = parseInt(e.stop_timestamp || e.end_timestamp, 10);
         if (!(st > 0)) st = Math.floor(new Date(String(e.start || '').replace(' ', 'T')).getTime() / 1000);
         if (!(en > 0)) en = Math.floor(new Date(String(e.end || e.stop || '').replace(' ', 'T')).getTime() / 1000);
-        return { st: st, en: en, start: String(e.start || ''), t: b64utf8(e.title || ''), d: b64utf8(e.description || ''),
-          arch: String(e.has_archive) === '1' || e.has_archive === true };
+        var sh = epgShift();
+        return { st: st + sh, en: en + sh, start: String(e.start || ''), t: b64utf8(e.title || ''), d: b64utf8(e.description || ''),
+          arch: String(e.has_archive) === '1' || e.has_archive === true, sh: sh };
       }).filter(function (p) { return p.st > 0 && p.en > p.st; }).sort(function (a, b) { return a.st - b.st; });
     });
   }
@@ -434,7 +441,8 @@ var Core = (function () {
         var st = parseInt(e.start_timestamp, 10), en = parseInt(e.stop_timestamp || e.end_timestamp, 10);
         if (!(st > 0)) st = Math.floor(new Date(String(e.start || '').replace(' ', 'T')).getTime() / 1000);
         if (!(en > 0)) en = Math.floor(new Date(String(e.end || e.stop || '').replace(' ', 'T')).getTime() / 1000);
-        return { st: st, en: en, start: String(e.start || ''), t: b64utf8(e.title || ''), d: b64utf8(e.description || ''), arch: false };
+        var sh = epgShift();
+        return { st: st + sh, en: en + sh, start: String(e.start || ''), t: b64utf8(e.title || ''), d: b64utf8(e.description || ''), arch: false, sh: sh };
       }).filter(function (p) { return p.st > 0 && p.en > p.st && p.en > now; }).sort(function (a, b) { return a.st - b.st; });
     });
   }
@@ -445,7 +453,8 @@ var Core = (function () {
       var now = Date.now() / 1000;
       return asList(d && d.epg_listings).map(function (e) {
         var st = parseInt(e.start_timestamp, 10), en = parseInt(e.stop_timestamp || e.end_timestamp, 10);
-        return { start: String(e.start || ''), st: st, en: en, title: b64utf8(e.title || ''),
+        var sh = epgShift();
+        return { start: String(e.start || ''), st: st + sh, en: en + sh, title: b64utf8(e.title || ''), sh: sh,
           has: String(e.has_archive) === '1' || e.has_archive === true };
       }).filter(function (p) { return p.has && p.en && p.en < now && p.start.length >= 16; })
         .sort(function (a, b) { return b.st - a.st; });
@@ -453,7 +462,7 @@ var Core = (function () {
   }
   // timeshift link: /timeshift/USER/PASS/MINUTES/YYYY-MM-DD:HH-MM/STREAM.ts (server time)
   function xtCatchupUrl(src, id, p) {
-    var b = xtBase(src), mins = Math.max(1, Math.ceil((p.en - p.st) / 60));
+    var b = xtBase(src), mins = Math.max(1, Math.ceil((p.en - p.st) / 60));        // (shift cancels out in the length)
     var t = p.start.slice(0, 10) + ':' + p.start.slice(11, 13) + '-' + p.start.slice(14, 16);
     return b.base + '/timeshift/' + b.u + '/' + b.p + '/' + mins + '/' + t + '/' + id + '.ts';
   }
@@ -586,7 +595,7 @@ var Core = (function () {
     }
   };
 
-  return { httpGet: httpGet, httpJson: httpJson, parseM3U: parseM3U, parseM3UAsync: parseM3UAsync, exportM3U: exportM3U, parseXtreamUrl: parseXtreamUrl,
+  return { setEpgShift: function (fn) { epgShiftFn = fn; }, httpGet: httpGet, httpJson: httpJson, parseM3U: parseM3U, parseM3UAsync: parseM3UAsync, exportM3U: exportM3U, parseXtreamUrl: parseXtreamUrl,
     xtBase: xtBase, xtCategory: xtCategory, xtSectionAll: xtSectionAll, xtAccount: xtAccount, xtVodInfo: xtVodInfo, xtSeriesInfo: xtSeriesInfo, xtShortEpg: xtShortEpg, xtGuide: xtGuide, xtGuideAll: xtGuideAll, xtNowNext: xtNowNext, srtToVtt: srtToVtt, pnSearch: pnSearch, pnDownloadUrl: pnDownloadUrl, xtArchive: xtArchive, xtCatchupUrl: xtCatchupUrl, loadSource: loadSource,
     mergeLibrary: mergeLibrary, newGroup: newGroup, describeSource: describeSource, fmtMs: fmtMs, store: store };
 })();

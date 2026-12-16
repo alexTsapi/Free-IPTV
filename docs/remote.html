@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0b0d13">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Thea Remote">
+<title>Thea Remote</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#0b0d13;color:#e9ecf3;font-family:Inter,Roboto,"Segoe UI",Arial,sans-serif;user-select:none;-webkit-user-select:none}
+main{max-width:420px;margin:0 auto;padding:max(14px,env(safe-area-inset-top)) 18px 26px;display:flex;flex-direction:column;gap:14px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.top h1{font-size:18px;margin:0;font-weight:800;letter-spacing:.01em}
+.dot{width:9px;height:9px;border-radius:50%;background:#e5484d;display:inline-block;margin-right:6px;vertical-align:middle}
+.dot.on{background:#22c55e}
+.st{font-size:13px;color:#8b93a7}
+.now{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.07);border-radius:14px;padding:10px 14px;font-size:14px;color:#c7cdd9;min-height:42px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.now b{color:#fff}
+.row{display:flex;gap:10px}
+.row>*{flex:1}
+button{font:inherit;color:#e9ecf3;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.08);border-radius:16px;padding:14px 0;font-size:16px;font-weight:600;touch-action:manipulation}
+button:active{background:#3b82f6;border-color:#3b82f6;transform:scale(.97)}
+.pad{position:relative;width:260px;height:260px;margin:6px auto;border-radius:50%;background:radial-gradient(circle at 50% 40%,#1e2433,#141823);border:1px solid rgba(255,255,255,.08);box-shadow:0 18px 40px rgba(0,0,0,.45)}
+.pad button{position:absolute;border:0;background:transparent;border-radius:14px;font-size:24px;width:78px;height:78px;padding:0}
+.pad .u{left:91px;top:6px}.pad .d{left:91px;bottom:6px}.pad .l{left:6px;top:91px}.pad .r{right:6px;top:91px}
+.pad .ok{left:70px;top:70px;width:120px;height:120px;border-radius:50%;background:#3b82f6;font-size:20px;font-weight:800;box-shadow:0 8px 24px rgba(59,130,246,.45)}
+.pad .ok:active{background:#2563eb}
+.c4 button{padding:12px 0;font-size:18px}
+.k-red{background:rgba(229,72,77,.22);color:#ff5d62}.k-green{background:rgba(34,197,94,.2);color:#3ddc7a}.k-yellow{background:rgba(234,179,8,.2);color:#facc15}.k-blue{background:rgba(59,130,246,.22);color:#60a5fa}
+.search{display:flex;gap:8px}
+.search input{flex:1;font:inherit;font-size:16px;padding:13px 14px;border-radius:14px;border:1px solid rgba(255,255,255,.1);background:#141823;color:#fff;outline:none;user-select:text;-webkit-user-select:text}
+.search input:focus{border-color:#3b82f6}
+.search button{flex:0 0 64px}
+.nums{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.nums button{padding:11px 0}
+details{color:#8b93a7;font-size:13px}
+summary{cursor:pointer;padding:4px 0}
+.msg{display:none;padding:12px;border-radius:12px;background:#3a1717;color:#ff9c9c;font-size:14px;white-space:pre-line}
+.f{color:#6f7889;font-size:11px;text-align:center;line-height:1.5;margin-top:4px}
+</style></head><body><main>
+<div class="top"><h1>📺 Thea Remote</h1><span class="st"><span class="dot" id="dot"></span><span id="st" data-t="wait">connecting…</span></span></div>
+<div class="msg" id="msg"></div>
+<div class="now" id="now" data-t="hint">Press any button – the TV answers here.</div>
+<div class="row"><button data-k="back" data-t="back">↩ Back</button><button data-a="home" data-t="home">🏠 Home</button><button data-k="menu">☰</button></div>
+<div class="pad">
+ <button class="u" data-k="up" aria-label="up">▲</button><button class="l" data-k="left" aria-label="left">◀</button>
+ <button class="ok" data-k="ok">OK</button>
+ <button class="r" data-k="right" aria-label="right">▶</button><button class="d" data-k="down" aria-label="down">▼</button>
+</div>
+<div class="row"><button data-k="chdown">CH −</button><button data-k="play">⏯</button><button data-k="chup">CH +</button></div>
+<div class="row"><button data-k="voldown">🔉</button><button data-k="mute">🔇</button><button data-k="volup">🔊</button></div>
+<div class="row c4"><button class="k-red" data-k="red">●</button><button class="k-green" data-k="green">●</button><button class="k-yellow" data-k="yellow">●</button><button class="k-blue" data-k="blue">●</button></div>
+<div class="search"><input id="q" type="search" enterkeyhint="search" autocomplete="off" data-tp="search" placeholder="Search movies, series, channels"><button id="go">🔍</button></div>
+<div class="row"><button data-a="live" data-t="live">📺 Live</button><button data-a="guide" data-t="guide">📅 Guide</button><button data-a="radar">📡 Radar</button></div>
+<details><summary data-t="numbers">Number keys</summary><div class="nums">
+<button data-k="n1">1</button><button data-k="n2">2</button><button data-k="n3">3</button><button data-k="n4">4</button><button data-k="n5">5</button>
+<button data-k="n6">6</button><button data-k="n7">7</button><button data-k="n8">8</button><button data-k="n9">9</button><button data-k="n0">0</button></div></details>
+<p class="f" data-t="f">🔒 Encrypted on this phone – only your TV can read it. Tip: add this page to your home screen.</p>
+</main>
+<script>
+(function(){
+var $=function(i){return document.getElementById(i)},RELAY='https://ntfy.sh/';
+var L={el:{wait:'σύνδεση…',on:'συνδέθηκε',off:'χωρίς σύνδεση',hint:'Πάτα ένα κουμπί – η TV απαντάει εδώ.',back:'↩ Πίσω',home:'🏠 Αρχική',search:'Ταινίες, σειρές, κανάλια',live:'📺 Live',guide:'📅 Οδηγός',numbers:'Αριθμοί',
+  f:'🔒 Κρυπτογραφείται σε αυτό το κινητό – μόνο η TV σου το διαβάζει. Συμβουλή: πρόσθεσε τη σελίδα στην αρχική οθόνη.',now:'Παίζει:',scr:'Οθόνη:',nopair:'Αυτή η σελίδα ανοίγει από το QR της TV:\nThea → ⚙ Ρυθμίσεις → Γενικά → 📱 Κινητό ως τηλεχειριστήριο.',old:'Ο browser του κινητού είναι πολύ παλιός.'},
+ de:{wait:'verbinde…',on:'verbunden',off:'keine Verbindung',hint:'Drück eine Taste – der Fernseher antwortet hier.',back:'↩ Zurück',home:'🏠 Start',search:'Filme, Serien, Sender',live:'📺 Live',guide:'📅 Guide',numbers:'Zifferntasten',
+  f:'🔒 Auf diesem Handy verschlüsselt – nur dein Fernseher kann es lesen. Tipp: Seite zum Startbildschirm hinzufügen.',now:'Läuft:',scr:'Bildschirm:',nopair:'Diese Seite öffnet sich über den QR-Code des Fernsehers:\nThea → ⚙ Einstellungen → Allgemein → 📱 Handy als Fernbedienung.',old:'Der Browser des Handys ist zu alt.'},
+ en:{wait:'connecting…',on:'connected',off:'not connected',now:'Playing:',scr:'Screen:',nopair:"Open this page from the TV's QR code:\nThea → ⚙ Settings → General → 📱 Phone as remote.",old:"The phone's browser is too old."}};
+var P={};(location.hash||'').replace(/^#/,'').split('&').forEach(function(kv){var i=kv.indexOf('=');if(i>0)P[kv.slice(0,i)]=decodeURIComponent(kv.slice(i+1))});
+var saved=null;try{saved=JSON.parse(localStorage.getItem('thea_rc')||'null')}catch(e){}
+if(P.t&&P.k){saved={t:P.t,k:P.k,l:P.l||(saved&&saved.l)||''};try{localStorage.setItem('thea_rc',JSON.stringify(saved))}catch(e){}history.replaceState(null,'',location.pathname)}
+var lang=(saved&&saved.l)||((navigator.language||'').slice(0,2));var D=L[lang]||L.en;
+if(L[lang]&&lang!=='en'){document.documentElement.lang=lang;[].forEach.call(document.querySelectorAll('[data-t]'),function(e){var k=e.getAttribute('data-t');if(D[k])e.textContent=D[k]});
+ [].forEach.call(document.querySelectorAll('[data-tp]'),function(e){var k=e.getAttribute('data-tp');if(D[k])e.placeholder=D[k]})}
+function tt(k){return D[k]||L.en[k]||k}
+function err(t){var m=$('msg');m.textContent=t;m.style.display='block'}
+if(!saved||!saved.t){err(tt('nopair'));return}
+if(!(window.crypto&&crypto.subtle&&window.TextEncoder)){err(tt('old'));return}
+function b64u(u){var s='';for(var i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
+function unb64u(t){t=t.replace(/-/g,'+').replace(/_/g,'/');while(t.length%4)t+='=';var s=atob(t),u=new Uint8Array(s.length);for(var i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u}
+var KEY=unb64u(saved.k),TOPIC=saved.t;
+function lock(obj){var raw=new TextEncoder().encode(JSON.stringify(obj)),iv=crypto.getRandomValues(new Uint8Array(12));
+ return crypto.subtle.importKey('raw',KEY,'AES-GCM',false,['encrypt']).then(function(k){return crypto.subtle.encrypt({name:'AES-GCM',iv:iv},k,raw)})
+ .then(function(ct){var a=new Uint8Array(12+ct.byteLength);a.set(iv,0);a.set(new Uint8Array(ct),12);return 'fv1.p.'+b64u(a)})}
+function gz(bytes){return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()}
+function unlock(text){var m=/^fv1\.([zp])\.([A-Za-z0-9_-]+)$/.exec(String(text).trim());if(!m)return Promise.reject();var a=unb64u(m[2]);
+ return crypto.subtle.importKey('raw',KEY,'AES-GCM',false,['decrypt']).then(function(k){return crypto.subtle.decrypt({name:'AES-GCM',iv:a.subarray(0,12)},k,a.subarray(12))})
+ .then(function(d){return m[1]==='z'?gz(d):d}).then(function(d){return JSON.parse(new TextDecoder().decode(d))})}
+var q=Promise.resolve();
+function send(obj){obj.at=Date.now();q=q.then(function(){return lock(obj)}).then(function(t){return fetch(RELAY+TOPIC,{method:'POST',body:t})}).then(function(r){if(!r.ok)throw 0;$('msg').style.display='none'})['catch'](function(){setDot(false)});return q}
+function buzz(){try{navigator.vibrate&&navigator.vibrate(12)}catch(e){}}
+function setDot(on){$('dot').className='dot'+(on?' on':'');$('st').textContent=tt(on?'on':'off')}
+[].forEach.call(document.querySelectorAll('[data-k]'),function(b){b.addEventListener('click',function(){buzz();send({type:'key',k:b.getAttribute('data-k')})})});
+[].forEach.call(document.querySelectorAll('[data-a]'),function(b){b.addEventListener('click',function(){buzz();send({type:'act',a:b.getAttribute('data-a')})})});
+// hold ▲▼◀▶ = repeat
+[].forEach.call(document.querySelectorAll('.pad .u,.pad .d,.pad .l,.pad .r,[data-k=volup],[data-k=voldown]'),function(b){var t=null,i=null;
+ b.addEventListener('touchstart',function(){t=setTimeout(function(){i=setInterval(function(){send({type:'key',k:b.getAttribute('data-k')})},280)},450)},{passive:true});
+ var stop=function(){clearTimeout(t);clearInterval(i)};b.addEventListener('touchend',stop);b.addEventListener('touchcancel',stop)});
+function search(){var v=$('q').value.trim();if(!v)return;buzz();send({type:'text',q:v});$('q').blur()}
+$('go').onclick=search;$('q').addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();search()}});
+function showState(o){if(!o||o.type!=='state')return;setDot(true);var n=$('now');
+ n.innerHTML='';var b=document.createElement('b');if(o.now){n.appendChild(document.createTextNode(tt('now')+' '));b.textContent=o.now}else{b.textContent=o.name||'Thea'}n.appendChild(b)}
+function listen(){if(!window.EventSource)return;var es=new EventSource(RELAY+TOPIC+'/sse?since='+Math.floor(Date.now()/1000));
+ es.onmessage=function(ev){var m;try{m=JSON.parse(ev.data)}catch(e){return}if(!m||m.event!=='message'||!m.message)return;unlock(m.message).then(showState,function(){})};
+ es.onerror=function(){if(es.readyState===2)setTimeout(listen,5000)}}
+listen();
+send({type:'hello'});
+document.addEventListener('visibilitychange',function(){if(!document.hidden)send({type:'hello'})});
+setTimeout(function(){if($('dot').className==='dot')setDot(false)},8000);
+})();
+</script>
+</body></html>

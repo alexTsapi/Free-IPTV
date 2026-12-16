@@ -72,7 +72,26 @@ public class VlcPlayerActivity extends Activity {
     private final List<List<String>> alts = new ArrayList<>();
     private final List<Integer> altPos = new ArrayList<>();
     private long playAt = 0, lastGoodAt = 0;
-    private int accent = 0xFF3B82F6;                              // 🎨 4.4 · the colour chosen in the settings
+    private int accent = 0xFF3B82F6;
+    private String keyRed = "", keyGreen = "", keyYellow = "", keyBlue = "", thenAct = "";
+    private final java.util.List<String> favToggles = new java.util.ArrayList<>();
+    /** 🎨 4.5 · a colour button with an action chosen in the settings (true = done) */
+    private boolean colourKey(String a) {
+        if (a == null || a.isEmpty()) return false;
+        switch (a) {
+            case "audio": trackDialog(true); return true;
+            case "subs": trackDialog(false); return true;
+            case "prev": lastChannel(); return true;
+            case "dark": screenOff(true); return true;
+            case "fav": {
+                String k = index < keys.size() ? keys.get(index) : "";
+                if (k.isEmpty()) return true;
+                if (favToggles.contains(k)) favToggles.remove(k); else favToggles.add(k);
+                message("⭐", 1500); return true;
+            }
+            default: thenAct = a; finishWithResult(); return true;      // guide, radar, search, home … the app does it after the player
+        }
+    }                              // 🎨 4.4 · the colour chosen in the settings
     // 4.3 · 🧠 which address worked last time (the other format, a backup source) → it is tried first next time
     private final List<String> firstUrls = new ArrayList<>();
     private android.content.SharedPreferences worked;
@@ -151,15 +170,15 @@ public class VlcPlayerActivity extends Activity {
     private String t(String key) {
         String[][] el = {{"audio", "🎧 Ήχος"}, {"sbon", "🔊 Soundbar: ναι"}, {"sboff", "🔊 Soundbar: όχι"}, {"subs", "💬 Υπότιτλοι"}, {"off", "Κλειστό"}, {"none", "Δεν υπάρχουν"},
                 {"loading", "Φόρτωση…"}, {"error", "⚠ Αυτή η ροή δεν παίζει\n(εκτός λειτουργίας ή όριο συνδέσεων)"}, {"close", "✕ Κλείσιμο"},
-                {"noprev", "Δεν υπάρχει προηγούμενο κανάλι"}, {"backup", "⚠ Το κανάλι δεν απαντά – δοκιμάζω εφεδρική πηγή"}, {"info", "ℹ Σήμα"}, {"multi", "▣ 2 κανάλια"}, {"pick2", "Δεύτερο κανάλι"}, {"multihelp", "◀ ▶ αλλάζει ποιο ακούγεται · ▲▼ αλλάζει κανάλι · BACK κλείνει το δεύτερο"},
+                {"noprev", "Δεν υπάρχει προηγούμενο κανάλι"}, {"backup", "⚠ Το κανάλι δεν απαντά – δοκιμάζω εφεδρική πηγή"}, {"info", "ℹ Σήμα"}, {"dark", "🌙 Μόνο ήχος"}, {"darkhint", "🌙 Η οθόνη σβήνει, ο ήχος συνεχίζει · ένα κουμπί τη φέρνει πίσω"}, {"multi", "▣ 2 κανάλια"}, {"pick2", "Δεύτερο κανάλι"}, {"multihelp", "◀ ▶ αλλάζει ποιο ακούγεται · ▲▼ αλλάζει κανάλι · BACK κλείνει το δεύτερο"},
                 {"online", "🌐 Αναζήτηση υποτίτλων στο internet"}, {"autosub", "Υπότιτλοι μπήκαν αυτόματα"}, {"autosearch", "Ψάχνω υπότιτλους…"}, {"autonone", "Δεν βρέθηκαν υπότιτλοι"}, {"dubbed", "Μεταγλωττισμένο στη γλώσσα σου – δεν χρειάζονται υπότιτλοι"}, {"autoown", "Το βίντεο έχει ήδη υπότιτλους στη γλώσσα σου"}, {"sync", "⏱ Συγχρονισμός υποτίτλων"}, {"later", "Αργότερα"}, {"earlier", "Νωρίτερα"}, {"reset", "Μηδενισμός"}, {"fixed", "διορθώθηκε αυτόματα ο χρόνος"}, {"searching", "🌐 Ψάχνω υπότιτλους…"}, {"notfound", "Δεν βρέθηκαν υπότιτλοι στο internet"}, {"channels", "☰ Κανάλια"}, {"fill", "⛶ Γεμίζει την οθόνη"}, {"fit", "▭ Κανονικό μέγεθος"}, {"bright", "☀ Φωτεινότητα"}, {"vol", "🔊 Ένταση"}, {"format", "⚠ Δοκιμάζω άλλη μορφή:"}, {"zima", "🗣 Ελληνικοί υπότιτλοι από τον Zima (AI)"}, {"zimaoff", "🗣 Zima υπότιτλοι: κλείσιμο"}};
         String[][] de = {{"audio", "🎧 Ton"}, {"sbon", "🔊 Soundbar: an"}, {"sboff", "🔊 Soundbar: aus"}, {"subs", "💬 Untertitel"}, {"off", "Aus"}, {"none", "Keine Spuren"},
                 {"loading", "Wird geladen…"}, {"error", "⚠ Dieser Stream kann nicht abgespielt werden\n(offline oder Verbindungslimit erreicht)"}, {"close", "✕ Schließen"},
-                {"noprev", "Kein vorheriger Sender"}, {"backup", "⚠ Sender antwortet nicht – versuche Ersatzquelle"}, {"info", "ℹ Signal"}, {"multi", "▣ 2 Sender"}, {"pick2", "Zweiter Sender"}, {"multihelp", "◀ ▶ wählt den Ton · ▲▼ wechselt Sender · BACK schließt den zweiten"},
+                {"noprev", "Kein vorheriger Sender"}, {"backup", "⚠ Sender antwortet nicht – versuche Ersatzquelle"}, {"info", "ℹ Signal"}, {"dark", "🌙 Nur Ton"}, {"darkhint", "🌙 Bild aus, der Ton läuft weiter · eine Taste bringt es zurück"}, {"multi", "▣ 2 Sender"}, {"pick2", "Zweiter Sender"}, {"multihelp", "◀ ▶ wählt den Ton · ▲▼ wechselt Sender · BACK schließt den zweiten"},
                 {"online", "🌐 Untertitel im Internet suchen"}, {"autosub", "Untertitel automatisch eingeschaltet"}, {"autosearch", "Suche Untertitel…"}, {"autonone", "Keine Untertitel gefunden"}, {"dubbed", "In deiner Sprache synchronisiert – keine Untertitel nötig"}, {"autoown", "Das Video hat schon Untertitel in deiner Sprache"}, {"sync", "⏱ Untertitel synchronisieren"}, {"later", "Später"}, {"earlier", "Früher"}, {"reset", "Zurücksetzen"}, {"fixed", "Timing automatisch korrigiert"}, {"searching", "🌐 Suche Untertitel…"}, {"notfound", "Keine Untertitel im Internet gefunden"}, {"channels", "☰ Sender"}, {"fill", "⛶ Bildschirm füllen"}, {"fit", "▭ Normale Größe"}, {"bright", "☀ Helligkeit"}, {"vol", "🔊 Lautstärke"}, {"format", "⚠ Versuche anderes Format:"}, {"zima", "🗣 Griechische Untertitel vom Zima (KI)"}, {"zimaoff", "🗣 Zima-Untertitel ausschalten"}};
         String[][] en = {{"audio", "🎧 Audio"}, {"sbon", "🔊 Soundbar: on"}, {"sboff", "🔊 Soundbar: off"}, {"subs", "💬 Subtitles"}, {"off", "Off"}, {"none", "No tracks"},
                 {"loading", "Loading…"}, {"error", "⚠ This stream could not be played\n(offline, or account limit reached)"}, {"close", "✕ Close"},
-                {"noprev", "No previous channel"}, {"backup", "⚠ Channel not answering – trying a backup source"}, {"info", "ℹ Signal"}, {"multi", "▣ 2 channels"}, {"pick2", "Second channel"}, {"multihelp", "◀ ▶ picks the sound · ▲▼ changes channel · BACK closes the second"},
+                {"noprev", "No previous channel"}, {"backup", "⚠ Channel not answering – trying a backup source"}, {"info", "ℹ Signal"}, {"dark", "🌙 Sound only"}, {"darkhint", "🌙 The picture goes off, the sound goes on · any button brings it back"}, {"multi", "▣ 2 channels"}, {"pick2", "Second channel"}, {"multihelp", "◀ ▶ picks the sound · ▲▼ changes channel · BACK closes the second"},
                 {"online", "🌐 Search subtitles on the internet"}, {"autosub", "Subtitles switched on automatically"}, {"autosearch", "Looking for subtitles…"}, {"autonone", "No subtitles found"}, {"dubbed", "Dubbed in your language – no subtitles needed"}, {"autoown", "The video already has subtitles in your language"}, {"sync", "⏱ Subtitle timing"}, {"later", "Later"}, {"earlier", "Earlier"}, {"reset", "Reset"}, {"fixed", "timing fixed automatically"}, {"searching", "🌐 Searching subtitles…"}, {"notfound", "No subtitles found on the internet"}, {"channels", "☰ Channels"}, {"fill", "⛶ Fill screen"}, {"fit", "▭ Normal size"}, {"bright", "☀ Brightness"}, {"vol", "🔊 Volume"}, {"format", "⚠ Trying another format:"}, {"zima", "🗣 Greek subtitles from the Zima (AI)"}, {"zimaoff", "🗣 Turn Zima subtitles off"}};
         String[][] d = "el".equals(lang) ? el : "de".equals(lang) ? de : en;
         for (String[] p : d) if (p[0].equals(key)) return p[1];
@@ -187,6 +206,8 @@ public class VlcPlayerActivity extends Activity {
             if (!u0.isEmpty()) ua = u0;
             dubbed = p.optBoolean("dubbed");
             afr = !"off".equals(p.optString("afr", "on"));
+            JSONObject km = p.optJSONObject("ckeys");                                 // 🎨 4.5 · colour buttons
+            if (km != null) { keyRed = km.optString("red", ""); keyGreen = km.optString("green", ""); keyYellow = km.optString("yellow", ""); keyBlue = km.optString("blue", ""); }
             try { String ac = p.optString("accent", ""); if (ac.matches("#[0-9a-fA-F]{6}")) accent = Color.parseColor(ac); } catch (Exception ignored) { }   // 🎨 4.4
             String pt = p.optString("passthrough", "auto");
             passOn = "on".equals(pt) || ("auto".equals(pt) && DisplayHelper.hdmiDolby(this));
@@ -415,6 +436,7 @@ public class VlcPlayerActivity extends Activity {
         Button bInfo = button(t("info"), x -> toggleInfo());
         Button bMulti = button(t("multi"), x -> pickSecond());
         Button bList = button(t("channels"), x -> showList());
+        Button bDark = button(t("dark"), x -> screenOff(true));
         if (live && urls.size() > 1) { row.addView(bList); row.addView(bPrev); row.addView(bPause); row.addView(bNext); row.addView(bLast); }
         else row.addView(bPause);
         if (!live) { row.addView(bBack); row.addView(bFwd); }
@@ -424,6 +446,7 @@ public class VlcPlayerActivity extends Activity {
         row.addView(bSubs);
         if (live && urls.size() > 1) row.addView(bMulti);
         row.addView(bInfo);
+        row.addView(bDark);
         row.addView(bClose);
         v.addView(row);
         return v;
@@ -1021,8 +1044,48 @@ public class VlcPlayerActivity extends Activity {
     }
 
     // ───────────── remote / keys ─────────────
+    // 🌙 4.5 · sound only (music channels, radio): the picture goes black, the sound goes on, any button brings it back
+    private FrameLayout blackout;
+    private TextView blackHint;
+    private float oldBright = -1f;
+    private final Runnable hideBlackHint = () -> { if (blackHint != null) blackHint.setVisibility(View.GONE); };
+    private boolean darkOn() { return blackout != null && blackout.getVisibility() == View.VISIBLE; }
+    private void screenOff(boolean on) {
+        if (on && blackout == null) {
+            blackout = new FrameLayout(this);
+            blackout.setBackgroundColor(Color.BLACK);
+            blackout.setClickable(true);
+            blackout.setOnClickListener(v -> screenOff(false));
+            blackHint = new TextView(this);
+            blackHint.setTextColor(0xFF8A93A6);
+            blackHint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+            blackHint.setGravity(Gravity.CENTER);
+            blackout.addView(blackHint, new FrameLayout.LayoutParams(-1, -1));
+            ((ViewGroup) getWindow().getDecorView()).addView(blackout, new ViewGroup.LayoutParams(-1, -1));
+        }
+        if (blackout == null) return;
+        WindowManager.LayoutParams wl = getWindow().getAttributes();
+        if (on) {
+            handler.removeCallbacks(hideBarTask); bar.setVisibility(View.GONE); hideSystemUi();
+            blackHint.setText(t("darkhint")); blackHint.setVisibility(View.VISIBLE);
+            handler.removeCallbacks(hideBlackHint); handler.postDelayed(hideBlackHint, 4000);
+            blackout.setVisibility(View.VISIBLE); blackout.bringToFront();
+            oldBright = wl.screenBrightness; wl.screenBrightness = 0.01f;          // phones / tablets: also the backlight down
+        } else {
+            blackout.setVisibility(View.GONE);
+            wl.screenBrightness = oldBright;
+        }
+        try { getWindow().setAttributes(wl); } catch (Exception ignored) { }
+    }
+
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
+        if (darkOn()) {                          // 🌙 any button: the picture comes back (the key does nothing else)
+            int kk = e.getKeyCode();
+            if (kk == KeyEvent.KEYCODE_VOLUME_UP || kk == KeyEvent.KEYCODE_VOLUME_DOWN || kk == KeyEvent.KEYCODE_VOLUME_MUTE) return super.dispatchKeyEvent(e);
+            if (e.getAction() == KeyEvent.ACTION_UP) screenOff(false);
+            return true;
+        }
         if (e.getAction() != KeyEvent.ACTION_DOWN) return super.dispatchKeyEvent(e);
         int k = e.getKeyCode();
         boolean barOn = bar.getVisibility() == View.VISIBLE;
@@ -1055,8 +1118,10 @@ public class VlcPlayerActivity extends Activity {
                 togglePause(); showBar(); return true;
             case KeyEvent.KEYCODE_MEDIA_FAST_FORWARD: seekBy(30); return true;
             case KeyEvent.KEYCODE_MEDIA_REWIND: seekBy(-10); return true;
-            case KeyEvent.KEYCODE_PROG_GREEN: trackDialog(true); return true;
-            case KeyEvent.KEYCODE_PROG_YELLOW: trackDialog(false); return true;
+            case KeyEvent.KEYCODE_PROG_RED: if (colourKey(keyRed)) return true; break;
+            case KeyEvent.KEYCODE_PROG_BLUE: if (colourKey(keyBlue)) return true; break;
+            case KeyEvent.KEYCODE_PROG_GREEN: if (!colourKey(keyGreen)) trackDialog(true); return true;
+            case KeyEvent.KEYCODE_PROG_YELLOW: if (!colourKey(keyYellow)) trackDialog(false); return true;
             case KeyEvent.KEYCODE_LAST_CHANNEL: lastChannel(); return true;
             case KeyEvent.KEYCODE_INFO: toggleInfo(); return true;
             default: break;
@@ -1556,7 +1621,9 @@ public class VlcPlayerActivity extends Activity {
             r.put("pos", endedAll && len > 0 ? len : mp != null ? Math.max(0, mp.getTime()) : 0);
             r.put("dur", len > 0 ? len : -1);
             r.put("ended", endedAll);
-            if (passChanged) r.put("pass", passOn ? "on" : "off");   // 🔊 the bar choice is kept for next time                     // ⏭ played to the end → the next episode (also of the next season)
+            if (passChanged) r.put("pass", passOn ? "on" : "off");
+            if (!favToggles.isEmpty()) r.put("favs", new org.json.JSONArray(favToggles));
+            if (!thenAct.isEmpty()) r.put("then", thenAct);   // 🔊 the bar choice is kept for next time                     // ⏭ played to the end → the next episode (also of the next season)
             Intent data = new Intent();
             data.putExtra("result", r.toString());
             setResult(RESULT_OK, data);
