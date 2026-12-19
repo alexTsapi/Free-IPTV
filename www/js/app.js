@@ -30,10 +30,14 @@
   var CHUNK = /Android|Tizen|Web0S|webOS/i.test(navigator.userAgent) ? 60 : 120, RECENT_LIMIT = 60, SEARCH_LIMIT = 1000;
   var BACK_KEYS = [8, 27, 10009, 461], CH_UP = [33, 427], CH_DOWN = [34, 428];
   // ⚠ raise this with every new APK (same as versionName in android/app/build.gradle) – shown top right
-  var APP_VERSION = '4.5.5';
+  var APP_VERSION = '4.5.6';
   var APP_AUTHOR = 'Alexandros Tsapournias';
   /** 📰 What's new – newest first. Every line is English and is translated through i18n.js */
   var CHANGES = [
+    { v: '4.5.6', d: '20.12.2026', items: [
+      '📱 Organise from the phone, easier with the finger: swipe a row = hide / show, hold a row = its menu, position numbers, «To the bottom», «To position…» and «📌 Move…» (tap the place – also for several at once)',
+      '📺 Manage on the TV can now do the same with the remote: ⋯ on a row (or the INFO key) – move with ▲▼, to the top / bottom / a position, rename, lock, delete – and ↩ Undo',
+      '🖐 Phone remote: new Touchpad – swipe for the arrows, tap = OK, hold = menu, two fingers = back'] },
     { v: '4.5.5', d: '20.12.2026', items: [
       '🔧 Phone as remote, organise from the phone and sending a playlist from another network work again – from any network. Thea now has its own small relay (ntfy.sh stopped taking messages from web pages)'] },
     { v: '4.5.4', d: '19.12.2026', items: [
@@ -1188,7 +1192,10 @@
   }
   function rcHandle(o, key, topic) {
     if (!o || !o.type || o.type === 'state') return;
-    if (o.type === 'key' && RC_KEYS[o.k]) rcKey(o.k);
+    if (o.type === 'key' && RC_KEYS[o.k]) {                                    // n = several presses at once (a swipe on the phone touchpad)
+      var reps = Math.max(1, Math.min(12, o.n | 0 || 1));
+      for (var ri = 0; ri < reps; ri++) (function (ri) { setTimeout(function () { rcKey(o.k); }, ri * 90); })(ri);
+    }
     else if (o.type === 'text' && typeof o.q === 'string') {
       if (S.nativeOn && window.AndroidApp && AndroidApp.stopPlayer) AndroidApp.stopPlayer();
       if (S.full) exitFull();
@@ -4659,7 +4666,8 @@
     return '<div class="mrow"><div class="li chk' + (r.on ? ' on' : '') + '" data-f data-zone="mg" data-act="mg-toggle" data-i="' + i + '" data-vi="' + vi + '">' +
       '<span class="box">' + (r.on ? '☑' : '☐') + '</span><span class="tx">' + esc(cats ? gname(o) : o.name) + '</span>' +
       (cats ? '<span class="ct">' + o.channels.length + '</span>' : '') + '</div>' +
-      (MG.mode === 'cats' ? '<div class="btn mini" data-f data-zone="mgc" data-act="mg-chans" data-i="' + i + '">' + esc(T('Channels ›')) + '</div>' : '') + '</div>';
+      (MG.mode === 'cats' ? '<div class="btn mini" data-f data-zone="mgc" data-act="mg-chans" data-i="' + i + '">' + esc(T('Channels ›')) + '</div>' : '') +
+      (MG.mode !== 'kids' ? '<div class="btn mini mg-o" data-f data-zone="mgo" data-act="mg-opt" data-i="' + i + '">⋯</div>' : '') + '</div>';
   }
   function mgAppend() {
     var box = $('mg-list'), end = Math.min(MG.view.length, MG.rendered + 200), h = [];
@@ -4735,6 +4743,85 @@
     if (MG.dirty) mgApply();
     var g = MG.rows[i].obj;
     openManage('chans', g, null, 'manage', MG);
+  }
+  // ── the same tools as the phone page, with the remote: ⋯ on a row (or the INFO / O key), ↕ move with ▲▼, ↩ undo ──
+  function mgObjs() { return MG.mode === 'chans' ? MG.group.channels : secGroups(); }
+  function mgName(o) { return MG.mode === 'chans' ? o.name : gname(o); }
+  /** put obj at position "to" (0 = first) of its section / category */
+  function mgPlace(obj, to) {
+    if (MG.mode === 'chans') {
+      var ch = MG.group.channels; ch.splice(ch.indexOf(obj), 1);
+      ch.splice(Math.max(0, Math.min(to, ch.length)), 0, obj);
+      return;
+    }
+    var gs = S.data.groups, vis = secGroups(), pos = vis.map(function (x) { return gs.indexOf(x); }).sort(function (x, y) { return x - y; });
+    vis.splice(vis.indexOf(obj), 1);
+    vis.splice(Math.max(0, Math.min(to, vis.length)), 0, obj);
+    pos.forEach(function (p, k) { gs[p] = vis[k]; });
+  }
+  /** rows follow the new order / names; pending ☑ changes stay */
+  function mgResync(focusObj) {
+    var old = MG.rows;
+    MG.rows = mgObjs().map(function (o) { for (var k = 0; k < old.length; k++) if (old[k].obj === o) return old[k]; return { obj: o, on: !o.hidden }; });
+    rebuild(); saveAll(true);
+    var keepScroll = $('mg-list').scrollTop;
+    mgFilter();
+    if (focusObj) mgFocus(focusObj); else $('mg-list').scrollTop = keepScroll;
+  }
+  function mgFocus(obj) {
+    var i = -1; MG.rows.forEach(function (r, k) { if (r.obj === obj) i = k; });
+    var vi = MG.view.indexOf(i); if (vi < 0) return;
+    while (MG.rendered <= vi) mgAppend();
+    var el = $('mg-list').querySelector('[data-act="mg-toggle"][data-i="' + i + '"]');
+    if (el) { Nav.focus(el); try { el.scrollIntoView({ block: 'center' }); } catch (e) { el.scrollIntoView(); } }
+  }
+  function mgOpt(i) {
+    var r = MG.rows[i]; if (!r) return;
+    var o = r.obj, cats = MG.mode === 'cats', n = mgObjs().length, at = mgObjs().indexOf(o);
+    var list = [{ label: T('↕ Move (▲▼)'), value: 'move' }, { label: T('⬆ To the top'), value: 'top' }, { label: T('⬇ To the bottom'), value: 'bottom' },
+      { label: T('🔢 Move to position…'), value: 'pos' }, { label: T('✎ Rename'), value: 'rename' }];
+    if (cats) list.push({ label: o.locked ? T('🔓 Unlock') : T('🔒 Lock with PIN'), value: 'lock' }, { label: T('Channels ›'), value: 'chans' });
+    list.push({ label: T('🗑 Delete'), value: 'delete' });
+    modal({ title: mgName(o) + '  ·  ' + (at + 1) + ' / ' + n, list: list }).then(function (v) {
+      if (!v) { mgFocus(o); return; }
+      if (v === 'move') { pmSnapshot(); MG.moving = o; $('move-text').textContent = T('↕ Moving “{0}” – ▲▼ then OK', mgName(o)); $('movebar').classList.remove('hidden'); mgFocus(o); }
+      else if (v === 'top') { pmSnapshot(); mgPlace(o, 0); mgResync(o); toast(T('⬆ To the top')); }
+      else if (v === 'bottom') { pmSnapshot(); mgPlace(o, 1e9); mgResync(o); toast(T('⬇ To the bottom')); }
+      else if (v === 'pos') askText(T('Move to position (1–{0})', n), String(at + 1), 'number').then(function (t) {
+        var p = parseInt(t, 10); if (!p) { mgFocus(o); return; }
+        pmSnapshot(); mgPlace(o, p - 1); mgResync(o); toast(T('Moved to position {0}', Math.max(1, Math.min(p, n))));
+      });
+      else if (v === 'rename') askText(cats ? T('Rename category') : T('Rename'), o.name).then(function (t) { if (t) { pmSnapshot(); o.name = t.slice(0, 80); } mgResync(o); });
+      else if (v === 'lock') askPin().then(function (ok) { if (ok) { pmSnapshot(); o.locked = !o.locked; } mgResync(o); });
+      else if (v === 'chans') mgChans(i);
+      else if (v === 'delete') confirmBox(T('🗑 Delete'), cats ? T('Delete “{0}” with {1} items?', gname(o), o.channels.length) : T('Delete “{0}”?', o.name), T('Delete'))
+        .then(function (ok) {
+          if (!ok) { mgFocus(o); return; }
+          var objs = mgObjs(), next = objs[objs.indexOf(o) + 1] || objs[objs.indexOf(o) - 1];
+          pmSnapshot();
+          if (cats) removeGroups([o]); else removeChannels(MG.group, [o]);
+          mgResync(next); toast(T('Deleted: {0}', 1));
+        });
+    });
+  }
+  /** ▲▼ while moving: one step in the list as it is shown (the filter counts) */
+  function mgMoveStep(d) {
+    var o = MG.moving, i = -1; MG.rows.forEach(function (r, k) { if (r.obj === o) i = k; });
+    var vi = MG.view.indexOf(i), ni = MG.view[vi + d];
+    if (vi < 0 || ni == null) return;
+    var objs = mgObjs(), to = objs.indexOf(MG.rows[ni].obj);
+    mgPlace(o, to);
+    mgResync(o);
+  }
+  function mgMoveEnd() {
+    var o = MG.moving; MG.moving = null;
+    $('movebar').classList.add('hidden');
+    toast(T('Saved'));
+    if (o) mgFocus(o);
+  }
+  function mgUndo() {
+    if (MG && MG.moving) mgMoveEnd();
+    if (!pmUndo()) toast(T('Nothing to undo')); else toast(T('↩ Undone'));
   }
   function mgClose(force) {
     if (!MG) return;
@@ -4914,7 +5001,7 @@
         showScreen('home', Nav.last['home:tiles']);
         return;
       case 'add': showScreen('playlists'); return;
-      case 'manage': mgClose(); return;
+      case 'manage': if (MG && MG.moving) { mgMoveEnd(); return; } mgClose(); return;
       case 'playlists': case 'settings': showScreen('home'); return;
       case 'guide': guideLeave(); if (S.screen === 'browse') focusCurCat(); return;
       case 'search': GS = null; showScreen('home'); return;
@@ -4956,6 +5043,8 @@
       case 'mg-countries': if (MG && MG.dirty) mgApply(); countriesWizard(false); break;
       case 'mg-delete': mgDelete(); break;
       case 'mg-chans': mgChans(i); break;
+      case 'mg-opt': mgOpt(i); break;
+      case 'mg-undo': mgUndo(); break;
       case 'mg-more': onFocus(el); break;
       case 'set-lang': case 'set-player': settingAction(a); break;
       case 'cat': catActivate(i); break;
@@ -5055,6 +5144,11 @@
       if (k === 38) moveStep(-1); else if (k === 40) moveStep(1); else if (k === 13) endMove(); else return false;
       return true;
     }
+    if (S.screen === 'manage' && MG && MG.moving) {
+      if (k === 38) mgMoveStep(-1); else if (k === 40) mgMoveStep(1); else if (k === 13 || k === 37 || k === 39) mgMoveEnd(); else return false;
+      return true;
+    }
+    if (S.screen === 'manage' && MG && MG.mode !== 'kids' && (k === 457 || k === 79) && Nav.cur && Nav.cur.getAttribute('data-i') != null) { mgOpt(+Nav.cur.getAttribute('data-i')); return true; }
     if (k >= 37 && k <= 40) { Nav.move(['left', 'up', 'right', 'down'][k - 37]); return true; }
     if (k === 13) { activate(Nav.cur); return true; }
     if (S.screen === 'home' && Nav.cur && Nav.cur.getAttribute('data-act') === 'cw' && (k === 403 || k === 82 || k === 457 || k === 79)) {
@@ -5218,7 +5312,7 @@
         if (S.epCtx && r.key && (r.ended || nearEnd(r.pos, r.dur))) offerNext();
       }
     },
-    _key: handleKey, _state: S, _nav: Nav, _t: { checkReminders: checkReminders, epCheck: epCheck, buildLog: function () { return buildLog(); }, dlog: dlog, saveData: saveData, histText: histText, histShow: histShow, connGuard: connGuard, connReset: function () { CONN.at = 0; CONN.okUntil = 0; CONN.endAt = 0; }, connOwnReset: function () { CONN.ownAt = 0; }, pmOpen: function () { pmOpen(); }, PM: function () { return PM; }, countriesWizard: function (f) { return countriesWizard(f); }, resetOrganisation: function () { resetOrganisation(); } }
+    _key: handleKey, _state: S, _nav: Nav, _t: { checkReminders: checkReminders, epCheck: epCheck, buildLog: function () { return buildLog(); }, dlog: dlog, saveData: saveData, histText: histText, histShow: histShow, connGuard: connGuard, connReset: function () { CONN.at = 0; CONN.okUntil = 0; CONN.endAt = 0; }, connOwnReset: function () { CONN.ownAt = 0; }, pmOpen: function () { pmOpen(); }, PM: function () { return PM; }, countriesWizard: function (f) { return countriesWizard(f); }, resetOrganisation: function () { resetOrganisation(); }, openManage: function (m) { openManage(m || 'cats'); }, rcListen: function () { rcListen(); } }
   };
 
 

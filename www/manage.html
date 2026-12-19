@@ -22,7 +22,7 @@ button.on{background:#3b82f6;border-color:#3b82f6;color:#fff}
 button.danger{background:rgba(229,72,77,.18);border-color:rgba(229,72,77,.35);color:#ff8a8d}
 button.pri{background:#fff;color:#0b0d13;border-color:#fff}
 .sub{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:13px;color:#8b93a7}
-.sub .sp{flex:1}
+.sub .sp{flex:1}.sub{flex-wrap:wrap;row-gap:2px}#hint{white-space:nowrap;font-size:12px}
 ul{list-style:none;margin:0;padding:6px 10px}
 li{display:flex;align-items:center;gap:8px;padding:6px 6px 6px 2px;margin:4px 0;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.06);border-radius:14px;min-height:54px;content-visibility:auto;contain-intrinsic-size:auto 58px;touch-action:pan-y}
 li.hid .nm{opacity:.42;text-decoration:line-through}
@@ -51,6 +51,17 @@ li.sel .ck{background:#3b82f6;border-color:#3b82f6}
 .toast.show{opacity:1}
 .empty{text-align:center;color:#8b93a7;padding:40px 20px;line-height:1.5;white-space:pre-line}
 .msg{margin:14px;padding:14px;border-radius:12px;background:#3a1717;color:#ff9c9c;white-space:pre-line;display:none}
+.no{flex:none;min-width:30px;text-align:right;font-size:11px;color:#5f687a;font-variant-numeric:tabular-nums;margin-right:2px}
+li{transition:transform .18s ease,background .18s}
+li.sw{transition:none}
+li.swh{background:rgba(229,72,77,.22)!important;border-color:rgba(229,72,77,.5)!important}
+li.sws{background:rgba(34,197,94,.2)!important;border-color:rgba(34,197,94,.45)!important}
+body.placing li{border-style:dashed;border-color:rgba(59,130,246,.55)}
+body.placing li.sel{opacity:.45}
+.pbar{position:fixed;left:10px;right:10px;bottom:max(14px,env(safe-area-inset-bottom));z-index:8;background:#1d4ed8;color:#fff;border-radius:16px;padding:12px 14px;display:none;align-items:center;gap:10px;box-shadow:0 10px 30px rgba(0,0,0,.5);font-size:14px;font-weight:600}
+.pbar.show{display:flex}.pbar span{flex:1}.pbar button{background:rgba(255,255,255,.18);border-color:transparent;color:#fff}
+.fab{position:fixed;right:14px;bottom:max(18px,env(safe-area-inset-bottom));z-index:4;width:46px;height:46px;border-radius:50%;padding:0;font-size:20px;background:#22283a;display:none;box-shadow:0 6px 18px rgba(0,0,0,.45)}
+.fab.show{display:block}
 </style></head><body>
 <header>
  <div class="top"><button id="back" style="display:none">←</button><h1 id="ttl">Thea</h1><span class="dot" id="dot"></span></div>
@@ -61,25 +72,27 @@ li.sel .ck{background:#3b82f6;border-color:#3b82f6}
 <div class="msg" id="msg"></div>
 <ul id="list"></ul>
 <div class="empty" id="empty" data-t="wait">Connecting to the TV…</div>
-<div class="bar" id="bar"><button id="b-hide" data-t="hide">🙈 Hide</button><button id="b-show" data-t="show">👁 Show</button><button id="b-top" data-t="top">⬆ Top</button><button id="b-del" class="danger" data-t="del">🗑 Delete</button><button id="b-clr" data-t="clear">✕</button></div>
+<div class="bar" id="bar"><button id="b-hide" data-t="hide">🙈 Hide</button><button id="b-show" data-t="show">👁 Show</button><button id="b-top" data-t="top">⬆ Top</button><button id="b-place" data-t="place">📌 Move…</button><button id="b-del" class="danger" data-t="del">🗑 Delete</button><button id="b-clr" data-t="clear">✕</button></div>
+<div class="pbar" id="pbar"><span id="pbar-t"></span><button id="pbar-x">✕</button></div>
+<button class="fab" id="fab" aria-label="top">⤒</button>
 <div class="sheet" id="sheet"><div class="in" id="sheet-in"></div></div>
 <div class="toast" id="toast"></div>
 <script>
 (function(){
 var $=function(i){return document.getElementById(i)},RELAY='https://free-iptv.tsapournias-alex.workers.dev/';
-var L={el:{live:'📺 Live',movie:'🎬 Ταινίες',series:'📼 Σειρές',filter:'Φίλτρο, π.χ. GR ή sport',hint:'≡ σύρε για μετακίνηση',wait:'Σύνδεση με την TV…',hide:'🙈 Κρύψε',show:'👁 Δείξε',top:'⬆ Κορυφή',del:'🗑 Σβήσε',clear:'✕',
+var L={el:{live:'📺 Live',movie:'🎬 Ταινίες',series:'📼 Σειρές',filter:'Φίλτρο, π.χ. GR ή sport',hint:'≡ σύρε · ⟷ κύλισε = κρύψε · κράτα = μενού',bottom:'⬇ Στο τέλος',pos:'🔢 Σε θέση…',posq:'Θέση (1–{0})',place:'📌 Μετακίνηση… (πάτα τη θέση)',placeH:'Πάτα τη γραμμή όπου θα μπουν – μπαίνουν από πάνω της',moved:'✔ Μετακινήθηκε',hidden:'🙈 Κρύφτηκε',shown:'👁 Φαίνεται',wait:'Σύνδεση με την TV…',hide:'🙈 Κρύψε',show:'👁 Δείξε',top:'⬆ Κορυφή',del:'🗑 Σβήσε',clear:'✕',
   cats:'{0} κατηγορίες · {1} κρυφές',chans:'{0} κανάλια · {1} κρυφά',rename:'✏ Μετονομασία',lock:'🔒 Κλείδωμα με PIN',unlock:'🔓 Ξεκλείδωμα',channels:'📋 Κανάλια ›',
   sure:'Να σβηστούν {0}; Δεν ξαναεμφανίζονται ούτε μετά από ανανέωση της λίστας.',newname:'Νέο όνομα',ctryT:'🌍 Ποιες χώρες θέλεις;',ctryN:'Οι κατηγορίες των άλλων χωρών κρύβονται (δεν σβήνονται). Όσες δεν έχουν χώρα μένουν ως έχουν.',apply:'✔ Εφαρμογή',
   noctry:'Αυτή η λίστα δεν έχει προθέματα χωρών όπως «GR |».',all:'Όλες',none:'Καμία',sent:'✔ Η TV άλλαξε',undone:'↩ Αναίρεση',nolist:'Καμία κατηγορία εδώ',loading:'Φόρτωση…',
   lan:'Η TV δεν απαντάει. Είναι το κινητό στο ίδιο Wi-Fi με την TV και είναι ανοιχτή η εφαρμογή;',
   nopair:'Άνοιξε αυτή τη σελίδα από το QR της TV:\nThea → Λίστες → ⋯ → 📱 Οργάνωση από το κινητό.',old:'Ο browser του κινητού είναι πολύ παλιός.',offline:'Η TV δεν απαντάει. Είναι ανοιχτή η εφαρμογή;',lazy:'Οι ταινίες/σειρές μιας κατηγορίας δεν αλλάζουν σειρά (τις στέλνει ο πάροχος).',cancel:'Άκυρο'},
- de:{live:'📺 Live',movie:'🎬 Filme',series:'📼 Serien',filter:'Filter, z. B. DE oder sport',hint:'≡ ziehen zum Verschieben',wait:'Verbinde mit dem Fernseher…',hide:'🙈 Ausblenden',show:'👁 Zeigen',top:'⬆ Nach oben',del:'🗑 Löschen',clear:'✕',
+ de:{live:'📺 Live',movie:'🎬 Filme',series:'📼 Serien',filter:'Filter, z. B. DE oder sport',hint:'≡ ziehen · ⟷ wischen = ausblenden · halten = Menü',bottom:'⬇ Ganz nach unten',pos:'🔢 An Position…',posq:'Position (1–{0})',place:'📌 Verschieben… (Stelle antippen)',placeH:'Tippe die Zeile an, an die sie sollen – sie kommen darüber',moved:'✔ Verschoben',hidden:'🙈 Ausgeblendet',shown:'👁 Sichtbar',wait:'Verbinde mit dem Fernseher…',hide:'🙈 Ausblenden',show:'👁 Zeigen',top:'⬆ Nach oben',del:'🗑 Löschen',clear:'✕',
   cats:'{0} Kategorien · {1} ausgeblendet',chans:'{0} Sender · {1} ausgeblendet',rename:'✏ Umbenennen',lock:'🔒 Mit PIN sperren',unlock:'🔓 Entsperren',channels:'📋 Sender ›',
   sure:'{0} löschen? Sie kommen auch nach dem Neuladen der Liste nicht zurück.',newname:'Neuer Name',ctryT:'🌍 Welche Länder willst du?',ctryN:'Kategorien anderer Länder werden ausgeblendet (nicht gelöscht). Kategorien ohne Land bleiben, wie sie sind.',apply:'✔ Übernehmen',
   noctry:'Diese Liste hat keine Länderkürzel wie «DE |».',all:'Alle',none:'Keine',sent:'✔ Fernseher geändert',undone:'↩ Rückgängig',nolist:'Hier keine Kategorie',loading:'Lädt…',
   lan:'Der Fernseher antwortet nicht. Ist das Handy im selben WLAN wie der Fernseher und ist die App offen?',
   nopair:'Öffne diese Seite über den QR-Code des Fernsehers:\nThea → Playlists → ⋯ → 📱 Vom Handy organisieren.',old:'Der Browser des Handys ist zu alt.',offline:'Der Fernseher antwortet nicht. Ist die App offen?',lazy:'Filme/Serien einer Kategorie lassen sich nicht umsortieren (der Anbieter schickt sie).',cancel:'Abbrechen'},
- en:{live:'📺 Live',movie:'🎬 Movies',series:'📼 Series',filter:'Filter, e.g. GR or sport',hint:'≡ drag to move',wait:'Connecting to the TV…',hide:'🙈 Hide',show:'👁 Show',top:'⬆ Top',del:'🗑 Delete',clear:'✕',
+ en:{live:'📺 Live',movie:'🎬 Movies',series:'📼 Series',filter:'Filter, e.g. GR or sport',hint:'≡ drag · ⟷ swipe = hide · hold = menu',bottom:'⬇ To the bottom',pos:'🔢 To position…',posq:'Position (1–{0})',place:'📌 Move… (tap the place)',placeH:'Tap the row where they should go – they go above it',moved:'✔ Moved',hidden:'🙈 Hidden',shown:'👁 Shown',wait:'Connecting to the TV…',hide:'🙈 Hide',show:'👁 Show',top:'⬆ Top',del:'🗑 Delete',clear:'✕',
   cats:'{0} categories · {1} hidden',chans:'{0} channels · {1} hidden',rename:'✏ Rename',lock:'🔒 Lock with PIN',unlock:'🔓 Unlock',channels:'📋 Channels ›',
   sure:'Delete {0}? They do not come back, not even after the playlist is reloaded.',newname:'New name',ctryT:'🌍 Which countries do you want?',ctryN:'Categories of the other countries are hidden (not deleted). Categories without a country stay as they are.',apply:'✔ Apply',
   noctry:'This playlist has no country prefixes like «GR |».',all:'All',none:'None',sent:'✔ TV updated',undone:'↩ Undone',nolist:'No category here',loading:'Loading…',
@@ -133,7 +146,7 @@ function render(){
  var list=rows(),ul=$('list'),h=[],hid=0;
  list.forEach(function(r,i){if(hidOf(r))hid++;if(!match(r))return;var cat=!S.view,f=cat?r[3]:'';
   h.push('<li data-i="'+i+'" class="'+(hidOf(r)?'hid ':'')+(S.sel[r[0]]?'sel':'')+'">'+(S.selMode?'<span class="ck">'+(S.sel[r[0]]?'✓':'')+'</span>':'<span class="hd'+(canDrag()?'':' off')+'">≡</span>')+
-  '<span class="nm">'+esc(r[1])+(cat&&r[2]>=0?'<span class="ct">'+r[2]+'</span>':'')+(f.indexOf('l')>=0?'<span class="bd">🔒</span>':'')+(f.indexOf('c')>=0?'<span class="bd">✦</span>':'')+'</span>'+
+  '<span class="no">'+(i+1)+'</span><span class="nm">'+esc(r[1])+(cat&&r[2]>=0?'<span class="ct">'+r[2]+'</span>':'')+(f.indexOf('l')>=0?'<span class="bd">🔒</span>':'')+(f.indexOf('c')>=0?'<span class="bd">✦</span>':'')+'</span>'+
   (S.selMode?'':'<button class="ib" data-a="eye">'+(hidOf(r)?'🙈':'👁')+'</button><button class="ib" data-a="more">⋯</button>')+'</li>')});
  ul.innerHTML=h.join('');
  $('empty').style.display=list.length?'none':'block';if(!list.length)$('empty').textContent=S.secs?tt(S.view&&!S.chans?'loading':'nolist'):tt('wait');
@@ -148,10 +161,24 @@ function idsOf(f){return rows().filter(f).map(function(r){return String(r[0])})}
 function inIds(ids,r){return ids.indexOf(String(r[0]))>=0}
 function ops(list){var o={type:'ops',ops:list};if(S.view)o.ch=1;send(o);toast(tt('sent'))}
 function chOp(o){o.g=S.view.id;return o}
+/** send the whole order of the list on screen */
+function sendOrder(){var l=rows();ops([S.view?chOp({o:'corder',keys:l.map(function(x){return String(x[0])})}):{o:'order',sec:S.sec,ids:l.map(function(x){return String(x[0])})}])}
+/** move rows (in their order) so they stand right above "before" (null = at the end) */
+function moveRows(pick,before){var l=rows(),keep=l.filter(function(r){return pick.indexOf(r)<0}),at=before?keep.indexOf(before):keep.length;if(at<0)at=keep.length;
+ keep.splice.apply(keep,[at,0].concat(pick));l.length=0;keep.forEach(function(r){l.push(r)});sendOrder();render()}
+// 📌 place mode: the chosen rows wait for a tap on the place they should go
+var PL=null;
+function placeStart(pick){PL=pick;document.body.classList.add('placing');$('pbar-t').textContent=tt('placeH');$('pbar').classList.add('show');$('bar').classList.remove('show')}
+function placeEnd(){PL=null;document.body.classList.remove('placing');$('pbar').classList.remove('show')}
+$('pbar-x').onclick=function(){placeEnd();render()};
+$('fab').onclick=function(){window.scrollTo({top:0,behavior:'smooth'})};
+window.addEventListener('scroll',function(){$('fab').classList.toggle('show',scrollY>900&&!DG)},{passive:true});
 
 // ── tap actions ──
 $('list').addEventListener('click',function(e){
  var li=e.target.closest('li');if(!li)return;var r=rows()[+li.getAttribute('data-i')];if(!r)return;
+ if(SW.ate){SW.ate=false;return}
+ if(PL){var pick=PL;placeEnd();if(pick.indexOf(r)<0){vib();moveRows(pick,r);S.sel={};S.selMode=false;render();toast(tt('moved'))}else render();return}
  if(S.selMode){if(S.sel[r[0]])delete S.sel[r[0]];else S.sel[r[0]]=1;vib();render();return}
  var b=e.target.closest('button');if(!b){if(!S.view)openChans(r);return}
  var a=b.getAttribute('data-a');
@@ -160,12 +187,15 @@ $('list').addEventListener('click',function(e){
 });
 function more(r){
  var cat=!S.view,o=[];
- o.push(['ren',tt('rename')]);o.push(['top',tt('top')]);
+ o.push(['top',tt('top')]);o.push(['bot',tt('bottom')]);o.push(['pos',tt('pos')]);o.push(['pl',tt('place')]);o.push(['ren',tt('rename')]);
  if(cat){o.push(['lock',r[3].indexOf('l')>=0?tt('unlock'):tt('lock')]);o.push(['ch',tt('channels')])}
  o.push(['del',tt('del')]);
  sheet('<h3>'+esc(r[1])+'</h3>'+o.map(function(x){return '<button class="opt'+(x[0]==='del'?' danger':'')+'" data-v="'+x[0]+'">'+esc(x[1])+'</button>'}).join('')+'<button class="opt" data-v="">'+esc(tt('cancel'))+'</button>',function(v){
   if(v==='ren'){var n=prompt(tt('newname'),r[1]);if(n&&n.trim()&&n!==r[1]){r[1]=n.trim();ops([cat?{o:'ren',id:r[0],n:r[1]}:chOp({o:'cren',key:r[0],n:r[1]})]);render()}}
   else if(v==='top'){var l=rows();l.splice(l.indexOf(r),1);l.unshift(r);ops([cat?{o:'top',id:r[0]}:chOp({o:'ctop',key:r[0]})]);render();window.scrollTo(0,0)}
+  else if(v==='bot'){moveRows([r],null);toast(tt('moved'))}
+  else if(v==='pos'){var l3=rows(),p=parseInt(prompt(tt('posq',l3.length),String(l3.indexOf(r)+1)),10);if(p>0){var rest=l3.filter(function(x){return x!==r});moveRows([r],rest[Math.min(p,l3.length)-1]||null);toast(tt('moved'))}}
+  else if(v==='pl'){placeStart([r]);render()}
   else if(v==='lock'){var on=r[3].indexOf('l')<0;r[3]=on?r[3]+'l':r[3].replace('l','');ops([{o:'lock',id:r[0],v:on}]);render()}
   else if(v==='ch')openChans(r);
   else if(v==='del'){if(confirm(tt('sure','«'+r[1]+'»'))){var l2=rows();l2.splice(l2.indexOf(r),1);ops([cat?{o:'del',ids:[r[0]]}:chOp({o:'cdel',keys:[r[0]]})]);render()}}
@@ -186,6 +216,7 @@ $('b-show').onclick=function(){bulk(function(ids){rows().forEach(function(r){if(
 $('b-top').onclick=function(){bulk(function(ids){var l=rows(),pick=l.filter(function(r){return inIds(ids,r)}),rest=l.filter(function(r){return !inIds(ids,r)});l.length=0;pick.concat(rest).forEach(function(r){l.push(r)});
  ops([S.view?chOp({o:'corder',keys:l.map(function(r){return String(r[0])})}):{o:'order',sec:S.sec,ids:l.map(function(r){return String(r[0])})}])})};
 $('b-del').onclick=function(){var n=Object.keys(S.sel).length;if(!n||!confirm(tt('sure',n)))return;bulk(function(ids){var l=rows();for(var i=l.length-1;i>=0;i--)if(inIds(ids,l[i]))l.splice(i,1);ops([S.view?chOp({o:'cdel',keys:ids}):{o:'del',ids:ids}])})};
+$('b-place').onclick=function(){var l=rows(),pick=l.filter(function(r){return S.sel[r[0]]});if(pick.length)placeStart(pick)};
 $('b-clr').onclick=function(){S.sel={};S.selMode=false;render()};
 // countries
 $('ctry').onclick=function(){
@@ -202,6 +233,26 @@ $('ctry').onclick=function(){
  });paint();
 };
 
+// ── ⟷ swipe a row = hide / show · hold a row = its menu ──
+var SW={li:null,x0:0,y0:0,dx:0,on:false,t:null,ate:false,id:null};
+$('list').addEventListener('pointerdown',function(e){
+ SW.ate=false;if(e.target.closest('.hd,button')||S.selMode||PL||DG)return;var li=e.target.closest('li');if(!li)return;
+ SW.li=li;SW.x0=e.clientX;SW.y0=e.clientY;SW.dx=0;SW.on=false;SW.id=e.pointerId;
+ clearTimeout(SW.t);SW.t=setTimeout(function(){if(!SW.li||SW.on)return;var r=rows()[+SW.li.getAttribute('data-i')];SW.li=null;SW.ate=true;setTimeout(function(){SW.ate=false},700);vib();if(r)more(r)},520);
+});
+document.addEventListener('pointermove',function(e){
+ if(!SW.li||e.pointerId!==SW.id)return;var dx=e.clientX-SW.x0,dy=e.clientY-SW.y0;
+ if(!SW.on&&(Math.abs(dy)>10||Math.abs(dx)>10))clearTimeout(SW.t);
+ if(!SW.on&&Math.abs(dy)>12&&Math.abs(dy)>Math.abs(dx)){SW.li=null;return}          // the list scrolls
+ if(!SW.on&&Math.abs(dx)>14&&Math.abs(dx)>Math.abs(dy)*1.3){SW.on=true;SW.li.classList.add('sw')}
+ if(!SW.on)return;SW.dx=dx;SW.li.style.transform='translateX('+dx+'px)';
+ var r=rows()[+SW.li.getAttribute('data-i')],far=Math.abs(dx)>80;SW.li.classList.toggle(r&&hidOf(r)?'sws':'swh',far);
+});
+function swEnd(e){if(!SW.li){clearTimeout(SW.t);return}var li=SW.li;SW.li=null;clearTimeout(SW.t);if(!SW.on)return;
+ li.classList.remove('sw','swh','sws');li.style.transform='';SW.ate=true;setTimeout(function(){SW.ate=false},350);
+ if(Math.abs(SW.dx)>80){var r=rows()[+li.getAttribute('data-i')];if(!r)return;var v=!hidOf(r);setHid(r,v);vib();ops([S.view?chOp({o:'chide',keys:[r[0]],v:v}):{o:'hide',ids:[r[0]],v:v}]);render();toast(tt(v?'hidden':'shown'))}}
+document.addEventListener('pointerup',swEnd);document.addEventListener('pointercancel',swEnd);
+
 // ── drag with the finger (≡ handle) ──
 var DG=null;
 $('list').addEventListener('pointerdown',function(e){
@@ -213,13 +264,17 @@ $('list').addEventListener('pointerdown',function(e){
 });
 document.addEventListener('pointermove',function(e){
  if(!DG||e.pointerId!==DG.id)return;e.preventDefault();var dy=e.clientY-DG.y0;DG.li.style.top=(DG.top+dy)+'px';
- var under=null;[].some.call($('list').children,function(c){if(c===DG.li||c===DG.ph)return false;var r=c.getBoundingClientRect();if(e.clientY<r.top+r.height/2){under=c;return true}return false});
- if(under)$('list').insertBefore(DG.ph,under);else $('list').appendChild(DG.ph);
- if(e.clientY<90)window.scrollBy(0,-14);else if(e.clientY>innerHeight-60)window.scrollBy(0,14);
+ dgPlace(e.clientY);
+ DG.y=e.clientY;if(!DG.sc)DG.sc=requestAnimationFrame(autoScroll);
 },{passive:false});
-function endDrag(){if(!DG)return;var d=DG;DG=null;var l=rows(),r=l[d.from],kids=[].slice.call($('list').children).filter(function(c){return c!==d.li}),to=kids.indexOf(d.ph);
+/** the dashed gap goes where the finger is */
+function dgPlace(y){var under=null;[].some.call($('list').children,function(c){if(c===DG.li||c===DG.ph)return false;var r=c.getBoundingClientRect();if(y<r.top+r.height/2){under=c;return true}return false});
+ if(under)$('list').insertBefore(DG.ph,under);else $('list').appendChild(DG.ph)}
+function autoScroll(){if(!DG){return}DG.sc=null;var y=DG.y,v=0;if(y<120)v=-Math.min(28,(120-y)/3);else if(y>innerHeight-100)v=Math.min(28,(y-(innerHeight-100))/3);
+ if(v){window.scrollBy(0,v);dgPlace(y);DG.sc=requestAnimationFrame(autoScroll)}}
+function endDrag(){if(!DG)return;var d=DG;DG=null;if(d.sc)cancelAnimationFrame(d.sc);var l=rows(),r=l[d.from],kids=[].slice.call($('list').children).filter(function(c){return c!==d.li}),to=kids.indexOf(d.ph);
  d.li.style.cssText='';d.li.classList.remove('drag');d.ph.remove();
- if(r&&to>=0&&to!==d.from){l.splice(d.from,1);l.splice(to,0,r);ops([S.view?chOp({o:'corder',keys:l.map(function(x){return String(x[0])})}):{o:'order',sec:S.sec,ids:l.map(function(x){return String(x[0])})}])}
+ if(r&&to>=0&&to!==d.from){l.splice(d.from,1);l.splice(to,0,r);sendOrder()}
  render()}
 document.addEventListener('pointerup',endDrag);document.addEventListener('pointercancel',endDrag);
 

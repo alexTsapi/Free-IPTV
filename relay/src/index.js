@@ -16,7 +16,7 @@ const MSG_RE = /^(fv1\.[zp]\.[A-Za-z0-9_-]+|fvc\.[A-Za-z0-9_-]+\.\d{1,4}\.\d{1,4
 const MAX_BODY = 2 * 1024 * 1024;  // a backup with big playlists can be a few hundred KB
 const KEEP_S = 12 * 3600;         // messages live 12 hours (a transfer code can be typed in later)
 const KEEP_N = 200;               // and at most 200 per channel
-const PER_MIN = 120;              // publishes per channel per minute
+const PER_MIN = 600;              // publishes per channel per minute (the phone remote sends many small ones)
 const PAGES = ['https://alextsapi.github.io'];
 
 function originOk(req) {

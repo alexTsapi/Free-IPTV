@@ -39,11 +39,23 @@ details{color:#8b93a7;font-size:13px}
 summary{cursor:pointer;padding:4px 0}
 .msg{display:none;padding:12px;border-radius:12px;background:#3a1717;color:#ff9c9c;font-size:14px;white-space:pre-line}
 .f{color:#6f7889;font-size:11px;text-align:center;line-height:1.5;margin-top:4px}
+.mode{display:flex;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.07);border-radius:14px;padding:4px;gap:4px}
+.mode button{flex:1;padding:9px 0;font-size:14px;border:0;background:transparent;border-radius:11px}
+.mode button.on{background:#3b82f6;color:#fff}
+.tp{display:none;position:relative;height:min(62vw,300px);border-radius:24px;background:radial-gradient(circle at 50% 35%,#1e2433,#121621);border:1px solid rgba(255,255,255,.09);
+ touch-action:none;align-items:center;justify-content:center;text-align:center;color:#6f7889;font-size:13px;line-height:1.6;white-space:pre-line;padding:20px;box-shadow:inset 0 0 40px rgba(0,0,0,.35)}
+body.tpm .tp{display:flex}body.tpm .pad{display:none}
+.tp .arrow{position:absolute;font-size:44px;color:#3b82f6;opacity:0;transition:opacity .25s;pointer-events:none}
+.tp .arrow.show{opacity:.9;transition:none}
+.tp.press{background:radial-gradient(circle at 50% 35%,#24304a,#141a28)}
 </style></head><body><main>
 <div class="top"><h1>📺 Thea Remote</h1><span class="st"><span class="dot" id="dot"></span><span id="st" data-t="wait">connecting…</span></span></div>
 <div class="msg" id="msg"></div>
 <div class="now" id="now" data-t="hint">Press any button – the TV answers here.</div>
 <div class="row"><button data-k="back" data-t="back">↩ Back</button><button data-a="home" data-t="home">🏠 Home</button><button data-k="menu">☰</button></div>
+<div class="mode" id="mode"><button data-m="b" data-t="btns">🎮 Buttons</button><button data-m="t" data-t="tpad">🖐 Touchpad</button></div>
+<div class="tp" id="tp"><span id="tph" data-t="tph">Swipe = ▲▼◀▶ · tap = OK
+hold = ☰ menu · two fingers = ↩ back</span><span class="arrow" id="tpa"></span></div>
 <div class="pad">
  <button class="u" data-k="up" aria-label="up">▲</button><button class="l" data-k="left" aria-label="left">◀</button>
  <button class="ok" data-k="ok">OK</button>
@@ -62,11 +74,11 @@ summary{cursor:pointer;padding:4px 0}
 <script>
 (function(){
 var $=function(i){return document.getElementById(i)},RELAY='https://free-iptv.tsapournias-alex.workers.dev/';
-var L={el:{wait:'σύνδεση…',on:'συνδέθηκε',off:'χωρίς σύνδεση',hint:'Πάτα ένα κουμπί – η TV απαντάει εδώ.',back:'↩ Πίσω',home:'🏠 Αρχική',search:'Ταινίες, σειρές, κανάλια',live:'📺 Live',guide:'📅 Οδηγός',numbers:'Αριθμοί',
+var L={el:{btns:'🎮 Κουμπιά',tpad:'🖐 Touchpad',tph:'Σύρε = ▲▼◀▶ · άγγιγμα = OK\nκράτα = ☰ μενού · δύο δάχτυλα = ↩ πίσω',wait:'σύνδεση…',on:'συνδέθηκε',off:'χωρίς σύνδεση',hint:'Πάτα ένα κουμπί – η TV απαντάει εδώ.',back:'↩ Πίσω',home:'🏠 Αρχική',search:'Ταινίες, σειρές, κανάλια',live:'📺 Live',guide:'📅 Οδηγός',numbers:'Αριθμοί',
   f:'🔒 Κρυπτογραφείται σε αυτό το κινητό – μόνο η TV σου το διαβάζει. Συμβουλή: πρόσθεσε τη σελίδα στην αρχική οθόνη.',now:'Παίζει:',scr:'Οθόνη:',nopair:'Αυτή η σελίδα ανοίγει από το QR της TV:\nThea → ⚙ Ρυθμίσεις → Γενικά → 📱 Κινητό ως τηλεχειριστήριο.',old:'Ο browser του κινητού είναι πολύ παλιός.'},
- de:{wait:'verbinde…',on:'verbunden',off:'keine Verbindung',hint:'Drück eine Taste – der Fernseher antwortet hier.',back:'↩ Zurück',home:'🏠 Start',search:'Filme, Serien, Sender',live:'📺 Live',guide:'📅 Guide',numbers:'Zifferntasten',
+ de:{btns:'🎮 Tasten',tpad:'🖐 Touchpad',tph:'Wischen = ▲▼◀▶ · Tippen = OK\nHalten = ☰ Menü · zwei Finger = ↩ zurück',wait:'verbinde…',on:'verbunden',off:'keine Verbindung',hint:'Drück eine Taste – der Fernseher antwortet hier.',back:'↩ Zurück',home:'🏠 Start',search:'Filme, Serien, Sender',live:'📺 Live',guide:'📅 Guide',numbers:'Zifferntasten',
   f:'🔒 Auf diesem Handy verschlüsselt – nur dein Fernseher kann es lesen. Tipp: Seite zum Startbildschirm hinzufügen.',now:'Läuft:',scr:'Bildschirm:',nopair:'Diese Seite öffnet sich über den QR-Code des Fernsehers:\nThea → ⚙ Einstellungen → Allgemein → 📱 Handy als Fernbedienung.',old:'Der Browser des Handys ist zu alt.'},
- en:{wait:'connecting…',on:'connected',off:'not connected',now:'Playing:',scr:'Screen:',nopair:"Open this page from the TV's QR code:\nThea → ⚙ Settings → General → 📱 Phone as remote.",old:"The phone's browser is too old."}};
+ en:{btns:'🎮 Buttons',tpad:'🖐 Touchpad',tph:'Swipe = ▲▼◀▶ · tap = OK\nhold = ☰ menu · two fingers = ↩ back',wait:'connecting…',on:'connected',off:'not connected',now:'Playing:',scr:'Screen:',nopair:"Open this page from the TV's QR code:\nThea → ⚙ Settings → General → 📱 Phone as remote.",old:"The phone's browser is too old."}};
 var P={};(location.hash||'').replace(/^#/,'').split('&').forEach(function(kv){var i=kv.indexOf('=');if(i>0)P[kv.slice(0,i)]=decodeURIComponent(kv.slice(i+1))});
 var saved=null;try{saved=JSON.parse(localStorage.getItem('thea_rc')||'null')}catch(e){}
 if(P.t&&P.k){saved={t:P.t,k:P.k,l:P.l||(saved&&saved.l)||''};try{localStorage.setItem('thea_rc',JSON.stringify(saved))}catch(e){}history.replaceState(null,'',location.pathname)}
@@ -97,6 +109,28 @@ function setDot(on){$('dot').className='dot'+(on?' on':'');$('st').textContent=t
 [].forEach.call(document.querySelectorAll('.pad .u,.pad .d,.pad .l,.pad .r,[data-k=volup],[data-k=voldown]'),function(b){var t=null,i=null;
  b.addEventListener('touchstart',function(){t=setTimeout(function(){i=setInterval(function(){send({type:'key',k:b.getAttribute('data-k')})},280)},450)},{passive:true});
  var stop=function(){clearTimeout(t);clearInterval(i)};b.addEventListener('touchend',stop);b.addEventListener('touchcancel',stop)});
+// ── 🖐 touchpad: swipe = arrows (a long swipe = several steps), tap = OK, hold = menu, two fingers = back ──
+var MODE='b';try{MODE=localStorage.getItem('thea_rc_mode')||'b'}catch(e){}
+function setMode(m){MODE=m;document.body.classList.toggle('tpm',m==='t');[].forEach.call(document.querySelectorAll('#mode button'),function(b){b.classList.toggle('on',b.getAttribute('data-m')===m)});try{localStorage.setItem('thea_rc_mode',m)}catch(e){}}
+[].forEach.call(document.querySelectorAll('#mode button'),function(b){b.onclick=function(){buzz();setMode(b.getAttribute('data-m'))}});setMode(MODE);
+(function(){var tp=$('tp'),A=$('tpa'),T=null,pend={},flushT=null,hold=null,aT=null;
+ var ARR={up:'▲',down:'▼',left:'◀',right:'▶'};
+ function show(k){A.textContent=ARR[k]||'●';A.classList.add('show');clearTimeout(aT);aT=setTimeout(function(){A.classList.remove('show')},180)}
+ function step(k){pend[k]=(pend[k]||0)+1;buzz();show(k);if(!flushT)flushT=setTimeout(flush,110)}
+ function flush(){flushT=null;Object.keys(pend).forEach(function(k){var n=pend[k];delete pend[k];send(n>1?{type:'key',k:k,n:n}:{type:'key',k:k})})}
+ tp.addEventListener('touchstart',function(e){e.preventDefault();
+  if(e.touches.length>=2){clearTimeout(hold);T=null;buzz();send({type:'key',k:'back'});show('back');A.textContent='↩';return}
+  var t=e.touches[0];T={x:t.clientX,y:t.clientY,ox:t.clientX,oy:t.clientY,at:Date.now(),moved:false,held:false};tp.classList.add('press');
+  clearTimeout(hold);hold=setTimeout(function(){if(T&&!T.moved){T.held=true;buzz();send({type:'key',k:'menu'});A.textContent='☰';A.classList.add('show');clearTimeout(aT);aT=setTimeout(function(){A.classList.remove('show')},400)}},600)},{passive:false});
+ tp.addEventListener('touchmove',function(e){e.preventDefault();if(!T||e.touches.length!==1)return;var t=e.touches[0],dx=t.clientX-T.x,dy=t.clientY-T.y,STEP=Math.max(34,tp.clientHeight/7);
+  if(Math.abs(t.clientX-T.ox)>12||Math.abs(t.clientY-T.oy)>12){T.moved=true;clearTimeout(hold)}
+  while(Math.abs(dx)>=STEP||Math.abs(dy)>=STEP){
+   if(Math.abs(dx)>Math.abs(dy)){step(dx>0?'right':'left');T.x+=dx>0?STEP:-STEP}else{step(dy>0?'down':'up');T.y+=dy>0?STEP:-STEP}
+   dx=t.clientX-T.x;dy=t.clientY-T.y}},{passive:false});
+ tp.addEventListener('touchend',function(e){e.preventDefault();tp.classList.remove('press');clearTimeout(hold);if(!T)return;var t=T;T=null;
+  if(!t.moved&&!t.held&&Date.now()-t.at<450){buzz();send({type:'key',k:'ok'});A.textContent='OK';A.classList.add('show');clearTimeout(aT);aT=setTimeout(function(){A.classList.remove('show')},200)}},{passive:false});
+ tp.addEventListener('touchcancel',function(){T=null;tp.classList.remove('press');clearTimeout(hold)});
+})();
 function search(){var v=$('q').value.trim();if(!v)return;buzz();send({type:'text',q:v});$('q').blur()}
 $('go').onclick=search;$('q').addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();search()}});
 function showState(o){if(!o||o.type!=='state')return;setDot(true);var n=$('now');
