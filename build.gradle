@@ -1,0 +1,83 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.freeiptv.player'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.freeiptv.player"
+        minSdk 21
+        targetSdk 34
+        versionCode 58
+        versionName "4.5.3"
+    }
+
+    // ⬆ 3.2: one small APK per processor type (the app downloads only its own) + the big one for everything
+    // TVs, boxes and phones are ARM; x86_64 for emulators / a few boxes.
+    splits {
+        abi {
+            enable true
+            reset()
+            include 'armeabi-v7a', 'arm64-v8a', 'x86_64'
+            universalApk true
+        }
+    }
+
+    // the big APK keeps its old name app-release.apk, so every build script finds it as before
+    applicationVariants.all { variant ->
+        variant.outputs.all { output ->
+            def abi = output.getFilter("ABI")
+            outputFileName = abi == null ? "app-${variant.buildType.name}.apk" : "app-${abi}-${variant.buildType.name}.apk"
+        }
+    }
+
+    // One fixed key in the repo: every new APK installs OVER the old one (playlists and settings are kept).
+    signingConfigs {
+        fixed {
+            storeFile file('freeiptv.keystore')
+            storePassword 'freeiptv'
+            keyAlias 'freeiptv'
+            keyPassword 'freeiptv'
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.fixed
+        }
+        debug {
+            signingConfig signingConfigs.fixed
+        }
+    }
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    def media3 = "1.4.1"
+    implementation "androidx.media3:media3-exoplayer:$media3"
+    implementation "androidx.media3:media3-exoplayer-hls:$media3"
+    implementation "androidx.media3:media3-datasource:$media3"
+    implementation "androidx.media3:media3-ui:$media3"
+    implementation "androidx.media3:media3-extractor:$media3"
+    implementation "androidx.annotation:annotation:1.8.2"
+    // VLC engine built into the app (plays TS / HLS / MKV / AC3 … like VLC on the PC)
+    implementation "org.videolan.android:libvlc-all:3.6.0"
+    implementation "com.github.junrar:junrar:7.5.5"          // Greek subtitle sites often send .rar
+    // 📺 Google Cast from phones / tablets to the TV (Google's free standard player – no account, no key)
+    implementation "com.google.android.gms:play-services-cast-framework:21.5.0"
+    implementation "androidx.mediarouter:mediarouter:1.6.0"
+    // 🏠 cards on the Fire TV home screen ("Recommended by your apps")
+    implementation "androidx.recommendation:recommendation:1.0.0"
+}

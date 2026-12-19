@@ -101,8 +101,14 @@ function lock(obj){var raw=new TextEncoder().encode(JSON.stringify(obj)),iv=cryp
 function unlock(text){var m=/^fv1\.([zp])\.([A-Za-z0-9_-]+)$/.exec(String(text).trim());if(!m)return Promise.reject();var a=unb64u(m[2]);
  return crypto.subtle.importKey('raw',KEY,'AES-GCM',false,['decrypt']).then(function(k){return crypto.subtle.decrypt({name:'AES-GCM',iv:a.subarray(0,12)},k,a.subarray(12))})
  .then(function(d){return m[1]==='z'?zip(d,DecompressionStream,'gzip'):d}).then(function(d){return JSON.parse(new TextDecoder().decode(d))})}
-var q=Promise.resolve();
-function send(o){o.at=Date.now();q=q.then(function(){return lock(o)}).then(function(t){return fetch(RELAY+TOPIC,{method:'POST',body:t})}).then(function(r){if(!r.ok)throw 0})['catch'](function(){toast('⚠ '+tt('offline'))});return q}
+var q=Promise.resolve(),PIECE=3500,parts={};
+// big messages go in pieces (the relay would turn them into a file the browser may not be allowed to read)
+function post(t){return fetch(RELAY+TOPIC,{method:'POST',body:t}).then(function(r){if(!r.ok)throw 0})}
+function postPieces(t){if(t.length<=PIECE)return post(t);var mid=b64u(crypto.getRandomValues(new Uint8Array(6))),n=Math.ceil(t.length/PIECE),p=Promise.resolve();
+ for(var i=0;i<n;i++)(function(i){p=p.then(function(){return post('fvc.'+mid+'.'+i+'.'+n+'.'+t.slice(i*PIECE,(i+1)*PIECE))})})(i);return p}
+function join(t){var m=/^fvc\.([A-Za-z0-9_-]+)\.(\d+)\.(\d+)\.(.*)$/.exec(String(t));if(!m)return t;var b=parts[m[1]]||(parts[m[1]]={n:+m[3],p:{},c:0});
+ if(!(m[2] in b.p)){b.p[m[2]]=m[4];b.c++}if(b.c<b.n)return null;delete parts[m[1]];var o='';for(var i=0;i<b.n;i++)o+=b.p[i];return o}
+function send(o){o.at=Date.now();q=q.then(function(){return lock(o)}).then(postPieces)['catch'](function(){toast('⚠ '+tt('offline'))});return q}
 var tT;function toast(t){var e=$('toast');e.textContent=t;e.classList.add('show');clearTimeout(tT);tT=setTimeout(function(){e.classList.remove('show')},2200)}
 function vib(){try{navigator.vibrate&&navigator.vibrate(10)}catch(e){}}
 
@@ -132,7 +138,8 @@ function render(){
  $('selm').classList.toggle('on',S.selMode);
  var n=Object.keys(S.sel).length;$('bar').classList.toggle('show',S.selMode&&n>0);
 }
-function idsOf(f){return rows().filter(f).map(function(r){return r[0]})}
+function idsOf(f){return rows().filter(f).map(function(r){return String(r[0])})}
+function inIds(ids,r){return ids.indexOf(String(r[0]))>=0}
 function ops(list){var o={type:'ops',ops:list};if(S.view)o.ch=1;send(o);toast(tt('sent'))}
 function chOp(o){o.g=S.view.id;return o}
 
@@ -168,11 +175,11 @@ $('selm').onclick=function(){S.selMode=!S.selMode;S.sel={};render()};
 $('undo').onclick=function(){send({type:'undo'});toast(tt('undone'));if(S.view){S.view=null;S.chans=null;render()}};
 // bulk
 function bulk(fn){var ids=Object.keys(S.sel);if(!ids.length)return;fn(ids);S.sel={};S.selMode=false;render()}
-$('b-hide').onclick=function(){bulk(function(ids){rows().forEach(function(r){if(ids.indexOf(r[0])>=0)setHid(r,true)});ops([S.view?chOp({o:'chide',keys:ids,v:true}):{o:'hide',ids:ids,v:true}])})};
-$('b-show').onclick=function(){bulk(function(ids){rows().forEach(function(r){if(ids.indexOf(r[0])>=0)setHid(r,false)});ops([S.view?chOp({o:'chide',keys:ids,v:false}):{o:'hide',ids:ids,v:false}])})};
-$('b-top').onclick=function(){bulk(function(ids){var l=rows(),pick=l.filter(function(r){return ids.indexOf(r[0])>=0}),rest=l.filter(function(r){return ids.indexOf(r[0])<0});l.length=0;pick.concat(rest).forEach(function(r){l.push(r)});
- ops([S.view?chOp({o:'corder',keys:l.map(function(r){return r[0]})}):{o:'order',sec:S.sec,ids:l.map(function(r){return r[0]})}])})};
-$('b-del').onclick=function(){var n=Object.keys(S.sel).length;if(!n||!confirm(tt('sure',n)))return;bulk(function(ids){var l=rows();for(var i=l.length-1;i>=0;i--)if(ids.indexOf(l[i][0])>=0)l.splice(i,1);ops([S.view?chOp({o:'cdel',keys:ids}):{o:'del',ids:ids}])})};
+$('b-hide').onclick=function(){bulk(function(ids){rows().forEach(function(r){if(inIds(ids,r))setHid(r,true)});ops([S.view?chOp({o:'chide',keys:ids,v:true}):{o:'hide',ids:ids,v:true}])})};
+$('b-show').onclick=function(){bulk(function(ids){rows().forEach(function(r){if(inIds(ids,r))setHid(r,false)});ops([S.view?chOp({o:'chide',keys:ids,v:false}):{o:'hide',ids:ids,v:false}])})};
+$('b-top').onclick=function(){bulk(function(ids){var l=rows(),pick=l.filter(function(r){return inIds(ids,r)}),rest=l.filter(function(r){return !inIds(ids,r)});l.length=0;pick.concat(rest).forEach(function(r){l.push(r)});
+ ops([S.view?chOp({o:'corder',keys:l.map(function(r){return String(r[0])})}):{o:'order',sec:S.sec,ids:l.map(function(r){return String(r[0])})}])})};
+$('b-del').onclick=function(){var n=Object.keys(S.sel).length;if(!n||!confirm(tt('sure',n)))return;bulk(function(ids){var l=rows();for(var i=l.length-1;i>=0;i--)if(inIds(ids,l[i]))l.splice(i,1);ops([S.view?chOp({o:'cdel',keys:ids}):{o:'del',ids:ids}])})};
 $('b-clr').onclick=function(){S.sel={};S.selMode=false;render()};
 // countries
 $('ctry').onclick=function(){
@@ -206,22 +213,29 @@ document.addEventListener('pointermove',function(e){
 },{passive:false});
 function endDrag(){if(!DG)return;var d=DG;DG=null;var l=rows(),r=l[d.from],kids=[].slice.call($('list').children).filter(function(c){return c!==d.li}),to=kids.indexOf(d.ph);
  d.li.style.cssText='';d.li.classList.remove('drag');d.ph.remove();
- if(r&&to>=0&&to!==d.from){l.splice(d.from,1);l.splice(to,0,r);ops([S.view?chOp({o:'corder',keys:l.map(function(x){return x[0]})}):{o:'order',sec:S.sec,ids:l.map(function(x){return x[0]})}])}
+ if(r&&to>=0&&to!==d.from){l.splice(d.from,1);l.splice(to,0,r);ops([S.view?chOp({o:'corder',keys:l.map(function(x){return String(x[0])})}):{o:'order',sec:S.sec,ids:l.map(function(x){return String(x[0])})}])}
  render()}
 document.addEventListener('pointerup',endDrag);document.addEventListener('pointercancel',endDrag);
 
 // ── messages from the TV ──
 var seen={};
-function onMsg(o){if(!o||!o.type)return;$('dot').className='dot on';
+function onMsg(o){if(!o||!o.type||o.type==='hello'||o.type==='ops'||o.type==='getch'||o.type==='undo')return;$('dot').className='dot on';$('msg').style.display='none';
  if(o.type==='cats'){S.secs=o.secs;S.pl=o.pl;if(S.view&&!o.secs)return;render()}
  else if(o.type==='chans'&&S.view&&o.g===S.view.id){S.chans=o.list;S.view.lazy=!!o.lazy;render();if(o.lazy)toast(tt('lazy'))}}
-function listen(){var es=new EventSource(RELAY+TOPIC+'/sse?since='+(Math.floor(Date.now()/1000)-5));
- es.onmessage=function(ev){var m;try{m=JSON.parse(ev.data)}catch(e){return}if(!m||m.event!=='message'||seen[m.id])return;seen[m.id]=1;
-  (m.attachment&&m.attachment.url?fetch(m.attachment.url).then(function(r){return r.text()}):Promise.resolve(m.message||'')).then(unlock).then(onMsg,function(){})};
- es.onerror=function(){if(es.readyState===2){$('dot').className='dot';setTimeout(listen,4000)}}}
+var T0=Math.floor(Date.now()/1000)-10;
+function take(m){if(!m||m.event!=='message'||seen[m.id])return;seen[m.id]=1;
+ (m.attachment&&m.attachment.url?fetch(m.attachment.url).then(function(r){return r.text()}):Promise.resolve(m.message||'')).then(function(t){var w=join(t);return w==null?null:unlock(w)}).then(function(o){if(o)onMsg(o)},function(){})}
+function listen(){if(!window.EventSource)return;var es=new EventSource(RELAY+TOPIC+'/sse?since='+T0);
+ es.onmessage=function(ev){try{var m=JSON.parse(ev.data);if(m&&m.event==='message')sseOk=true;take(m)}catch(e){}};
+ es.onerror=function(){if(es.readyState===2)setTimeout(listen,4000)}}
+// polling as well: some phones / networks hold the live stream back
+function poll(){fetch(RELAY+TOPIC+'/json?poll=1&since='+T0).then(function(r){return r.text()}).then(function(t){t.split('\n').forEach(function(l){try{take(JSON.parse(l))}catch(e){}})})['catch'](function(){})}
+// (only while the live stream has not delivered anything: the relay allows a request every few seconds)
+var sseOk=false,pT=setInterval(function(){if(sseOk||Date.now()-T0*1000>240000){clearInterval(pT);return}poll()},4500);
 listen();
 setTimeout(function(){send({type:'hello'})},600);
-setTimeout(function(){if(!S.secs)err(tt('offline'))},15000);
+var hi=setInterval(function(){if(S.secs){clearInterval(hi);return}send({type:'hello'})},6000);
+setTimeout(function(){if(!S.secs)err(tt('offline'))},25000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden&&!S.view)send({type:'hello'})});
 render();
 })();

@@ -83,6 +83,8 @@ Bring your own Xtream Codes login or M3U playlist – no MAC address, no activat
 
 ### 🗂 Organising
 - Show / hide, move, rename and PIN-lock categories and channels
+- 📱 **Organise from your phone** – scan a QR code and drag categories into order, hide, delete, rename and lock them (also the channels inside), with ↩ undo; the TV changes at once
+- 🌍 **Countries** – keep only «GR |», «DE |» … with one choice; ♻ reset everything back to the provider's list
 - 🩺 Channel check that finds channels which no longer answer
 - 👤 Profiles, including a 👶 kids profile with allowed categories, daily time limit and bedtime
 - Themes (dark, OLED black, light), 🎨 **your own main colour**, text size, sleep timer, screen saver
@@ -222,7 +224,7 @@ Made by **Alexandros Tsapournias**.
 
 - **Λήψη:** από τα [Releases](https://github.com/alexTsapi/Free-IPTV/releases/latest) – APK για Android / Fire TV, `Thea-Setup.exe` για Windows, `.deb` για Linux.
 - **Fire TV:** εφαρμογή *Downloader* → κωδικός **`1634421`**.
-- **Νέα στην 4.5:** 📱 το κινητό ως τηλεχειριστήριο, ⬇ λήψη ταινιών/επεισοδίων για προβολή χωρίς internet, 📡 Ραντάρ, 🕒 μετατόπιση ώρας οδηγού, 🌙 μόνο ήχος, 🎨 χρωματιστά κουμπιά της επιλογής σου.
+- **Νέα στην 4.5:** 📱 οργάνωση της λίστας από το κινητό (QR), 🌍 φίλτρο χωρών, 📱 το κινητό ως τηλεχειριστήριο, ⬇ λήψη ταινιών/επεισοδίων για προβολή χωρίς internet, 📡 Ραντάρ, 🕒 μετατόπιση ώρας οδηγού, 🌙 μόνο ήχος, 🎨 χρωματιστά κουμπιά της επιλογής σου.
 - **Υπότιτλοι:** ψάχνει μαζί σε OpenSubtitles, Podnapisi, YIFY, GreekSubs και Subtitles.gr, στις γλώσσες που διαλέγεις στις Ρυθμίσεις.
 - **Λίστα από το κινητό:** σκάναρε το QR στην οθόνη 📋 Λίστες ή άνοιξε το [send.html](https://alextsapi.github.io/Free-IPTV/send.html) και γράψε τον κωδικό της τηλεόρασης.
 - Το αρχικό PIN είναι **0000**.
@@ -235,7 +237,7 @@ Die App enthält **keine Sender oder Filme** – sie spielt nur die Playlist dei
 
 - **Download:** in den [Releases](https://github.com/alexTsapi/Free-IPTV/releases/latest) – APK für Android / Fire TV, `Thea-Setup.exe` für Windows, `.deb` für Linux.
 - **Fire TV:** App *Downloader* → Code **`1634421`**.
-- **Neu in 4.5:** 📱 Handy als Fernbedienung, ⬇ Filme/Folgen herunterladen und ohne Internet schauen, 📡 Radar, 🕒 Zeitverschiebung des TV-Guides, 🌙 nur Ton, 🎨 Farbtasten nach Wahl.
+- **Neu in 4.5:** 📱 Liste vom Handy organisieren (QR), 🌍 Länderfilter, 📱 Handy als Fernbedienung, ⬇ Filme/Folgen herunterladen und ohne Internet schauen, 📡 Radar, 🕒 Zeitverschiebung des TV-Guides, 🌙 nur Ton, 🎨 Farbtasten nach Wahl.
 - **Untertitel:** gleichzeitig auf OpenSubtitles, Podnapisi, YIFY, GreekSubs und Subtitles.gr, in den Sprachen aus den Einstellungen.
 - **Playlist vom Handy:** QR-Code auf dem Bildschirm 📋 Playlists scannen oder [send.html](https://alextsapi.github.io/Free-IPTV/send.html) öffnen und den Code des Fernsehers eingeben.
 - Start-PIN: **0000**.
