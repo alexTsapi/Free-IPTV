@@ -84,6 +84,17 @@ class PhoneServer(QObject):
         self.port = None
         self.httpd = None
         self.backup_json = None          # set by the app while Settings → Backup is open
+        # 📱 organise from the phone: long random part of the QR address + answers the app gives back
+        self.pm_token = "%016x%016x" % (random.SystemRandom().getrandbits(64), random.SystemRandom().getrandbits(64))
+        self.pm_wait = {}
+        self.pm_seq = 0
+        self.pm_lock = threading.Lock()
+
+    def pm_reply(self, pid, text):
+        w = self.pm_wait.get(pid)
+        if w:
+            w[1] = text or "{}"
+            w[0].set()
 
     def start(self):
         server_self = self
@@ -117,6 +128,8 @@ class PhoneServer(QObject):
                                       json.dumps({"app": "FreeIPTV", "name": "PC " + (platform.node() or "")}).encode())
                 if self.path == "/" or self.path.startswith("/?"):
                     self._send(200, "text/html; charset=utf-8", (WWW / "phone.html").read_bytes())
+                elif self.path == "/manage" or self.path.startswith("/manage?"):
+                    self._send(200, "text/html; charset=utf-8", (WWW / "manage.html").read_bytes())
                 elif self.path == "/backup" or self.path.startswith("/backup?"):
                     self._send(200, "text/html; charset=utf-8", (WWW / "backup.html").read_bytes())
                 elif self.path.startswith("/api/backup"):
@@ -139,6 +152,23 @@ class PhoneServer(QObject):
 
             def do_POST(self):
                 n = min(int(self.headers.get("Content-Length") or 0), 40 * 1024 * 1024)
+                if self.path.startswith("/api/pm"):
+                    # 📱 organise from the phone: hand the message to the app and wait for its answer
+                    body = self.rfile.read(n).decode("utf-8", "replace")
+                    if self._query("t") != server_self.pm_token:
+                        return self._send(403, "application/json", b'{"type":"denied"}')
+                    with server_self.pm_lock:
+                        server_self.pm_seq += 1
+                        pid = "p%d" % server_self.pm_seq
+                    w = [threading.Event(), None]
+                    server_self.pm_wait[pid] = w
+                    try:
+                        server_self.received.emit("pm", json.dumps({"id": pid, "msg": body}))
+                        if not w[0].wait(45):
+                            return self._send(504, "application/json", b'{"type":"none"}')
+                        return self._send(200, "application/json; charset=utf-8", w[1].encode("utf-8"))
+                    finally:
+                        server_self.pm_wait.pop(pid, None)
                 if self.path.startswith("/api/share"):
                     # playlists from another device – the app asks before taking them
                     server_self.received.emit("share", self.rfile.read(n).decode("utf-8", "replace"))
@@ -171,7 +201,7 @@ class PhoneServer(QObject):
         ip = local_ip()
         if not (ip and self.port):
             return ""
-        return json.dumps({"url": "http://%s:%d" % (ip, self.port), "key": self.key})
+        return json.dumps({"url": "http://%s:%d" % (ip, self.port), "key": self.key, "pm": self.pm_token})
 
     def stop(self):
         if self.httpd:
@@ -1576,6 +1606,10 @@ class Bridge(QObject):
     def setBackup(self, data):
         self.win.phone.backup_json = data
 
+    @Slot(str, str)
+    def pmReply(self, pid, text):
+        self.win.phone.pm_reply(pid, text)
+
     @Slot(int)
     def sleepTimer(self, minutes):
         self.win.set_sleep(minutes)
@@ -1599,6 +1633,7 @@ class MainWindow(QMainWindow):
         self.phone = PhoneServer()
         self.phone.start()
         self.phone.received.connect(lambda kind, j: self.js(
+            ("window.app && app.pmLocal && app.pmLocal(%s, %s)" % (json.dumps(json.loads(j)["id"]), json.dumps(j))) if kind == "pm" else
             ("window.app && app.onPhoneRestore(%s)" if kind == "restore"
              else "window.app && app.onShare && app.onShare(%s)" if kind == "share"
              else "window.app && app.onPhonePlaylist(%s)") % json.dumps(j)))
@@ -1648,6 +1683,7 @@ class MainWindow(QMainWindow):
     exit: function () { if (window.__pc) window.__pc.exit(); else window.close(); },
     stopPlayer: function () { if (window.__pc) window.__pc.stopPlayer(); },
     setBackup: function (j) { if (window.__pc) window.__pc.setBackup(j); },
+    pmReply: function (i, t) { if (window.__pc) window.__pc.pmReply(String(i), String(t)); },
     preview: function (u, x, y, w, h) { if (window.__pc) window.__pc.preview(u, x | 0, y | 0, w | 0, h | 0); },
     previewStop: function () { if (window.__pc) window.__pc.previewStop(); },
     previewShow: function (s) { if (window.__pc) window.__pc.previewShow(!!s); },

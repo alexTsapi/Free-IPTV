@@ -66,49 +66,39 @@ li.sel .ck{background:#3b82f6;border-color:#3b82f6}
 <div class="toast" id="toast"></div>
 <script>
 (function(){
-var $=function(i){return document.getElementById(i)},RELAY='https://ntfy.sh/';
+var $=function(i){return document.getElementById(i)};
 var L={el:{live:'📺 Live',movie:'🎬 Ταινίες',series:'📼 Σειρές',filter:'Φίλτρο, π.χ. GR ή sport',hint:'≡ σύρε για μετακίνηση',wait:'Σύνδεση με την TV…',hide:'🙈 Κρύψε',show:'👁 Δείξε',top:'⬆ Κορυφή',del:'🗑 Σβήσε',clear:'✕',
   cats:'{0} κατηγορίες · {1} κρυφές',chans:'{0} κανάλια · {1} κρυφά',rename:'✏ Μετονομασία',lock:'🔒 Κλείδωμα με PIN',unlock:'🔓 Ξεκλείδωμα',channels:'📋 Κανάλια ›',
   sure:'Να σβηστούν {0}; Δεν ξαναεμφανίζονται ούτε μετά από ανανέωση της λίστας.',newname:'Νέο όνομα',ctryT:'🌍 Ποιες χώρες θέλεις;',ctryN:'Οι κατηγορίες των άλλων χωρών κρύβονται (δεν σβήνονται). Όσες δεν έχουν χώρα μένουν ως έχουν.',apply:'✔ Εφαρμογή',
   noctry:'Αυτή η λίστα δεν έχει προθέματα χωρών όπως «GR |».',all:'Όλες',none:'Καμία',sent:'✔ Η TV άλλαξε',undone:'↩ Αναίρεση',nolist:'Καμία κατηγορία εδώ',loading:'Φόρτωση…',
+  lan:'Η TV δεν απαντάει. Είναι το κινητό στο ίδιο Wi-Fi με την TV και είναι ανοιχτή η εφαρμογή;',update:'Αυτός ο τρόπος σταμάτησε να δουλεύει (η δωρεάν υπηρεσία ntfy.sh δεν δέχεται πια μηνύματα από ιστοσελίδες).\nΕνημέρωσε την εφαρμογή στην TV (4.5.4 ή νεότερη) και σκάναρε το νέο QR – το κινητό πρέπει να είναι στο ίδιο Wi-Fi.',
   nopair:'Άνοιξε αυτή τη σελίδα από το QR της TV:\nThea → Λίστες → ⋯ → 📱 Οργάνωση από το κινητό.',old:'Ο browser του κινητού είναι πολύ παλιός.',offline:'Η TV δεν απαντάει. Είναι ανοιχτή η εφαρμογή;',lazy:'Οι ταινίες/σειρές μιας κατηγορίας δεν αλλάζουν σειρά (τις στέλνει ο πάροχος).',cancel:'Άκυρο'},
  de:{live:'📺 Live',movie:'🎬 Filme',series:'📼 Serien',filter:'Filter, z. B. DE oder sport',hint:'≡ ziehen zum Verschieben',wait:'Verbinde mit dem Fernseher…',hide:'🙈 Ausblenden',show:'👁 Zeigen',top:'⬆ Nach oben',del:'🗑 Löschen',clear:'✕',
   cats:'{0} Kategorien · {1} ausgeblendet',chans:'{0} Sender · {1} ausgeblendet',rename:'✏ Umbenennen',lock:'🔒 Mit PIN sperren',unlock:'🔓 Entsperren',channels:'📋 Sender ›',
   sure:'{0} löschen? Sie kommen auch nach dem Neuladen der Liste nicht zurück.',newname:'Neuer Name',ctryT:'🌍 Welche Länder willst du?',ctryN:'Kategorien anderer Länder werden ausgeblendet (nicht gelöscht). Kategorien ohne Land bleiben, wie sie sind.',apply:'✔ Übernehmen',
   noctry:'Diese Liste hat keine Länderkürzel wie «DE |».',all:'Alle',none:'Keine',sent:'✔ Fernseher geändert',undone:'↩ Rückgängig',nolist:'Hier keine Kategorie',loading:'Lädt…',
+  lan:'Der Fernseher antwortet nicht. Ist das Handy im selben WLAN wie der Fernseher und ist die App offen?',update:'Dieser Weg funktioniert nicht mehr (der kostenlose Dienst ntfy.sh nimmt keine Nachrichten von Webseiten mehr an).\nAktualisiere die App auf dem Fernseher (4.5.4 oder neuer) und scanne den neuen QR-Code – das Handy muss im selben WLAN sein.',
   nopair:'Öffne diese Seite über den QR-Code des Fernsehers:\nThea → Playlists → ⋯ → 📱 Vom Handy organisieren.',old:'Der Browser des Handys ist zu alt.',offline:'Der Fernseher antwortet nicht. Ist die App offen?',lazy:'Filme/Serien einer Kategorie lassen sich nicht umsortieren (der Anbieter schickt sie).',cancel:'Abbrechen'},
  en:{live:'📺 Live',movie:'🎬 Movies',series:'📼 Series',filter:'Filter, e.g. GR or sport',hint:'≡ drag to move',wait:'Connecting to the TV…',hide:'🙈 Hide',show:'👁 Show',top:'⬆ Top',del:'🗑 Delete',clear:'✕',
   cats:'{0} categories · {1} hidden',chans:'{0} channels · {1} hidden',rename:'✏ Rename',lock:'🔒 Lock with PIN',unlock:'🔓 Unlock',channels:'📋 Channels ›',
   sure:'Delete {0}? They do not come back, not even after the playlist is reloaded.',newname:'New name',ctryT:'🌍 Which countries do you want?',ctryN:'Categories of the other countries are hidden (not deleted). Categories without a country stay as they are.',apply:'✔ Apply',
   noctry:'This playlist has no country prefixes like «GR |».',all:'All',none:'None',sent:'✔ TV updated',undone:'↩ Undone',nolist:'No category here',loading:'Loading…',
+  lan:'The TV does not answer. Is the phone on the same Wi-Fi as the TV, and is the app open?',update:'This way stopped working (the free service ntfy.sh no longer takes messages from web pages).\nUpdate the app on the TV (4.5.4 or newer) and scan the new QR code – the phone must be on the same Wi-Fi.',
   nopair:"Open this page from the TV's QR code:\nThea → Playlists → ⋯ → 📱 Organise from the phone.",old:"The phone's browser is too old.",offline:'The TV does not answer. Is the app open?',lazy:'The films/series inside a category cannot be reordered (the provider sends them).',cancel:'Cancel'}};
-var P={};(location.hash||'').replace(/^#/,'').split('&').forEach(function(kv){var i=kv.indexOf('=');if(i>0)P[kv.slice(0,i)]=decodeURIComponent(kv.slice(i+1))});
-try{if(P.t){sessionStorage.setItem('thea_pm',JSON.stringify(P));history.replaceState(null,'',location.pathname)}else P=JSON.parse(sessionStorage.getItem('thea_pm')||'{}')}catch(e){}
+var LOCAL=/[?&]t=/.test(location.search),P={};(LOCAL?location.search.replace(/^\?/,''):(location.hash||'').replace(/^#/,'')).split('&').forEach(function(kv){var i=kv.indexOf('=');if(i>0)P[kv.slice(0,i)]=decodeURIComponent(kv.slice(i+1))});
+if(LOCAL)P.k='lan';else try{if(P.t){sessionStorage.setItem('thea_pm',JSON.stringify(P));history.replaceState(null,'',location.pathname)}else P=JSON.parse(sessionStorage.getItem('thea_pm')||'{}')}catch(e){}
 var D=L[P.l]||L[(navigator.language||'').slice(0,2)]||L.en;
 function tt(k){var s=D[k]||L.en[k]||k,a=arguments;return s.replace(/\{(\d)\}/g,function(m,i){return a[+i+1]})}
 [].forEach.call(document.querySelectorAll('[data-t]'),function(e){e.textContent=tt(e.getAttribute('data-t'))});
 [].forEach.call(document.querySelectorAll('[data-tp]'),function(e){e.placeholder=tt(e.getAttribute('data-tp'))});
 function err(t){var m=$('msg');m.textContent=t;m.style.display='block';$('empty').style.display='none'}
+if(!LOCAL&&P.t&&P.k){err(tt('update'));return}
 if(!P.t||!P.k){err(tt('nopair'));return}
-if(!(window.crypto&&crypto.subtle&&window.TextEncoder)){err(tt('old'));return}
-function b64u(u){var s='';for(var i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
-function unb64u(t){t=t.replace(/-/g,'+').replace(/_/g,'/');while(t.length%4)t+='=';var s=atob(t),u=new Uint8Array(s.length);for(var i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u}
-var KEY=unb64u(P.k),TOPIC=P.t;
-function zip(b,C,f){return new Response(new Blob([b]).stream().pipeThrough(new C(f))).arrayBuffer()}
-function lock(obj){var raw=new TextEncoder().encode(JSON.stringify(obj)),iv=crypto.getRandomValues(new Uint8Array(12)),z=typeof CompressionStream==='function'&&raw.length>600;
- return (z?zip(raw,CompressionStream,'gzip'):Promise.resolve(raw)).then(function(d){return crypto.subtle.importKey('raw',KEY,'AES-GCM',false,['encrypt']).then(function(k){return crypto.subtle.encrypt({name:'AES-GCM',iv:iv},k,d)})})
- .then(function(ct){var a=new Uint8Array(12+ct.byteLength);a.set(iv,0);a.set(new Uint8Array(ct),12);return 'fv1.'+(z?'z':'p')+'.'+b64u(a)})}
-function unlock(text){var m=/^fv1\.([zp])\.([A-Za-z0-9_-]+)$/.exec(String(text).trim());if(!m)return Promise.reject();var a=unb64u(m[2]);
- return crypto.subtle.importKey('raw',KEY,'AES-GCM',false,['decrypt']).then(function(k){return crypto.subtle.decrypt({name:'AES-GCM',iv:a.subarray(0,12)},k,a.subarray(12))})
- .then(function(d){return m[1]==='z'?zip(d,DecompressionStream,'gzip'):d}).then(function(d){return JSON.parse(new TextDecoder().decode(d))})}
-var q=Promise.resolve(),PIECE=3500,parts={};
-// big messages go in pieces (the relay would turn them into a file the browser may not be allowed to read)
-function post(t){return fetch(RELAY+TOPIC,{method:'POST',body:t}).then(function(r){if(!r.ok)throw 0})}
-function postPieces(t){if(t.length<=PIECE)return post(t);var mid=b64u(crypto.getRandomValues(new Uint8Array(6))),n=Math.ceil(t.length/PIECE),p=Promise.resolve();
- for(var i=0;i<n;i++)(function(i){p=p.then(function(){return post('fvc.'+mid+'.'+i+'.'+n+'.'+t.slice(i*PIECE,(i+1)*PIECE))})})(i);return p}
-function join(t){var m=/^fvc\.([A-Za-z0-9_-]+)\.(\d+)\.(\d+)\.(.*)$/.exec(String(t));if(!m)return t;var b=parts[m[1]]||(parts[m[1]]={n:+m[3],p:{},c:0});
- if(!(m[2] in b.p)){b.p[m[2]]=m[4];b.c++}if(b.c<b.n)return null;delete parts[m[1]];var o='';for(var i=0;i<b.n;i++)o+=b.p[i];return o}
-function send(o){o.at=Date.now();q=q.then(function(){return lock(o)}).then(postPieces)['catch'](function(){toast('⚠ '+tt('offline'))});return q}
+var TOPIC=P.t;
+// ── to the TV over the local Wi-Fi: every message gets its answer straight back ──
+var q=Promise.resolve(),fails=0;
+function send(o){o.at=Date.now();q=q.then(function(){return fetch('/api/pm?t='+encodeURIComponent(TOPIC),{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(o)})})
+ .then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(a){fails=0;onMsg(a)})['catch'](function(){if(++fails>1||S.secs)toast('⚠ '+tt('lan'));else err(tt('lan'))});return q}
 var tT;function toast(t){var e=$('toast');e.textContent=t;e.classList.add('show');clearTimeout(tT);tT=setTimeout(function(){e.classList.remove('show')},2200)}
 function vib(){try{navigator.vibrate&&navigator.vibrate(10)}catch(e){}}
 
@@ -218,24 +208,11 @@ function endDrag(){if(!DG)return;var d=DG;DG=null;var l=rows(),r=l[d.from],kids=
 document.addEventListener('pointerup',endDrag);document.addEventListener('pointercancel',endDrag);
 
 // ── messages from the TV ──
-var seen={};
 function onMsg(o){if(!o||!o.type||o.type==='hello'||o.type==='ops'||o.type==='getch'||o.type==='undo')return;$('dot').className='dot on';$('msg').style.display='none';
  if(o.type==='cats'){S.secs=o.secs;S.pl=o.pl;if(S.view&&!o.secs)return;render()}
  else if(o.type==='chans'&&S.view&&o.g===S.view.id){S.chans=o.list;S.view.lazy=!!o.lazy;render();if(o.lazy)toast(tt('lazy'))}}
-var T0=Math.floor(Date.now()/1000)-10;
-function take(m){if(!m||m.event!=='message'||seen[m.id])return;seen[m.id]=1;
- (m.attachment&&m.attachment.url?fetch(m.attachment.url).then(function(r){return r.text()}):Promise.resolve(m.message||'')).then(function(t){var w=join(t);return w==null?null:unlock(w)}).then(function(o){if(o)onMsg(o)},function(){})}
-function listen(){if(!window.EventSource)return;var es=new EventSource(RELAY+TOPIC+'/sse?since='+T0);
- es.onmessage=function(ev){try{var m=JSON.parse(ev.data);if(m&&m.event==='message')sseOk=true;take(m)}catch(e){}};
- es.onerror=function(){if(es.readyState===2)setTimeout(listen,4000)}}
-// polling as well: some phones / networks hold the live stream back
-function poll(){fetch(RELAY+TOPIC+'/json?poll=1&since='+T0).then(function(r){return r.text()}).then(function(t){t.split('\n').forEach(function(l){try{take(JSON.parse(l))}catch(e){}})})['catch'](function(){})}
-// (only while the live stream has not delivered anything: the relay allows a request every few seconds)
-var sseOk=false,pT=setInterval(function(){if(sseOk||Date.now()-T0*1000>240000){clearInterval(pT);return}poll()},4500);
-listen();
 setTimeout(function(){send({type:'hello'})},600);
-var hi=setInterval(function(){if(S.secs){clearInterval(hi);return}send({type:'hello'})},6000);
-setTimeout(function(){if(!S.secs)err(tt('offline'))},25000);
+var hi=setInterval(function(){if(S.secs){clearInterval(hi);return}send({type:'hello'})},5000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden&&!S.view)send({type:'hello'})});
 render();
 })();

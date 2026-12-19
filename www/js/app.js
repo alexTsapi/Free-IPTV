@@ -30,10 +30,12 @@
   var CHUNK = /Android|Tizen|Web0S|webOS/i.test(navigator.userAgent) ? 60 : 120, RECENT_LIMIT = 60, SEARCH_LIMIT = 1000;
   var BACK_KEYS = [8, 27, 10009, 461], CH_UP = [33, 427], CH_DOWN = [34, 428];
   // ⚠ raise this with every new APK (same as versionName in android/app/build.gradle) – shown top right
-  var APP_VERSION = '4.5.3';
+  var APP_VERSION = '4.5.4';
   var APP_AUTHOR = 'Alexandros Tsapournias';
   /** 📰 What's new – newest first. Every line is English and is translated through i18n.js */
   var CHANGES = [
+    { v: '4.5.4', d: '19.12.2026', items: [
+      '🔧 «📱 Organise from the phone» works again: the phone now talks to the TV over your home Wi-Fi (ntfy.sh stopped taking messages from web pages). Faster, and no outside service at all'] },
     { v: '4.5.3', d: '19.12.2026', items: [
       '🔧 Fixed: «📱 Organise from the phone» stayed at «The TV does not answer» with big playlists – the list now goes to the phone in small pieces'] },
     { v: '4.5.2', d: '19.12.2026', items: [
@@ -4522,15 +4524,18 @@
   }
   function pmOpen() {
     if (!S.data) return;
-    if (!cryptoOK() || !window.EventSource) { modal({ title: T('📱 Organise from the phone'), text: T('This TV cannot do it (its browser is too old).') }); return; }
-    if (!S.unlocked && S.data.groups.some(function (g) { return g.locked; })) { askPin().then(function (ok) { if (ok) { S.unlocked = true; pmOpen(); } }); return; }
-    if (!PM.t || Date.now() - PM.made > 6 * 3600000) {
-      PM.key = randBytes(16); PM.k64 = b64u(PM.key); PM.t = 'fiptvm_' + b64u(randBytes(15)); PM.made = Date.now(); PM.seen = {}; PM.ids = []; PM.parts = {};
+    // the phone talks to the app's own little web server over the home Wi-Fi
+    // (ntfy.sh stopped taking messages from web pages on 17.12.2026, so the old way over the internet no longer works)
+    var lan = lanInfo();
+    if (!lan || !lan.pm || !lan.url) {
+      modal({ title: T('📱 Organise from the phone'), text: window.AndroidApp ? T('The TV is not on a Wi-Fi / home network right now. Connect it and try again.') : T('Only the Android TV / Fire TV / Android box and PC versions can do this (Samsung and LG apps cannot run the little web server it needs).') });
+      return;
     }
-    pmListen();
-    var link = MANAGE_PAGE + '#t=' + PM.t + '&k=' + PM.k64 + '&l=' + I18N.lang(), qr = '';
+    if (!S.unlocked && S.data.groups.some(function (g) { return g.locked; })) { askPin().then(function (ok) { if (ok) { S.unlocked = true; pmOpen(); } }); return; }
+    if (!PM.made) { PM.made = Date.now(); PM.ids = []; }
+    var link = lan.url + '/manage?t=' + lan.pm + '&l=' + I18N.lang(), qr = '';
     try { var q = qrcode(0, 'M'); q.addData(link); q.make(); qr = q.createSvgTag({ cellSize: 4, margin: 1, scalable: true }); } catch (e) { }
-    modal({ title: T('📱 Organise from the phone'), html: '<div class="rc-qr">' + qr + '</div><p class="rc-t">' + esc(T('Scan with the phone camera. Drag categories into order, hide, delete, rename and lock them – the TV changes at once. Works from any network.')) + '</p>',
+    modal({ title: T('📱 Organise from the phone'), html: '<div class="rc-qr">' + qr + '</div><p class="rc-t">' + esc(T('Scan with the phone camera. Drag categories into order, hide, delete, rename and lock them – the TV changes at once. The phone must be on the same Wi-Fi as the TV.')) + '</p><p class="rc-t" style="opacity:.7">' + esc(lan.url.replace(/^http:\/\//, '')) + '</p>',
       buttons: [{ label: T('OK'), value: '', primary: true }] });
   }
   function pmListen() {
@@ -4550,29 +4555,39 @@
     es.onerror = function () { if (es.readyState === 2) { PM.es = null; setTimeout(function () { if (PM.t && Date.now() - PM.made < 6 * 3600000) pmListen(); }, 15000); } };
     PM.es = es;
   }
+  /** 📱 a message from the phone page over the local Wi-Fi (the app's own little web server) – it waits for the answer */
+  function pmLocal(id, env) {
+    var done = false, e = {}, o = null;
+    function answer(obj) { if (done) return; done = true; try { AndroidApp.pmReply(id, JSON.stringify(obj || {})); } catch (x) { dlog('pm reply ' + (x && x.message)); } }
+    try { e = JSON.parse(env); o = JSON.parse(e.msg); } catch (x) { answer({ type: 'none' }); return; }
+    if (!S.data) { answer({ type: 'none' }); return; }
+    try { pmHandle(o, answer); } catch (x) { dlog('pm local ' + (x && x.message)); }
+    if (!done && o.type !== 'getch') answer(pmCats());
+  }
   function pmTake(m) {
     if (!m || m.event !== 'message' || PM.seen[m.id]) return;
     PM.seen[m.id] = 1;
     relayBody(m).then(function (txt) { var whole = joinPieces(PM.parts, txt); return whole == null ? null : unlockData(PM.key, whole); }).then(function (o) { if (o) pmHandle(o); }, function () { });
   }
-  function pmHandle(o) {
+  function pmHandle(o, out) {
+    out = out || pmSend;
     if (!o || !o.type || !S.data || o.type === 'cats' || o.type === 'chans' || o.type === 'done') return;
-    if (o.type === 'hello') { if (Date.now() - (PM.helloAt || 0) < 3000) return; PM.helloAt = Date.now(); if (modalOpen() && $('m-title').textContent === T('📱 Organise from the phone')) closeModal(null); toast(T('📱 Phone connected – organise the playlist there')); pmSend(pmCats()); return; }
+    if (o.type === 'hello') { var again = Date.now() - (PM.helloAt || 0) < 3000; PM.helloAt = Date.now(); if (again) { out(pmCats()); return; } if (modalOpen() && $('m-title').textContent === T('📱 Organise from the phone')) closeModal(null); toast(T('📱 Phone connected – organise the playlist there')); out(pmCats()); return; }
     if (o.type === 'getch') {
-      var g = pmFind(o.g); if (!g) return;
+      var g = pmFind(o.g); if (!g) { out({ type: 'chans', g: o.g, err: 1, list: [] }); return; }
       (g.lazy && !g.fetched ? loadLazy(g) : Promise.resolve()).then(function () {
-        pmSend({ type: 'chans', g: o.g, lazy: !!g.lazy, list: g.channels.map(function (c) { return [c.key, c.name, c.hidden ? 1 : 0]; }) });
-      }, function () { pmSend({ type: 'chans', g: o.g, err: 1, list: [] }); });
+        out({ type: 'chans', g: o.g, lazy: !!g.lazy, list: g.channels.map(function (c) { return [c.key, c.name, c.hidden ? 1 : 0]; }) });
+      }, function () { out({ type: 'chans', g: o.g, err: 1, list: [] }); });
       return;
     }
-    if (o.type === 'undo') { var ok = pmUndo(); pmSend(pmCats()); toast(ok ? T('↩ Undone') : T('Nothing to undo')); return; }
+    if (o.type === 'undo') { var ok = pmUndo(); out(pmCats()); toast(ok ? T('↩ Undone') : T('Nothing to undo')); return; }
     if (o.type === 'ops' && o.ops && o.ops.length) {
       pmSnapshot();
       var n = 0;
       o.ops.forEach(function (op) { try { if (pmOp(op)) n++; } catch (e) { dlog('pm op ' + (e && e.message)); } });
       rebuild(); saveAll(true); refreshAfterOrganise();
       toast(T('📱 {0} changes from the phone', n));
-      pmSend(o.ch ? { type: 'done', id: o.id, undo: PM.undo.length } : pmCats());
+      out(o.ch ? { type: 'done', id: o.id, undo: PM.undo.length } : pmCats());
     }
   }
   function pmOp(op) {
@@ -5159,6 +5174,7 @@
       if (!android) { try { Player.stop(); } catch (e) { /* */ } closePlayer(); }
       modal({ title: T('🌙 Sleep timer'), text: T('Playback was stopped. Good night!') });
     },
+    pmLocal: function (id, env) { pmLocal(id, env); },
     onPhonePlaylist: function (json) {
       var it; try { it = JSON.parse(json); } catch (e) { return; }
       if (it && it.source && (it.source.type === 'xtream' || it.source.type === 'm3u')) receivePlaylists([it]);

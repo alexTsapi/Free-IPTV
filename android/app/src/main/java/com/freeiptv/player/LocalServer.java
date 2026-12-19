@@ -35,6 +35,15 @@ public class LocalServer {
     private final String key;
     /** random part of the 📺 cast address – only the TV we cast to gets it */
     private final String castToken = Long.toHexString(new SecureRandom().nextLong() & Long.MAX_VALUE);
+    /** 📱 organise from the phone: long random part of the QR address (the 4 digits are too short for changes) */
+    private final String pmToken = Long.toHexString(new SecureRandom().nextLong() & Long.MAX_VALUE) + Long.toHexString(new SecureRandom().nextLong() & Long.MAX_VALUE);
+    private final java.util.concurrent.ConcurrentHashMap<String, java.util.concurrent.ArrayBlockingQueue<String>> pmWait = new java.util.concurrent.ConcurrentHashMap<>();
+    private final java.util.concurrent.atomic.AtomicLong pmSeq = new java.util.concurrent.atomic.AtomicLong();
+    /** the app's answer to one message from the phone page */
+    public void pmReply(String id, String text) {
+        java.util.concurrent.ArrayBlockingQueue<String> q = pmWait.get(id);
+        if (q != null) q.offer(text == null ? "{}" : text);
+    }
     private ServerSocket server;
     private int port = -1;
     private volatile boolean running;
@@ -74,7 +83,7 @@ public class LocalServer {
     public String info() {
         String ip = localIp();
         if (ip == null || port < 0) return "";
-        return "{\"url\":\"http://" + ip + ":" + port + "\",\"key\":\"" + key + "\"}";
+        return "{\"url\":\"http://" + ip + ":" + port + "\",\"key\":\"" + key + "\",\"pm\":\"" + pmToken + "\"}";
     }
 
     private static String localIp() {
@@ -149,6 +158,23 @@ public class LocalServer {
                 send(out, 200, "application/json", "{\"ok\":true}".getBytes(StandardCharsets.UTF_8));
             } else if (method.equals("GET") && (path.equals("/") || path.startsWith("/?"))) {
                 send(out, 200, "text/html; charset=utf-8", readAsset("www/phone.html"));
+            } else if (method.equals("GET") && (path.equals("/manage") || path.startsWith("/manage?"))) {
+                send(out, 200, "text/html; charset=utf-8", readAsset("www/manage.html"));
+            } else if (method.equals("POST") && path.startsWith("/api/pm")) {
+                // 📱 organise from the phone: hand the message to the app and wait for its answer
+                if (!pmToken.equals(query(path, "t"))) { send(out, 403, "application/json", "{\"type\":\"denied\"}".getBytes(StandardCharsets.UTF_8)); s.close(); return; }
+                String id = "p" + pmSeq.incrementAndGet();
+                java.util.concurrent.ArrayBlockingQueue<String> q = new java.util.concurrent.ArrayBlockingQueue<>(1);
+                pmWait.put(id, q);
+                try {
+                    org.json.JSONObject env = new org.json.JSONObject();
+                    env.put("id", id);
+                    env.put("msg", new String(body, 0, off, StandardCharsets.UTF_8));
+                    listener.onMessage("pm", env.toString());
+                    String ans = q.poll(45, java.util.concurrent.TimeUnit.SECONDS);
+                    if (ans == null) send(out, 504, "application/json", "{\"type\":\"none\"}".getBytes(StandardCharsets.UTF_8));
+                    else send(out, 200, "application/json; charset=utf-8", ans.getBytes(StandardCharsets.UTF_8));
+                } finally { pmWait.remove(id); }
             } else if (method.equals("GET") && (path.equals("/backup") || path.startsWith("/backup?"))) {
                 send(out, 200, "text/html; charset=utf-8", readAsset("www/backup.html"));
             } else if (method.equals("GET") && path.startsWith("/api/backup")) {
@@ -325,7 +351,7 @@ public class LocalServer {
     }
 
     private static void send(OutputStream out, int code, String type, byte[] data) throws Exception {
-        String status = code == 200 ? "OK" : code == 204 ? "No Content" : code == 403 ? "Forbidden" : "Not Found";
+        String status = code == 200 ? "OK" : code == 204 ? "No Content" : code == 403 ? "Forbidden" : code == 504 ? "Gateway Timeout" : "Not Found";
         String h = "HTTP/1.1 " + code + " " + status + "\r\nContent-Type: " + type + "\r\nContent-Length: " + data.length
                 + "\r\nAccess-Control-Allow-Origin: *\r\nAccess-Control-Allow-Methods: GET, POST, OPTIONS"
                 + "\r\nAccess-Control-Allow-Headers: Content-Type, Range, *\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n";

@@ -85,7 +85,7 @@ public class MainActivity extends Activity {
         // phone → TV over the local Wi-Fi (QR code on the Playlists screen)
         localServer = new LocalServer(this, (type, json) -> runOnUiThread(() -> js(
                 (type.equals("restore") ? "window.app && app.onPhoneRestore(" : type.equals("share") ? "window.app && app.onShare && app.onShare("
-                        : "window.app && app.onPhonePlaylist(")
+                        : type.equals("pm") ? "window.app && app.pmLocal && app.pmLocal(" : "window.app && app.onPhonePlaylist(")
                         + JSONObject.quote(json) + ")")));
         localServer.start();
 
@@ -626,6 +626,8 @@ public class MainActivity extends Activity {
         /** current backup (JSON) – the phone can download it from the backup page */
         @JavascriptInterface
         public void setBackup(String json) { if (localServer != null) localServer.setBackup(json); }
+        @JavascriptInterface
+        public void pmReply(String id, String text) { if (localServer != null) localServer.pmReply(id, text); }
 
         /** sleep timer: close the player after N minutes (0 = off) */
         @JavascriptInterface
