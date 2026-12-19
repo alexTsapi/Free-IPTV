@@ -65,7 +65,7 @@ hold = ☰ menu · two fingers = ↩ back</span><span class="arrow" id="tpa"></s
 <div class="row"><button data-k="voldown">🔉</button><button data-k="mute">🔇</button><button data-k="volup">🔊</button></div>
 <div class="row c4"><button class="k-red" data-k="red">●</button><button class="k-green" data-k="green">●</button><button class="k-yellow" data-k="yellow">●</button><button class="k-blue" data-k="blue">●</button></div>
 <div class="search"><input id="q" type="search" enterkeyhint="search" autocomplete="off" data-tp="search" placeholder="Search movies, series, channels"><button id="go">🔍</button></div>
-<div class="row"><button data-a="live" data-t="live">📺 Live</button><button data-a="guide" data-t="guide">📅 Guide</button><button data-a="radar">📡 Radar</button></div>
+<div class="row"><button data-a="live" data-t="live">📺 Live</button><button data-a="guide" data-t="guide">📅 Guide</button><button data-a="search" data-t="srch">🔍 Search</button></div>
 <details><summary data-t="numbers">Number keys</summary><div class="nums">
 <button data-k="n1">1</button><button data-k="n2">2</button><button data-k="n3">3</button><button data-k="n4">4</button><button data-k="n5">5</button>
 <button data-k="n6">6</button><button data-k="n7">7</button><button data-k="n8">8</button><button data-k="n9">9</button><button data-k="n0">0</button></div></details>
@@ -74,9 +74,9 @@ hold = ☰ menu · two fingers = ↩ back</span><span class="arrow" id="tpa"></s
 <script>
 (function(){
 var $=function(i){return document.getElementById(i)},RELAY='https://free-iptv.tsapournias-alex.workers.dev/';
-var L={el:{btns:'🎮 Κουμπιά',tpad:'🖐 Touchpad',tph:'Σύρε = ▲▼◀▶ · άγγιγμα = OK\nκράτα = ☰ μενού · δύο δάχτυλα = ↩ πίσω',wait:'σύνδεση…',on:'συνδέθηκε',off:'χωρίς σύνδεση',hint:'Πάτα ένα κουμπί – η TV απαντάει εδώ.',back:'↩ Πίσω',home:'🏠 Αρχική',search:'Ταινίες, σειρές, κανάλια',live:'📺 Live',guide:'📅 Οδηγός',numbers:'Αριθμοί',
+var L={el:{srch:'🔍 Αναζήτηση',btns:'🎮 Κουμπιά',tpad:'🖐 Touchpad',tph:'Σύρε = ▲▼◀▶ · άγγιγμα = OK\nκράτα = ☰ μενού · δύο δάχτυλα = ↩ πίσω',wait:'σύνδεση…',on:'συνδέθηκε',off:'χωρίς σύνδεση',hint:'Πάτα ένα κουμπί – η TV απαντάει εδώ.',back:'↩ Πίσω',home:'🏠 Αρχική',search:'Ταινίες, σειρές, κανάλια',live:'📺 Live',guide:'📅 Οδηγός',numbers:'Αριθμοί',
   f:'🔒 Κρυπτογραφείται σε αυτό το κινητό – μόνο η TV σου το διαβάζει. Συμβουλή: πρόσθεσε τη σελίδα στην αρχική οθόνη.',now:'Παίζει:',scr:'Οθόνη:',nopair:'Αυτή η σελίδα ανοίγει από το QR της TV:\nThea → ⚙ Ρυθμίσεις → Γενικά → 📱 Κινητό ως τηλεχειριστήριο.',old:'Ο browser του κινητού είναι πολύ παλιός.'},
- de:{btns:'🎮 Tasten',tpad:'🖐 Touchpad',tph:'Wischen = ▲▼◀▶ · Tippen = OK\nHalten = ☰ Menü · zwei Finger = ↩ zurück',wait:'verbinde…',on:'verbunden',off:'keine Verbindung',hint:'Drück eine Taste – der Fernseher antwortet hier.',back:'↩ Zurück',home:'🏠 Start',search:'Filme, Serien, Sender',live:'📺 Live',guide:'📅 Guide',numbers:'Zifferntasten',
+ de:{srch:'🔍 Suche',btns:'🎮 Tasten',tpad:'🖐 Touchpad',tph:'Wischen = ▲▼◀▶ · Tippen = OK\nHalten = ☰ Menü · zwei Finger = ↩ zurück',wait:'verbinde…',on:'verbunden',off:'keine Verbindung',hint:'Drück eine Taste – der Fernseher antwortet hier.',back:'↩ Zurück',home:'🏠 Start',search:'Filme, Serien, Sender',live:'📺 Live',guide:'📅 Guide',numbers:'Zifferntasten',
   f:'🔒 Auf diesem Handy verschlüsselt – nur dein Fernseher kann es lesen. Tipp: Seite zum Startbildschirm hinzufügen.',now:'Läuft:',scr:'Bildschirm:',nopair:'Diese Seite öffnet sich über den QR-Code des Fernsehers:\nThea → ⚙ Einstellungen → Allgemein → 📱 Handy als Fernbedienung.',old:'Der Browser des Handys ist zu alt.'},
  en:{btns:'🎮 Buttons',tpad:'🖐 Touchpad',tph:'Swipe = ▲▼◀▶ · tap = OK\nhold = ☰ menu · two fingers = ↩ back',wait:'connecting…',on:'connected',off:'not connected',now:'Playing:',scr:'Screen:',nopair:"Open this page from the TV's QR code:\nThea → ⚙ Settings → General → 📱 Phone as remote.",old:"The phone's browser is too old."}};
 var P={};(location.hash||'').replace(/^#/,'').split('&').forEach(function(kv){var i=kv.indexOf('=');if(i>0)P[kv.slice(0,i)]=decodeURIComponent(kv.slice(i+1))});

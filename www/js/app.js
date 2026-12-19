@@ -30,18 +30,22 @@
   var CHUNK = /Android|Tizen|Web0S|webOS/i.test(navigator.userAgent) ? 60 : 120, RECENT_LIMIT = 60, SEARCH_LIMIT = 1000;
   var BACK_KEYS = [8, 27, 10009, 461], CH_UP = [33, 427], CH_DOWN = [34, 428];
   // ⚠ raise this with every new APK (same as versionName in android/app/build.gradle) – shown top right
-  var APP_VERSION = '4.5.6';
+  var APP_VERSION = '5.0';
   var APP_AUTHOR = 'Alexandros Tsapournias';
   /** 📰 What's new – newest first. Every line is English and is translated through i18n.js */
   var CHANGES = [
+    { v: '5.0', d: '20.12.2026', items: [
+      '⚡ 5.0 – lighter and faster: the app starts quicker (the web players load only when they are needed), fewer things run in the background and the connection check before playing is quicker',
+      '🎬 A new film or series on the home screen now opens exactly that title – not the first one of its category',
+      '🗂 Manage on the TV with the remote: ⋯ on a row – ▲▼ move, to the top / bottom / a position, rename, lock, delete – and ↩ Undo',
+      '🎨 Tidier button bars and shorter Greek texts, so nothing is cut off',
+      '🧹 Removed what was rarely used: My teams, new-episode messages, screen saver, Google Cast, Zima subtitles and Radar'] },
     { v: '4.5.6', d: '20.12.2026', items: [
       '📱 Organise from the phone, easier with the finger: swipe a row = hide / show, hold a row = its menu, position numbers, «To the bottom», «To position…» and «📌 Move…» (tap the place – also for several at once)',
       '📺 Manage on the TV can now do the same with the remote: ⋯ on a row (or the INFO key) – move with ▲▼, to the top / bottom / a position, rename, lock, delete – and ↩ Undo',
       '🖐 Phone remote: new Touchpad – swipe for the arrows, tap = OK, hold = menu, two fingers = back'] },
     { v: '4.5.5', d: '20.12.2026', items: [
       '🔧 Phone as remote, organise from the phone and sending a playlist from another network work again – from any network. Thea now has its own small relay (ntfy.sh stopped taking messages from web pages)'] },
-    { v: '4.5.4', d: '19.12.2026', items: [
-      '🔧 «📱 Organise from the phone» works again: the phone now talks to the TV over your home Wi-Fi (ntfy.sh stopped taking messages from web pages). Faster, and no outside service at all'] },
     { v: '4.5.3', d: '19.12.2026', items: [
       '🔧 Fixed: «📱 Organise from the phone» stayed at «The TV does not answer» with big playlists – the list now goes to the phone in small pieces'] },
     { v: '4.5.2', d: '19.12.2026', items: [
@@ -56,95 +60,9 @@
     { v: '4.5', d: '16.12.2026', items: [
       '📱 Phone as remote: the phone becomes a remote – arrows, OK, channels, volume and search with the phone keyboard, from any network (⚙ Settings → General)',
       '⬇ Download films and episodes (Android) and watch them without internet – also a whole season at once',
-      '📡 Radar in Live TV: what started a little while ago and what starts in the next 2 hours on all your channels, by kind',
       '🕒 Playlists → ⋯ → TV guide time: move a guide that is in the wrong time zone',
       '🌙 «Sound only» in the player for music channels and radio: the picture goes off, the sound goes on',
-      '🎨 Settings → Player → Colour buttons: choose what red, green, yellow and blue do'] },
-    { v: '4.4', d: '12.12.2026', items: [
-      '✨ New modern look: the picture of the film fills the top of the screen, round buttons, coloured cards, new line icons and new fonts',
-      '🎨 Settings → Look → Colour: choose the main colour (blue, violet, teal, green, orange, pink, red)',
-      '⚙ Settings, TV guide, lists and the player got the same new style'] },
-    { v: '4.3', d: '12.12.2026', items: [
-      '🔌 Before playing, Thea checks whether your account is already playing on another device (connection limit) and tells you, instead of a black screen',
-      '🧠 A channel that only worked in the other format or from a backup source starts that way the next time – faster',
-      '⚡ A channel that does not start at all goes to the backup source after 9 seconds (was 20)',
-      '📜 Playlists → ⋯ → Changes: what the provider added or removed at each refresh'] },
-    { v: '4.2', d: '10.12.2026', items: [
-      '🌐 Settings → Subtitles: choose the languages for the subtitle search – only these are searched, the first one is preferred',
-      '🕵 Own User-Agent per playlist (Playlists → ⋯), for providers that ask for one',
-      '⌨ PC: Ctrl+K, Ctrl+F or / opens the search',
-      '💻 Windows installer and Linux package (.deb) – Thea runs on Android, Fire TV, Samsung, LG, Windows and Linux'] },
-    { v: '4.1', d: '09.12.2026', items: [
-      '💬 More sites for subtitles: now also OpenSubtitles (the biggest, many Greek ones) and YIFY (films) – no account needed'] },
-    { v: '4.0', d: '09.12.2026', items: [
-      '🎨 New look 4.0 for every TV, Fire TV and Android box (Xiaomi, Lenovo …): a big spotlight on top shows the film, series or channel you are on, with its story and picture',
-      '🆕 «New movies» and «New series» with big posters right on the start screen – also for big lists, the newest categories are fetched in the background',
-      '⚡ Light and fast: no heavy effects, pictures load only when they are needed (the classic look stays in Settings → Look)'] },
-    { v: '3.6', d: '09.12.2026', items: [
-      '💬 The subtitle search shows what it is doing: which name it searches, on which site, and what each site found (✔ / ✕ / ⚠ no answer)'] },
-    { v: '3.5', d: '09.12.2026', items: [
-      '🧭 Movies & series with the remote: ▶ from the categories goes to the films, ▲ from the top goes to 🔍 search, ▼ back to the films, the film page never jumps to the top bar',
-      '🔍 OK on the search box opens the search with the on-screen keyboard',
-      '🎬 OK on a film opens its page first (Play, Favorite, Trailer, Subtitles) – it no longer starts playing by itself'] },
-    { v: '3.4', d: '09.12.2026', items: [
-      '🔊 «Soundbar» button in the player bar: Dolby to the soundbar on / off right there – the choice is kept',
-      '🧭 Easier with the remote: ▼ from a row of buttons goes down at once (no walking through every tab), the settings tabs open as you move over them'] },
-    { v: '3.3', d: '08.12.2026', items: [
-      '🗣 Zima subtitles: every person gets their own line, a quick exchange is shown with «-» like in real subtitles',
-      '🗣 When the Zima already has Greek subtitles for a film, they switch on by themselves',
-      '🗣 Better translation on the Zima (bigger translation model)'] },
-    { v: '3.2', d: '08.12.2026', items: [
-      '🗣 Closing the film also stops the Zima subtitles (except «Prepare Greek subtitles», which goes on)',
-      '⬆ Faster updates: each device downloads only its own, smaller version'] },
-    { v: '3.1', d: '08.12.2026', items: [
-      '🗣 Greek subtitles from your own Zima home server: it listens to the film and translates it with AI – at home, no account (Settings → Subtitles)'] },
-    { v: '3.0', d: '08.12.2026', items: [
-      '🔍 New search: a keyboard on the screen for the remote, results while you type, in ALL categories of movies and series at once',
-      '🔍 Greek without accents works: «ταινια» finds «Ταινία»'] },
-    { v: '2.9', d: '08.12.2026', items: [
-      '🔧 Fire TV: a channel that did not open could close the whole app. Dolby passthrough and frame-rate switching are now off by default (⚙ Settings → Player to turn on)',
-      '🛟 If the player ever closes the app, the next start switches those extras off by itself'] },
-    { v: '2.8', d: '08.12.2026', items: [
-      '🔧 Fixed: the app closed by itself when another device used the same IPTV account. Now only the video stops – and only if something was playing'] },
-    { v: '2.7', d: '08.12.2026', items: [
-      '🪶 New: choose the look in ⚙ Settings → Look: «Modern» or «Classic» (light, like before 2.0). Fire TV starts with Classic'] },
-    { v: '2.6', d: '08.12.2026', items: [
-      '🔧 Fixed: black screen and frozen remote on Fire TV after leaving the app with the Home button',
-      '➖ «Same on all my TVs» removed – it made TV sticks slow. Every TV keeps its own favorites and «Continue watching» again'] },
-    { v: '2.5', d: '08.12.2026', items: [
-      '📺 New: one device at a time – when the IPTV account opens on another TV, this one stops and closes by itself'] },
-    { v: '2.4', d: '08.12.2026', items: [
-      '🔧 Fixed: TVs with «Same on all my TVs» kept sending to each other every minute – the app froze on Fire TV and tablets',
-      '⏹ Exit now really closes the app: no video, no checks in the background (important with one IPTV connection)',
-      '⚡ Lighter on Fire TV sticks and boxes'] },
-    { v: '2.3', d: '07.12.2026', items: [
-      '🔗 New: «Same on all my TVs» – continue watching, favorites, my list and playlists shared between your TVs with one home code',
-      '👁 New name and icon: Thea (θέα – «view» in ancient Greek)'] },
-    { v: '2.2', d: '06.12.2026', items: [
-      '📰 New: this «What\'s new» window after every update, and «About» in the settings'] },
-    { v: '2.1', d: '06.12.2026', items: [
-      '🧹 «Continue watching»: new «Clean up» button – remove one by one or everything',
-      '✓ «Finished – remove» button on the big card at the top',
-      '✕ on every card on phones, tablets and PC',
-      '🔧 Fixed: films stopped during the credits no longer stay in «Continue watching»'] },
-    { v: '2.0', d: '06.12.2026', items: [
-      '🏠 New home like Netflix: big card at the top and rows (your channels, my teams, my list, new films and series)',
-      '☰ Menu on the left on TVs, bar at the bottom on phones',
-      '📺 Channel list over the picture: press OK while watching Live TV – logo, what is on now and next',
-      '🎬 Films and series fill the screen with a big picture, season tabs and episode cards',
-      '👆 Phone gestures in the player: brightness, volume, ±10 s, change channel, pinch to fill the screen',
-      '📱 Tablets: list and details side by side',
-      '⚙ Settings in tabs',
-      '👋 Welcome steps on the first start',
-      '👤 Profiles with a face and their own PIN, favorites and «Continue watching»'] },
-    { v: '1.x', d: '', items: [
-      '📡 Google Cast and screen mirroring from phones and tablets to the TV',
-      '⚽ My teams: finds the matches of your teams in the channels',
-      '🔖 My list, 🆕 new episodes and 🎞 trailers',
-      '📅 Full TV guide (also XMLTV), 🎞 frame rate matching and Dolby passthrough',
-      '⏭ Series continue by themselves to the next episode and season',
-      '🇬🇷 Dubbed films are recognised – no subtitle search needed',
-      '🏠 Android TV home screen channels'] }
+      '🎨 Settings → Player → Colour buttons: choose what red, green, yellow and blue do'] }
   ];
   var ZAP_WINDOW = 200;
   // in-app update: GitHub releases of this repository (the build publishes the APK there)
@@ -186,7 +104,7 @@
   // Two records per playlist: 'pl_<id>' = the (big) channel list, 'st_<id>' = small state.
   // Changing channel / favorites only writes the small one – important for speed on TV boxes.
   var saveT, saveAllT;
-  function stateOf(d) { pruneVod(d); return { favorites: d.favorites, recent: d.recent, positions: d.positions, removed: d.removed || null, vod: d.vod || null, watched: d.watched || null, cw: d.cw || null, visit: d.visit || null, wl: d.wl || null, epn: d.epn || null, cwDel: d.cwDel || null, _mt: d._mt || null }; }
+  function stateOf(d) { pruneVod(d); return { favorites: d.favorites, recent: d.recent, positions: d.positions, removed: d.removed || null, vod: d.vod || null, watched: d.watched || null, cw: d.cw || null, visit: d.visit || null, wl: d.wl || null, cwDel: d.cwDel || null, _mt: d._mt || null }; }
   // Movies / series of on-demand categories are not stored – only the ones in favorites / recently watched (small).
   function pruneVod(d) {
     if (!d.vod) return;
@@ -212,7 +130,7 @@
     });
   }
   // 2.0 · every profile has its own favorites, continue watching, my list, watched … (the main profile keeps the old record)
-  var PERSONAL = ['favorites', 'recent', 'positions', 'vod', 'watched', 'cw', 'wl', 'epn', 'cwDel', '_mt'];
+  var PERSONAL = ['favorites', 'recent', 'positions', 'vod', 'watched', 'cw', 'wl', 'cwDel', '_mt'];
   function personalKey(id) { var p = curProfile(), ps = profiles(); return p && ps.length && p.id !== ps[0].id ? 'st_' + id + '~' + p.id : null; }
   function applyPersonal(data, pst) {
     var e = emptyData();
@@ -224,7 +142,6 @@
     if (!id || !data) return;
     var pk = personalKey(id);
     var go = function () {
-      if (syncMark(data)) syncSoon();
       if (!pk) { Core.store.set('st_' + id, stateOf(data)); return; }
       var all = stateOf(data), mine = {};
       PERSONAL.forEach(function (k) { mine[k] = all[k]; });
@@ -248,12 +165,11 @@
     return Promise.all([Core.store.get('pl_' + id), Core.store.get('st_' + id), pk ? Core.store.get(pk) : null]).then(function (r) {
       var d = r[0], st = r[1], data = emptyData();
       if (d) for (var k in d) if (d.hasOwnProperty(k)) data[k] = d[k];          // older versions kept everything here
-      if (st) ['favorites', 'recent', 'positions', 'removed', 'vod', 'watched', 'cw', 'visit', 'wl', 'epn', 'cwDel', '_mt'].forEach(function (k) { if (st[k]) data[k] = st[k]; });
+      if (st) ['favorites', 'recent', 'positions', 'removed', 'vod', 'watched', 'cw', 'visit', 'wl', 'cwDel', '_mt'].forEach(function (k) { if (st[k]) data[k] = st[k]; });
       if (pk) applyPersonal(data, r[2]);
       data.groups.forEach(function (g) { if (!g.section) g.section = 'live'; if (g.locked == null) g.locked = false; if (g.lazy) g.channels = []; });
       lazyLoaded = [];
       S.data = data;
-      syncBase(data);
       // 🆕 "new" = added since the last time the app was opened (and always the last 3 days)
       var now = Math.floor(Date.now() / 1000), last = (data.visit && data.visit.last) || 0;
       S.newSince = Math.min(last || now, now - 3 * 86400);
@@ -605,7 +521,6 @@
   }
 
   function renderHome() {
-    if (typeof SY !== 'undefined') SY.homeDirty = false;
     renderSub();
     renderUpdateBtn();
     var item = activeItem(), counts = { live: 0, movie: 0, series: 0 };
@@ -1119,20 +1034,21 @@
     var r = rxInit();
     return SEND_PAGE + '#t=' + r.topic + '&k=' + r.k64 + '&l=' + I18N.lang();
   }
-  function rxPoll() {
-    var r = RX;
-    if (!r || r.busy || !cryptoOK()) return;
-    r.busy = true;
-    relayPoll(r.topic, r.since).then(function (list) {
-      return list.reduce(function (p, m) {
-        return p.then(function () {
-          if (r.seen[m.id]) return;
-          r.seen[m.id] = 1;
-          return relayBody(m).then(function (body) { return unlockData(r.key, body); }).then(function (o) { rxHandle(o, r); }, function () { /* not for us */ });
-        });
-      }, Promise.resolve());
-    }).then(function () { r.busy = false; }, function () { r.busy = false; });
+  /** 5.0 · a live connection to the relay instead of asking every 3 seconds */
+  function rxTake(r, m) {
+    if (!m || m.event !== 'message' || r.seen[m.id]) return;
+    r.seen[m.id] = 1;
+    if (m.time && m.time > (r.since || 0) && r.persist) { r.since = m.time; settings().rxSince = m.time; saveMeta(); }
+    relayBody(m).then(function (body) { return unlockData(r.key, body); }).then(function (o) { rxHandle(o, r); }, function () { /* not for us */ });
   }
+  function rxListen(r) {
+    if (!r || !cryptoOK() || (r.es && r.es.readyState !== 2)) return;
+    var es = relayStream(r.topic, r.since);
+    es.onmessage = function (ev) { var m; try { m = JSON.parse(ev.data); } catch (e) { return; } rxTake(r, m); };
+    es.onerror = function () { if (es.readyState === 2 && r.es === es) { r.es = null; clearTimeout(r.retry); r.retry = setTimeout(function () { if (r.keep()) rxListen(r); }, 15000); } };
+    r.es = es;
+  }
+  function rxStop(r) { if (!r) return; clearTimeout(r.retry); if (r.es) { try { r.es.close(); } catch (e) { /* */ } r.es = null; } }
   function rxHandle(o, r) {
     if (!o || !o.type) return;
     if (o.type === 'ack') return;
@@ -1145,12 +1061,12 @@
     }
   }
   var rxT = null;
+  function rxShown() { return S.screen === 'playlists' || !!(modalOpen() && M.opts && M.opts.rx); }
   function rxRun(on) {
     clearInterval(rxT); rxT = null;
-    if (on && cryptoOK()) { rxPoll(); tvCodePoll(); rxT = setInterval(function () {
-      if (S.screen !== 'playlists' && !(modalOpen() && M.opts && M.opts.rx)) { clearInterval(rxT); rxT = null; return; }
-      rxPoll(); tvCodePoll();
-    }, 3000); }
+    if (!on || !cryptoOK()) { rxStop(RX); return; }
+    var r = rxInit(); r.keep = rxShown; rxListen(r); tvCodePoll();
+    rxT = setInterval(function () { if (!rxShown()) { clearInterval(rxT); rxT = null; rxStop(RX); } }, 3000);
   }
 
   // ═════════ 📱 4.5 · the phone as the remote: a page on the phone sends encrypted key presses over the relay ═════════
@@ -1324,301 +1240,12 @@
         else if (v === 'close') exitApp();
       });
   }
-  // ───────────── 🔗 the same on all my TVs: continue watching, favorites, my list, watched, playlists ─────────────
-  // Every TV with the same home code shares its state through the encrypted relay (works on every network, also far away).
-  // Each part keeps the time it last changed (_mt): the newest wins; «Continue watching» is merged item by item.
-  var SYNC_F = ['favorites', 'recent', 'positions', 'vod', 'watched', 'cw', 'wl', 'epn'];
-  var SY = { parts: null, code: '', busy: false, pubT: null, seen: {}, lastPub: 0, lastIn: 0 };
-  function syncCfg() { return settings().sync || null; }
-  function syncOn() { return false; }               // 2.6: «Same on all my TVs» switched off – too heavy for TV sticks
+  // 📺 this device's id and name (for «one device at a time»)
   function syncDev() { var st = settings(); if (!st.syncDev) { st.syncDev = uid(); saveMeta(); } return st.syncDev; }
-  function syncParts() {
-    var c = syncCfg();
-    if (!c || !c.code) return Promise.reject(new Error('off'));
-    if (SY.parts && SY.code === c.code) return Promise.resolve(SY.parts);
-    return codeParts(c.code, 'sync').then(function (p) { SY.parts = p; SY.code = c.code; return p; });
-  }
-  /** the same playlist on every device = the same login / link */
-  function srcId(src) {
-    src = src || {};
-    var t = [src.type || '', String(src.server || src.location || src.url || '').toLowerCase().replace(/\/+$/, ''), src.user || '', src.pass || ''].join('|'), h = 5381;
-    for (var i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0;
-    return (h >>> 0).toString(36) + t.length.toString(36);
-  }
-  function profSync(p, i) { return i === 0 ? '' : String(p.name || (p.kids ? 'kids' : 'p')).toLowerCase(); }
-  function sigOf(v) { try { return JSON.stringify(v == null ? null : v); } catch (e) { return ''; } }
-  /** remember how every part looks now, to see later what changed */
-  var SYNC_W = ['favorites', 'recent', 'positions', 'watched', 'cw', 'wl', 'epn'];        // what is watched for changes
-  function syncBase(d) { if (!d) return; var sg = {}; SYNC_W.forEach(function (f) { sg[f] = sigOf(d[f]); }); d._sg = sg; }
-  function syncMark(d) {
-    if (!d || !syncOn()) return false;
-    if (!d._sg) { syncBase(d); return false; }
-    var ch = false, now = Date.now();
-    SYNC_W.forEach(function (f) {
-      var s = sigOf(d[f]);
-      if (d._sg[f] !== s) { d._sg[f] = s; (d._mt || (d._mt = {}))[f] = now; ch = true; }
-    });
-    return ch;
-  }
-  function syncSoon(ms) {
-    if (!syncOn()) return;
-    clearTimeout(SY.pubT);
-    SY.pubT = setTimeout(syncPublish, ms || 12000);
-  }
-  function pickState(st) {
-    var o = {}; st = st || {};
-    SYNC_F.forEach(function (f) { if (st[f] != null) o[f] = st[f]; });
-    o.cwDel = st.cwDel || null; o._mt = st._mt || {};
-    return o;
-  }
-  function syncSnapshot() {
-    var ps = profiles(), live = S.data && S.meta.active, cur = curProfile();
-    var out = { type: 'sync', dev: syncDev(), name: syncName(), at: Date.now(), profT: settings().profT || 0, items: [], profiles: [], st: {} };
-    S.meta.items.forEach(function (it) {
-      var o = {}; for (var k in it) if (it.hasOwnProperty(k) && k !== 'id' && k !== 'acc' && k !== 'needsReload') o[k] = it[k];
-      out.items.push(o);
-    });
-    var idToSrc = {}; S.meta.items.forEach(function (it) { idToSrc[it.id] = srcId(it.source); });
-    ps.forEach(function (p, i) {
-      var al = {}; Object.keys(p.allow || {}).forEach(function (id) { if (idToSrc[id]) al[idToSrc[id]] = p.allow[id]; });
-      out.profiles.push({ name: p.name || '', kids: !!p.kids, av: p.av || '', pin: p.pin || '', allowS: al, i: i });
-    });
-    return S.meta.items.reduce(function (pr, it) {
-      return pr.then(function () {
-        return Promise.all(ps.map(function (p, i) {
-          var key = srcId(it.source) + '|' + profSync(p, i);
-          if (live === it.id && cur.id === p.id) { out.st[key] = pickState(stateOf(S.data)); return null; }
-          return Core.store.get(i === 0 ? 'st_' + it.id : 'st_' + it.id + '~' + p.id).then(function (st) { if (st) out.st[key] = pickState(st); });
-        }));
-      });
-    }, Promise.resolve()).then(function () { return out; });
-  }
   function syncName() {
     var n = '';
     try { n = window.AndroidApp && AndroidApp.deviceInfo ? String(AndroidApp.deviceInfo()).split(' · ')[0] : ''; } catch (e) { n = ''; }
     return n || (Player.platform === 'pc' ? 'PC' : Player.platform === 'tizen' ? 'Samsung TV' : Player.platform === 'webos' ? 'LG TV' : 'TV');
-  }
-  function syncPublish() {
-    if (!syncOn()) return Promise.resolve();
-    clearTimeout(SY.pubT);
-    return Promise.all([syncParts(), syncSnapshot()]).then(function (r) {
-      var snap = r[1], sg = sigOf([snap.items, snap.profiles, snap.st]), c0 = syncCfg() || {};
-      if (sg === SY.lastSig && Date.now() - (c0.lastPub || 0) < 3 * 3600000 && !SY.force) throw new Error('same');
-      SY.lastSig = sg; SY.force = false;
-      return lockData(r[0].key, snap).then(function (t) { return relayPost(r[0].topic, t); });
-    }).then(function () {
-      SY.lastPub = Date.now(); var c = syncCfg(); if (c) { c.lastPub = SY.lastPub; saveMeta(); }
-    })['catch'](function (e) { if (!(e && e.message === 'same')) dlog('SYNC publish ' + (e && e.message || e)); });
-  }
-  function syncHello() {
-    return syncParts().then(function (p) {
-      return lockData(p.key, { type: 'hello', dev: syncDev(), name: syncName(), at: Date.now() }).then(function (t) { return relayPost(p.topic, t); });
-    })['catch'](function () { /* offline */ });
-  }
-  function syncPoll() {
-    if (!syncOn() || SY.busy) return Promise.resolve();
-    SY.busy = true;
-    var c = syncCfg(), me = syncDev(), latest = {};
-    return syncParts().then(function (p) {
-      return relayPoll(p.topic, typeof c.since === 'number' ? c.since - 2 : 'all').then(function (list) {
-        return list.reduce(function (pr, m) {
-          return pr.then(function () {
-            if (SY.seen[m.id]) return;
-            SY.seen[m.id] = 1;
-            if (m.time && m.time > (c.since || 0)) c.since = m.time;
-            return relayBody(m).then(function (b) { return unlockData(p.key, b); }).then(function (o) {
-              if (!o || o.dev === me) return;
-              (c.devs || (c.devs = {}))[o.dev] = { name: o.name || 'TV', at: o.at || Date.now() };
-              if (o.type === 'hello') { if (Date.now() - SY.lastPub > 60000) syncSoon(4000); return; }
-              if (o.type === 'sync' && (!latest[o.dev] || latest[o.dev].at < o.at)) latest[o.dev] = o;
-            }, function () { /* not ours */ });
-          });
-        }, Promise.resolve());
-      });
-    }).then(function () {
-      saveMeta();
-      var ds = Object.keys(latest).map(function (k) { return latest[k]; }).sort(function (a, b) { return a.at - b.at; });
-      return ds.reduce(function (pr, o) { return pr.then(function () { return syncApply(o); }); }, Promise.resolve());
-    }).then(function () {
-      SY.busy = false;
-      if (!S.meta.active && S.meta.items.length) { S.meta.active = S.meta.items[0].id; saveMeta(); activatePlaylist(S.meta.active, true); }
-      if (Date.now() - (SY.lastPub || (syncCfg() || {}).lastPub || 0) > 3 * 3600000) syncSoon(3000);    // the relay forgets after a few hours
-    }, function (e) { SY.busy = false; dlog('SYNC poll ' + (e && e.message || e)); });
-  }
-  function uniqBy(arr, keyOf) {
-    var seen = {}, out = [];
-    (arr || []).forEach(function (x) { var k = keyOf(x); if (!seen[k]) { seen[k] = 1; out.push(x); } });
-    return out;
-  }
-  function pickOne(x, y) {
-    if (x === undefined) return y; if (y === undefined) return x;
-    if (typeof x === 'number' && typeof y === 'number') return Math.max(x, y);
-    return sigOf(x) >= sigOf(y) ? x : y;                  // the same choice on both sides
-  }
-  function mergeMaps(a, b) { var o = {}, k; a = a || {}; b = b || {}; for (k in b) o[k] = b[k]; for (k in a) o[k] = pickOne(a[k], o[k]); return o; }
-  /** mine + theirs → one state; also tells if mine had something theirs did not (then we answer) */
-  function mergeState(a, b) {
-    a = a || {}; b = b || {};
-    var ma = a._mt || {}, mb = b._mt || {}, out = { _mt: {} };
-    SYNC_F.forEach(function (f) {
-      var ta = ma[f] || 0, tb = mb[f] || 0, va = a[f], vb = b[f];
-      out._mt[f] = Math.max(ta, tb);
-      if (f === 'cw') return;
-      if (f === 'watched' || f === 'vod') { out[f] = (va || vb) ? mergeMaps(va, vb) : null; return; }        // never lost
-      if (tb > ta) { out[f] = vb; return; }
-      if (ta > tb) { out[f] = va; return; }
-      if (f === 'favorites' || f === 'recent') out[f] = uniqBy((va || []).concat(vb || []), function (x) { return x; });
-      else if (f === 'wl') out[f] = uniqBy((va || []).concat(vb || []), function (x) { return x && x.key; });
-      else if (f === 'positions' || f === 'epn') out[f] = mergeMaps(va, vb);
-      else out[f] = va != null ? va : vb;
-    });
-    // ⏯ item by item: the newest wins, removed stays removed (unless watched again later)
-    var del = {}, by = {};
-    [a.cwDel, b.cwDel].forEach(function (m) { Object.keys(m || {}).forEach(function (k) { if (!(del[k] >= m[k])) del[k] = m[k]; }); });
-    (a.cw || []).concat(b.cw || []).forEach(function (x) { if (x && x.pk && (!by[x.pk] || (x.t || 0) > (by[x.pk].t || 0))) by[x.pk] = x; });
-    out.cw = Object.keys(by).map(function (k) { return by[k]; }).filter(function (x) { return !(del[x.pk] >= (x.t || 0)); })
-      .sort(function (x, y) { return (y.t || 0) - (x.t || 0); }).slice(0, CW_MAX);
-    out.cwDel = del;
-    var srt = function (v) { return sigOf(Array.isArray(v) ? v.slice().map(sigOf).sort() : v); };
-    out.extra = SYNC_F.some(function (f) {
-      if (f === 'cw') return srt((out.cw || []).map(function (x) { return x.pk + ':' + x.t; })) !== srt((b.cw || []).map(function (x) { return x.pk + ':' + x.t; }));
-      return srt(out[f]) !== srt(b[f] == null ? null : b[f]);
-    });
-    return out;
-  }
-  function syncApply(R) {
-    var st = settings(), metaCh = false, newPl = 0;
-    // 📋 playlists: what the other TV has and this one not
-    (R.items || []).forEach(function (it) {
-      if (!it || !it.source) return;
-      var k = srcId(it.source);
-      if (S.meta.items.some(function (x) { return srcId(x.source) === k; })) return;
-      var n = {}; for (var q in it) if (it.hasOwnProperty(q)) n[q] = it[q];
-      n.id = uid(); n.needsReload = true;
-      S.meta.items.push(n); metaCh = true; newPl++;
-    });
-    // 👤 profiles: new ones arrive, faces / PINs follow the newest change
-    var ps = profiles(), srcToId = {};
-    S.meta.items.forEach(function (it) { srcToId[srcId(it.source)] = it.id; });
-    (R.profiles || []).forEach(function (rp) {
-      if (rp.i === 0) return;
-      var key = String(rp.name || (rp.kids ? 'kids' : 'p')).toLowerCase();
-      var mine = ps.filter(function (p, i) { return i > 0 && profSync(p, i) === key; })[0];
-      if (!mine) {
-        var al = {}; Object.keys(rp.allowS || {}).forEach(function (sk) { if (srcToId[sk]) al[srcToId[sk]] = rp.allowS[sk]; });
-        ps.push({ id: uid(), name: rp.name, kids: !!rp.kids, av: rp.av, pin: rp.pin, allow: al }); metaCh = true;
-      } else if ((R.profT || 0) > (st.profT || 0)) {
-        if (mine.av !== rp.av || mine.pin !== rp.pin) { mine.av = rp.av; mine.pin = rp.pin; metaCh = true; }
-      }
-    });
-    if ((R.profT || 0) > (st.profT || 0)) st.profT = R.profT;
-    if (metaCh) { saveMeta(); SY.profSig = sigOf(profiles().map(function (p) { return [p.name, p.av, p.pin]; })); renderProfileBtn(); }
-    // ⏯ ⭐ 🔖 states of every playlist × profile
-    var extra = false, liveCh = false, cur = curProfile();
-    var jobs = Object.keys(R.st || {}).map(function (key) {
-      var cut = key.indexOf('|'), sk = key.slice(0, cut), pn = key.slice(cut + 1), id = srcToId[sk];
-      if (!id) return null;
-      var ps2 = profiles(), pi = -1;
-      ps2.forEach(function (p, i) { if (pi < 0 && profSync(p, i) === pn) pi = i; });
-      if (pi < 0) return null;
-      var p = ps2[pi], skey = pi === 0 ? 'st_' + id : 'st_' + id + '~' + p.id;
-      var live = !!S.data && S.meta.active === id && cur.id === p.id;
-      return (live ? Promise.resolve(stateOf(S.data)) : Core.store.get(skey)).then(function (loc) {
-        var m = mergeState(loc || {}, R.st[key]);
-        if (m.extra) extra = true;
-        if (live) {
-          var heavy = sigOf(S.data.vod) !== sigOf(m.vod) || sigOf(S.data.favorites) !== sigOf(m.favorites);
-          if (heavy) SY.needRebuild = true;
-          var before = SYNC_W.map(function (f) { return sigOf(S.data[f]); }).join('');
-          SYNC_F.forEach(function (f) { S.data[f] = m[f] != null ? m[f] : (f === 'favorites' || f === 'recent' ? [] : f === 'positions' ? {} : null); });
-          S.data._mt = m._mt; S.data.cwDel = m.cwDel;
-          syncBase(S.data);
-          if (before !== SYNC_W.map(function (f) { return sigOf(S.data[f]); }).join('') || heavy) liveCh = true;
-          return;
-        }
-        loc = loc || {};
-        SYNC_F.forEach(function (f) { if (m[f] != null) loc[f] = m[f]; });
-        loc._mt = m._mt; loc.cwDel = m.cwDel;
-        return Core.store.set(skey, loc);
-      });
-    });
-    return Promise.all(jobs).then(function () {
-      SY.lastIn = Date.now();
-      if (liveCh) {
-        if (SY.needRebuild) { SY.needRebuild = false; rebuild(); }
-        saveData();
-        SY.homeDirty = true;
-        syncRefreshHome();
-      }
-      if (newPl) { toast(T('🔗 {0} new playlist(s) from your other TVs', newPl)); if (S.screen === 'playlists') renderPlaylists(); }
-      if (extra) syncSoon(5000);
-      return newPl;
-    });
-  }
-  /** show what came from the other TVs on the home screen – only when nobody is pressing buttons */
-  function syncRefreshHome() {
-    if (!SY.homeDirty) return;
-    if (S.screen !== 'home' || modalOpen() || S.full || S.nativeOn) return;          // done next time home opens
-    if (Date.now() - (S.lastKeyAt || 0) < 20000) { setTimeout(syncRefreshHome, 20000); return; }
-    SY.homeDirty = false;
-    renderHome();
-  }
-  /** profiles changed here (new, face, PIN)? then they win on the other TVs */
-  function syncProfCheck() {
-    var sg = sigOf(profiles().map(function (p) { return [p.name, p.av, p.pin]; }));
-    if (SY.profSig != null && SY.profSig !== sg) { settings().profT = Date.now(); saveMeta(); syncSoon(); }
-    SY.profSig = sg;
-  }
-  var syncT = null;
-  function syncStart(first) {
-    clearInterval(syncT); syncT = null;
-    if (settings().sync) { settings().sync = null; saveMeta(); }
-    if (!syncOn()) return;
-    SY.profSig = null; syncProfCheck();
-    syncHello().then(function () { return syncPoll(); }).then(function () { if (first) syncPublish(); });
-    syncT = setInterval(function () { if (away()) return; syncProfCheck(); syncPoll(); }, 60000);
-  }
-  function syncMenu() {
-    var c = syncCfg();
-    if (!cryptoOK()) { modal({ title: T('🔗 Same on all my TVs'), text: T('This device cannot encrypt – update its web browser / system.') }); return; }
-    if (!c || !c.code) {
-      modal({ title: T('🔗 Same on all my TVs'), wide: true,
-        text: T('Continue watching, favorites, «My list», what you watched and the playlists become the same on all your TVs – also in another house. Encrypted, no account.'),
-        list: [{ label: T('➕ Start: make a home code on this TV'), value: 'new' }, { label: T('⌨ I have a home code from another TV'), value: 'join' }] })
-        .then(function (v) {
-          if (v === 'new') { var a = newCode().replace('-', '') + newCode().replace('-', ''); syncJoin(a.slice(0, 4) + '-' + a.slice(4, 8) + '-' + a.slice(8, 12), true); }
-          else if (v === 'join') askText(T('⌨ Home code (12 characters)'), '').then(function (t) {
-            if (t == null) return;
-            var cc = cleanCode(t);
-            if (cc.length !== 12) { toast(T('The home code has 12 characters')); syncMenu(); return; }
-            syncJoin(cc.slice(0, 4) + '-' + cc.slice(4, 8) + '-' + cc.slice(8), false);
-          });
-        });
-      return;
-    }
-    var devs = c.devs || {}, n = Object.keys(devs).length, names = Object.keys(devs).map(function (k) { return devs[k].name; });
-    modal({ title: T('🔗 Same on all my TVs'), wide: true,
-      html: '<div class="sync-box"><div class="sync-l">' + esc(T('Home code – type it on your other TVs:')) + '</div><div class="sync-code">' + esc(c.code) + '</div>' +
-        '<div class="sync-l">' + esc(n ? T('Connected with {0} other device(s): {1}', n, names.join(', ')) : T('No other TV yet – type this code on another TV: ⚙ Settings → 🔗 Same on all my TVs.')) + '</div>' +
-        (SY.lastIn ? '<div class="sync-l dim">' + esc(T('Last update: {0}', (function (d) { return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); })(new Date(SY.lastIn)))) + '</div>' : '') + '</div>',
-      buttons: [{ label: T('🔄 Sync now'), value: 'now', primary: true }, { label: T('⛔ Turn off on this TV'), value: 'off' }, { label: T('OK'), value: null }] })
-      .then(function (v) {
-        if (v === 'now') { toast(T('🔄 Syncing…')); saveData(true); SY.force = true; syncPublish().then(syncPoll).then(function () { toast(T('✔ Done')); }); }
-        else if (v === 'off') confirmBox(T('⛔ Turn off on this TV'), T('This TV stops sharing. What it has now stays here.'), T('Turn off')).then(function (ok) {
-          if (!ok) return;
-          settings().sync = null; saveMeta(); clearInterval(syncT); syncT = null; renderSettings(); toast(T('🔗 Off'));
-        });
-      });
-  }
-  function syncJoin(code, fresh) {
-    settings().sync = { code: code, since: 'all', devs: {} };
-    SY.parts = null; SY.seen = {};
-    saveMeta();
-    if (S.data) { if (!S.data._mt) S.data._mt = {}; syncBase(S.data); }
-    renderSettings();
-    toast(fresh ? T('🔗 Home code made') : T('🔗 Connecting…'));
-    syncStart(true);
-    setTimeout(syncMenu, fresh ? 300 : 6000);
   }
   // ── this TV's own code (stays the same): somebody far away types it on the phone page and sends a list ──
   var TVC = null;
@@ -1627,27 +1254,15 @@
     if (!st.rxCode) { var c = newCode().replace('-', ''); st.rxCode = c.slice(0, 4) + '-' + c.slice(4, 8); saveMeta(); }
     return st.rxCode;
   }
+  /** listen on this TV's own code (one sleeping connection – 5.0: no more asking every 30 seconds) */
   function tvCodePoll() {
     if (!cryptoOK() || !S.meta) return;
     var code = tvCode();
-    var go = function () {
-      if (TVC.busy) return;
-      TVC.busy = true;
-      relayPoll(TVC.topic, TVC.since).then(function (list) {
-        return list.reduce(function (p, m) {
-          return p.then(function () {
-            if (TVC.seen[m.id]) return;
-            TVC.seen[m.id] = 1;
-            if (m.time && m.time > TVC.since) { TVC.since = m.time; settings().rxSince = m.time; saveMeta(); }
-            return relayBody(m).then(function (body) { return unlockData(TVC.key, body); }).then(function (o) { rxHandle(o, TVC); }, function () { /* */ });
-          });
-        }, Promise.resolve());
-      }).then(function () { TVC.busy = false; }, function () { TVC.busy = false; });
-    };
-    if (TVC && TVC.code === code) { go(); return; }
+    if (TVC && TVC.code === code) { rxListen(TVC); return; }
+    if (TVC) rxStop(TVC);
     codeParts(code, 'tv').then(function (p) {
-      TVC = { code: code, topic: p.topic, key: p.key, since: settings().rxSince || Math.floor(Date.now() / 1000) - 600, seen: {}, busy: false };
-      go();
+      TVC = { code: code, topic: p.topic, key: p.key, since: settings().rxSince || Math.floor(Date.now() / 1000) - 600, seen: {}, persist: true, keep: function () { return !away(); } };
+      rxListen(TVC);
     });
   }
   function newCode() {
@@ -1808,8 +1423,7 @@
     if (!UPD) return;
     clearTimeout(askT);
     // on any screen, but not while watching, and only when nobody is pressing keys (an OK meant for something else must not install)
-    var saver = $('saver') && !$('saver').classList.contains('hidden');
-    if (!now && (modalOpen() || S.full || S.nativeOn || S.move || saver || S.screen === 'manage' || Date.now() - (S.lastKeyAt || 0) < 4000)) {
+    if (!now && (modalOpen() || S.full || S.nativeOn || S.move || S.screen === 'manage' || Date.now() - (S.lastKeyAt || 0) < 4000)) {
       askT = setTimeout(askUpdate, 5000); return;
     }
     if (now && modalOpen()) closeModal(null);
@@ -1825,39 +1439,7 @@
     AndroidApp.installUpdate(UPD.url);
   }
 
-  // ───── 🌙 screen saver: after some minutes without keys the menu goes dark with a moving clock (OLED-safe) ─────
-  function saverMin() { var v = settings().saver; return v == null ? 10 : v; }
-  function saverPoke() { S.lastKeyAt = Date.now(); saverOff(); }
-  function saverOff() {
-    var el = $('saver');
-    if (!el || el.classList.contains('hidden')) return false;
-    el.classList.add('hidden');
-    if (S.screen === 'browse' && S.section === 'live' && Nav.cur) onFocus(Nav.cur);   // preview back
-    return true;
-  }
-  function saverTick() {
-    var el = $('saver'), m = saverMin();
-    if (!el) return;
-    if (!el.classList.contains('hidden')) {
-      var d = new Date();
-      $('sv-time').textContent = d.toTimeString().slice(0, 5);
-      $('sv-date').textContent = d.toLocaleDateString(I18N.lang() === 'el' ? 'el-GR' : I18N.lang() === 'de' ? 'de-DE' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
-      if (d.getSeconds() < 5) { el.firstElementChild.style.left = (5 + Math.random() * 55) + '%'; el.firstElementChild.style.top = (8 + Math.random() * 62) + '%'; }
-      return;
-    }
-    if (!m || S.full || S.nativeOn || S.move || S.screen === 'manage') return;
-    if (Date.now() - (S.lastKeyAt || Date.now()) < m * 60000) return;
-    stopPreview();
-    el.classList.remove('hidden');
-    el.firstElementChild.style.left = '30%'; el.firstElementChild.style.top = '35%';
-    saverTick();
-  }
-  function saverMenu() {
-    var cur = saverMin();
-    modal({ title: T('🌙 Screen saver'), text: T('After some minutes without pressing a key, the menu goes dark and shows a clock – protects OLED TVs. Never during playback.'),
-      list: [0, 3, 5, 10, 20, 30].map(function (v) { return { label: (v === cur ? '✓ ' : '') + (v ? T('After {0} minutes', v) : T('Off')), value: String(v) }; }) })
-      .then(function (v) { if (v != null) { settings().saver = parseInt(v, 10); saveMeta(); renderSettings(); } });
-  }
+  function saverPoke() { S.lastKeyAt = Date.now(); }
 
   // ───── ⚠ subscription about to end: once a day on the home screen, 7 days before ─────
   function warnExpiry() {
@@ -1983,76 +1565,6 @@
     G.per = Math.max(4, Math.floor(($('gd-rows').clientHeight || 400) / guideRowH()));
     renderGuide();
   }
-  // ═════════ 📡 4.5 · Radar: what started a little while ago and what starts soon, on all your channels ═════════
-  var RADAR_KIND = {
-    sport: /sport|football|soccer|match|liga|league|cup\b|nba|nfl|tennis|f1|formula|moto|basket|ποδόσφαιρ|μπάσκετ|αγών|σπορ|αθλητ|fußball|bundesliga|spiel/i,
-    film: /movie|film|cinema|ταινί|σινεμ|kino/i,
-    news: /news|ειδήσ|δελτίο|nachricht|tagesschau|journal/i,
-    kids: /kids|cartoon|junior|disney|nick|παιδ|κινούμ|kinder/i };
-  function radarKind(c, p) { var t = (p.t || '') + ' ' + (p.d || '').slice(0, 120) + ' ' + (S.by[c.key] && S.by[c.key].g ? gname(S.by[c.key].g) : ''); for (var k in RADAR_KIND) if (RADAR_KIND[k].test(t)) return k; return ''; }
-  function radarChannels() {
-    var seen = {}, out = [], add = function (c) { if (c && !seen[c.key] && !c.hidden && hasGuide(c)) { seen[c.key] = 1; out.push(c); } };
-    var xtOnly = !XMLTV.data, cap = xtOnly ? 120 : 4000;
-    if (S.data) {
-      S.data.favorites.concat(S.data.recent).forEach(function (k) { var e = S.by[k]; if (e && e.g.section === 'live' && allowed(e)) add(e.c); });
-      if (S.section === 'live' && S.list) S.list.forEach(function (c) { if (out.length < cap) add(c); });
-      S.data.groups.forEach(function (g) {
-        if (g.section !== 'live' || g.hidden || g.lazy || !kidsOK(g) || (g.locked && !S.unlocked)) return;
-        g.channels.forEach(function (c) { if (out.length < cap) add(c); });
-      });
-    }
-    return out;
-  }
-  function radarGuide(c) {
-    var sid = gk(c), g = GUIDE[sid], now = Date.now() / 1000;
-    if (g && g.until > now) return Promise.resolve(g.l);
-    if (!c.stream_id) { var l = xmltvList(c) || []; GUIDE[sid] = { l: l, until: now + 1800 }; return Promise.resolve(l); }
-    return Core.xtGuide(source(), c.stream_id, 8).then(function (l) { GUIDE[sid] = { l: l, until: now + 1800 }; return l; }, function () { return []; });
-  }
-  function openRadar(kind) {
-    if (!guideOK()) { modal({ title: T('📡 Radar'), text: T('The TV guide needs an Xtream login, or an M3U list with a guide link (XMLTV) – you can add one in ⚙ Settings.') }); return; }
-    var chans = radarChannels();
-    if (!chans.length) { toast(T('No channels')); return; }
-    var i = 0, done = 0, res = [], now = Date.now() / 1000, busy = true;
-    toast(T('📡 Looking at {0} channels…', chans.length));
-    var finish = function () {
-      busy = false;
-      var started = res.filter(function (x) { return x.p.st <= now && x.p.st > now - 1800 && x.p.en > now; }).sort(function (a, b) { return b.p.st - a.p.st; });
-      var soon = res.filter(function (x) { return x.p.st > now && x.p.st <= now + 7200; }).sort(function (a, b) { return a.p.st - b.p.st; });
-      var f = function (x) { return !kind || x.k === kind; };
-      started = started.filter(f); soon = soon.filter(f);
-      var list = [], rows = [];
-      var push = function (x, pre) { rows.push(x); list.push({ label: pre + fmtHM(x.p.st) + '  ·  ' + x.c.name + '  –  ' + x.p.t, value: String(rows.length - 1) }); };
-      if (started.length) { list.push({ label: '— ' + T('▶ Started in the last 30 minutes') + ' —', value: 'h1' }); started.slice(0, 60).forEach(function (x) { push(x, '▶ '); }); }
-      if (soon.length) { list.push({ label: '— ' + T('⏭ Starts in the next 2 hours') + ' —', value: 'h2' }); soon.slice(0, 120).forEach(function (x) { push(x, (hasReminder(x.c, x.p) ? '🔔 ' : '')); }); }
-      if (!rows.length) list.push({ label: T('Nothing found'), value: 'h0' });
-      var kinds = [['', T('All')], ['sport', T('⚽ Sports')], ['film', T('🎬 Films')], ['news', T('📰 News')], ['kids', T('🧸 Kids')]];
-      modal({ title: T('📡 Radar') + (kind ? ' · ' + kinds.filter(function (k) { return k[0] === kind; })[0][1] : ''), wide: true,
-        text: T('OK on a running programme starts the channel, on a coming one it sets a 🔔 reminder.'), list: list,
-        buttons: kinds.filter(function (k) { return k[0] !== (kind || ''); }).map(function (k) { return { label: k[1], value: 'k:' + k[0] }; }) })
-        .then(function (v) {
-          if (v == null) return;
-          if (String(v).indexOf('k:') === 0) { openRadarCached(String(v).slice(2)); return; }
-          var x = rows[+v]; if (!x) { if (/^h/.test(v)) openRadarCached(kind); return; }
-          if (x.p.st <= Date.now() / 1000) { S.list = chans; playLive(x.c); }
-          else { if (hasReminder(x.c, x.p)) delReminder(x.c, x.p); else addReminder(x.c, x.p); openRadarCached(kind); }
-        });
-    };
-    RADAR.res = res; RADAR.at = now; RADAR.chans = chans;
-    var step = function () {
-      while (busy && i < chans.length && (i - done) < 4) {
-        (function (c) {
-          i++;
-          radarGuide(c).then(function (l) {
-            l.forEach(function (p) { if (p.en > now && p.st <= now + 7200 && p.st > now - 1800) res.push({ c: c, p: p, k: radarKind(c, p) }); });
-          }).then(function () { done++; if (done >= chans.length) finish(); else step(); });
-        })(chans[i]);
-      }
-    };
-    step();
-  }
-  var RADAR = { res: null, at: 0, chans: null };
-  function openRadarCached(kind) { RADAR.at = 0; openRadar(kind); }
   function guideRowH() { var r = document.querySelector('#gd-rows .gr'); return r ? r.offsetHeight : 56; }
   function guideFetch(c) {
     var sid = gk(c);
@@ -2568,7 +2080,6 @@
     if ($('v-about')) $('v-about').textContent = 'v' + APP_VERSION + ' · ' + APP_AUTHOR;
     if ($('v-ui')) $('v-ui').textContent = classicUi() ? T('🪶 Classic (light)') : T('✨ 4.0 – new look');
     if ($('v-one')) $('v-one').textContent = settings().oneDevice === false ? T('Off') : T('On');
-    if ($('v-sync')) { var sc = syncCfg(), sn = sc && sc.devs ? Object.keys(sc.devs).length : 0; $('v-sync').textContent = sc && sc.code ? T('On') + (sn ? ' · ' + T('{0} TVs', sn + 1) : '') : T('Off'); }
     $('v-prof').textContent = profiles().length > 1 ? profAv(cp) + ' ' + profName(cp) + ' · ' + T('{0} profiles', profiles().length) : T('Off');
     var f = settings().liveFormat;
     $('v-format').textContent = f === 'auto' ? T('Auto ({0})', autoFormat()) : f.toUpperCase();
@@ -2590,7 +2101,6 @@
     $('v-preview').textContent = { focus: T('On stop'), ok: T('On OK'), off: T('Off') }[previewMode()];
     $('v-buffer').textContent = { normal: T('Normal'), large: T('Large'), max: T('Maximum') }[settings().buffer || 'normal'];
     $('v-sleep').textContent = S.sleepAt ? sleepLeft() : T('Off');
-    $('v-teams').textContent = teams().length ? teams().join(', ') : T('Off');
     var xi = activeItem(), xu = xi && xmltvUrlOf(xi);
     $('v-xmltv').textContent = xi && xi.source.type === 'xtream' && !xi.epgUrl ? T('from the Xtream account')
       : !xu ? T('Off') : XMLTV.busy ? T('downloading…') : XMLTV.info && XMLTV.info.err ? '⚠ ' + XMLTV.info.err
@@ -2604,10 +2114,8 @@
       try { ok = AndroidApp.hdmiDolby(); } catch (e) { /* */ }
       $('v-pass').textContent = pt === 'on' ? T('On') : pt === 'off' ? T('Off') : T('Auto') + ' · ' + (ok ? T('✔ your TV / soundbar takes Dolby') : T('TV does not report Dolby → normal sound'));
     }
-    $('v-saver').textContent = saverMin() ? T('After {0} minutes', saverMin()) : T('Off');
     $('v-sublangs').textContent = subSearchLangs() ? subSearchLangs().map(langName).join(', ') : T('Automatic') + ' – ' + langsForSubs().split(',').map(langName).join(', ');
     $('v-autosubs').textContent = autoSubLang() ? T('On') + ' – ' + langName(autoSubLang()) : T('Off');
-    $('v-zima').textContent = settings().zima ? settings().zima.replace(/^https?:\/\//, '') : T('Off');
     if ($('v-keys')) $('v-keys').textContent = keysText();
     if ($('v-conn')) $('v-conn').textContent = settings().connCheck === 'off' ? T('Off') : T('On');
     if ($('v-rc')) $('v-rc').textContent = settings().rc && !settings().rcOff ? T('On') : T('Off');
@@ -2761,7 +2269,6 @@
       if (S.data !== data) return;
       if (pk) applyPersonal(data, r[1]);
       else { var st = r[0] || {}; applyPersonal(data, st); }
-      syncBase(data);
       rebuild();
     });
   }
@@ -2874,7 +2381,7 @@
     $('cats').innerHTML = list.map(function (c, i) {
       var label, cls = 'li', cnt = '';
       if (c.v === 'fav') label = T('⭐ Favorites');
-      else if (c.v === 'wl') { label = T('🔖 My list'); var nn = wlNewCount(S.section); if (nn) label += ' <span class="nb">🆕 ' + nn + '</span>'; }
+      else if (c.v === 'wl') label = T('🔖 My list');
       else if (c.v === 'recent') label = T('🕘 Recently watched');
       else if (c.v === 'all') { label = T('📋 All'); cnt = allCount(); }
       else if (c.v === 'new') label = T('＋ New category');
@@ -3337,7 +2844,7 @@
   function sleepLeft() { return Math.max(1, Math.round((S.sleepAt - Date.now()) / 60000)) + ' ' + T('min'); }
   // ═════════ 🎨 4.5 · the colour buttons of the remote do what you choose ═════════
   var KEYS = [['red', 403, '🔴', 'Red'], ['green', 404, '🟢', 'Green'], ['yellow', 405, '🟡', 'Yellow'], ['blue', 406, '🔵', 'Blue']];
-  var KEY_ACTS = [['', 'As before'], ['fav', '⭐ Favorite'], ['audio', '🎧 Audio'], ['subs', '💬 Subtitles'], ['guide', '📅 TV guide'], ['radar', '📡 Radar'],
+  var KEY_ACTS = [['', 'As before'], ['fav', '⭐ Favorite'], ['audio', '🎧 Audio'], ['subs', '💬 Subtitles'], ['guide', '📅 TV guide'],
     ['search', '🔍 Search'], ['prev', '⇄ Previous channel'], ['dark', '🌙 Sound only'], ['live', '📺 Live TV'], ['home', '🏠 Home'], ['sleep', '😴 Sleep timer']];
   function keyMap() { return settings().keys || {}; }
   function keyActName(a) { for (var i = 0; i < KEY_ACTS.length; i++) if (KEY_ACTS[i][0] === (a || '')) return T(KEY_ACTS[i][1]); return T('As before'); }
@@ -3372,7 +2879,6 @@
     else if (a === 'audio') { if (full) trackMenu('audio'); else toast(T('Only while watching')); }
     else if (a === 'subs') { if (full) trackMenu('text'); else toast(T('Only while watching')); }
     else if (a === 'guide') { if (full) exitFull(); openGuide(); }
-    else if (a === 'radar') { if (full) exitFull(); openRadar(''); }
     else if (a === 'search') { if (full) exitFull(); globalSearch(); }
     else if (a === 'prev') { if (S.prevLive) { S.list = S.zap && S.zap.indexOf(S.prevLive) >= 0 ? S.zap : [S.prevLive]; playLive(S.prevLive); } else toast(T('No previous channel')); }
     else if (a === 'dark') { if (full) screenOff(true); else toast(T('Only while watching')); }
@@ -3573,14 +3079,12 @@
     setBackdrop(c.logo);
     $('i-play').classList.toggle('hidden', series);
     $('i-subs').classList.remove('hidden');          // 💬 subtitles online: movies and series
-    $('i-zima').classList.toggle('hidden', series || !settings().zima);
     $('i-intro').classList.toggle('hidden', !series);
     $('i-intro').textContent = introLabel(c);
     if (dlAvail()) dlRefresh(); dlBtn();
     $('i-fav').classList.remove('hidden');
     $('i-wl').classList.remove('hidden'); $('i-trailer').classList.add('hidden'); S.trailer = '';
     updateWlBtn();
-    if (series) epSeen(c.key);
     var pos = S.data.positions[c.key];
     $('i-resume').classList.toggle('hidden', series || !pos);
     if (pos) $('i-resume').textContent = T('⏯ Resume {0}', fmt(pos));
@@ -3615,7 +3119,6 @@
     setBackdrop(bdu);
     S.trailer = trailerId(info.youtube_trailer || info.trailer || '');
     $('i-trailer').classList.toggle('hidden', !S.trailer);
-    if (series && res.seasons) epBaseline(c.key, res.seasons);
     if (!series) prefetchSubs(c, null);
     if (series) {
       S.seasons = res.seasons;
@@ -3737,7 +3240,6 @@
     var wasVod = S.kind === 'vod' || S.kind === 'vod-done';
     S.playing = null; S.kind = null; S.posKey = null;
     $('o-msg').textContent = ''; $('o-sub').textContent = '';
-    zimaWebStop();
     markPlaying();
     $('pv-title').textContent = ''; $('pv-epg').textContent = '';
     if (wasVod && S.selected) {
@@ -3764,8 +3266,7 @@
     o.passthrough = settings().pass2 || 'off';
     o.accent = ACCENTS[accentOf()][0];
     o.ckeys = keyMap();                                     // 🎨 4.5 · colour buttons
-    if (!o.live && settings().zima) o.zima = settings().zima;
-    var pit = activeItem(); if (pit && pit.ua) o.ua = pit.ua;          // 🕵 4.2 · the playlist's own User-Agent   // 🗣 3.1 Greek subtitles made by the Zima
+    var pit = activeItem(); if (pit && pit.ua) o.ua = pit.ua;          // 🕵 4.2 · the playlist's own User-Agent
     return o;
   }
   function playLive(c) {
@@ -3823,7 +3324,6 @@
       $('o-msg').textContent = T('Loading…'); $('o-epg').textContent = '';
       Player.play(url, { live: false, startMs: st });
       attachWebSubs(pk);
-      zimaAuto(url);
       updateOsd();
     };
     if (how === 'start' || !start) go(0);
@@ -4257,106 +3757,6 @@
   }
   function seekBy(sec) { if (S.kind === 'vod') { Player.seek(Player.time() + sec * 1000); showOsd(); } }
 
-  // ───────────────────────── 🗣 3.1 · Greek subtitles made by the Zima (Whisper + translation, at home) ─────────────────────────
-  function zimaBase(t) {
-    t = String(t || '').trim().replace(/\/+$/, '');
-    if (!t) return '';
-    if (!/^https?:\/\//i.test(t)) t = 'http://' + t;
-    if (!/:\d+$/.test(t.replace(/^https?:\/\//i, ''))) t += ':8765';
-    return t;
-  }
-  function zimaPing(base) {
-    return xhr('GET', base + '/api/ping', null, 6000).then(function (r) { if (!r || !r.ok) throw new Error('no'); return r; });
-  }
-  function zimaSetup() {
-    askText(T('Address of the Zima (e.g. 192.168.178.40) – empty = off'), (settings().zima || '').replace(/^https?:\/\//, '')).then(function (v) {
-      if (v == null) return;
-      var b = zimaBase(v);
-      if (!b) { delete settings().zima; saveMeta(); renderSettings(); toast(T('🗣 Zima subtitles off')); return; }
-      toast(T('Checking…'));
-      zimaPing(b).then(function (r) {
-        settings().zima = b; saveMeta(); renderSettings();
-        var dev = r.device === 'gpu' ? T('graphics card ✔') : r.device === 'cpu' ? T('processor') : r.device === 'loading' ? T('still starting…') : String(r.device || '');
-        modal({ title: T('🗣 Zima connected ✔'), text: T('Speech recognition on: {0}', dev) + '\n\n' + T('In the player: 💬 Subtitles → 🗣 Greek subtitles from the Zima.'), buttons: [{ label: T('OK'), value: 1, primary: true }] });
-      }, function () {
-        modal({ title: T('⚠ The Zima is not answering'), text: T('Is it switched on and is the Thea app installed on it? Save the address anyway?'),
-          buttons: [{ label: T('Save anyway'), value: 1 }, { label: T('Cancel'), value: 0, primary: true }] })
-          .then(function (x) { if (x === 1) { settings().zima = b; saveMeta(); renderSettings(); } });
-      });
-    });
-  }
-  /** 🗣 on the film's page: the Zima prepares the subtitles now, they are ready when you watch */
-  function zimaPrepare() {
-    var c = S.selected, b = settings().zima;
-    if (!c || !c.url || !b) return;
-    xhr('POST', b + '/api/job', JSON.stringify({ url: streamUrl(c), title: c.name, from: 0, keep: true }), 8000).then(function (r) {
-      toast(r && r.state === 'done' ? T('🗣 The Greek subtitles are ready ✔') : T('🗣 The Zima is preparing the Greek subtitles – a few minutes'));
-    }, function () { toast(T('⚠ The Zima is not answering – is it switched on?')); });
-  }
-  // browser / PC / webOS player: the lines are drawn into #o-sub
-  var ZW = null;
-  function zimaWebMenu() {
-    var t = Player.tracks('text');
-    var list = [{ label: (ZW ? '✓ ' : '   ') + T('🗣 Greek subtitles from the Zima (AI)'), value: 'z' }].concat(t.map(function (x) { return { label: (x.active && !ZW ? '✓ ' : '   ') + (x.id < 0 ? T('Off') : x.name), value: String(x.id) }; }));
-    if (!t.length) list.push({ label: '   ' + T('Off'), value: '-1' });
-    modal({ title: T('Subtitles'), list: list }).then(function (v) {
-      if (v == null) return;
-      if (v === 'z') { if (ZW) zimaWebStop(); else zimaWebStart(); return; }
-      zimaWebStop();
-      Player.selectTrack('text', parseInt(v, 10));
-    });
-  }
-  function zimaWebStart() {
-    var b = settings().zima, url = S.playing && (S.epCtx && S.epCtx.seasons ? (S.epCtx.seasons[S.epCtx.si].episodes[S.epCtx.i] || {}).url : S.playing.url);
-    if (!b || !url) return;
-    try { Player.selectTrack('text', -1); } catch (e) { /* */ }
-    var z = ZW = { id: '', got: 0, cues: [], state: '', asked: -1, t: null, p: null, said: false };
-    var ask = function () {
-      var now = Player.time() / 1000;
-      z.asked = now;
-      return xhr('POST', b + '/api/job', JSON.stringify({ url: url, title: S.vodTitle || '', from: now }), 8000).then(function (r) { z.id = r.id || ''; });
-    };
-    var poll = function () {
-      if (ZW !== z) return;
-      (z.id ? Promise.resolve() : ask()).then(function () {
-        return xhr('GET', b + '/api/subs/' + z.id + '?since=' + z.got, null, 8000);
-      }).then(function (r) {
-        if (ZW !== z) return;
-        z.state = r.state || '';
-        (r.cues || []).forEach(function (c) { z.cues.push(c); });
-        z.got += (r.cues || []).length;
-        z.cues.sort(function (a, c) { return a[0] - c[0]; });
-        var now = Player.time() / 1000, cov = (r.covered || []).some(function (x) { return now >= x[0] && now <= x[1] + 60; });
-        if (!cov && z.state !== 'done' && Math.abs(now - z.asked) > 30) z.id = '';      // jumped somewhere not heard yet
-        if (z.state === 'error') { toast(T('⚠ The Zima could not listen to this video')); return; }
-        z.p = setTimeout(poll, z.state === 'done' ? 30000 : 3000);
-      }, function () { if (ZW !== z) return; toast(T('⚠ The Zima is not answering – is it switched on?')); z.p = setTimeout(poll, 10000); });
-    };
-    z.t = setInterval(function () {
-      var now = Player.time() / 1000, txt = '';
-      for (var i = z.cues.length - 1; i >= 0; i--) { var c = z.cues[i]; if (c[0] <= now) { if (now <= c[1] + 0.3) txt = c[2]; if (now - c[0] > 30) break; } }
-      if ($('o-sub').textContent !== txt) $('o-sub').textContent = txt;
-      if (!z.said && z.cues.length) { z.said = true; toast(T('🗣 Greek subtitles from the Zima ✔')); }
-    }, 250);
-    toast(T('🗣 The Zima is listening… first subtitles in ~1 minute'));
-    poll();
-  }
-  /** 3.3 · the Zima has subtitles for this film already → on by themselves */
-  function zimaAuto(url) {
-    var b = settings().zima;
-    if (!b || ZW) return;
-    xhr('POST', b + '/api/check', JSON.stringify({ url: url }), 5000).then(function (r) {
-      if (r && r.n > 0 && !ZW && S.kind === 'vod' && S.playing) zimaWebStart();
-    }, function () { /* the Zima is off */ });
-  }
-  function zimaWebStop() {
-    if (!ZW) return;
-    clearInterval(ZW.t); clearTimeout(ZW.p);
-    if (ZW.id && ZW.state !== 'done' && settings().zima) xhr('POST', settings().zima + '/api/stop/' + ZW.id, '{}', 5000).catch(function () { /* the Zima is off */ });
-    ZW = null;
-    $('o-sub').textContent = '';
-  }
-
   function trackMenu(kind) {
     var t = Player.tracks(kind);
     if (!t.length) { toast(kind === 'audio' ? T('No other audio tracks') : T('No subtitles')); return; }
@@ -4373,7 +3773,7 @@
     else if (a === 'back10') seekBy(-10);
     else if (a === 'fwd30') seekBy(30);
     else if (a === 'audio') trackMenu('audio');
-    else if (a === 'subs') { if (settings().zima && S.kind === 'vod' && !android) zimaWebMenu(); else trackMenu('text'); }
+    else if (a === 'subs') trackMenu('text');
     else if (a === 'fav') toggleFav(S.playing);
     else if (a === 'close') exitFull();
     else if (a === 'dark') screenOff(true);
@@ -5011,7 +4411,7 @@
   }
 
   // ───────────────────────── actions ─────────────────────────
-  var DATA_ACTS = { section: 1, gsearch: 1, guide: 1, sports: 1, mylist: 1, cw: 1, reload: 1, cast: 1 };
+  var DATA_ACTS = { section: 1, gsearch: 1, guide: 1, mylist: 1, cw: 1, reload: 1 };
   function act(a, el) {
     if (S.loadingData && (DATA_ACTS[a] || /^cw/.test(a))) {   // ⚡ the list is still being read – do it as soon as it is there
       toast(T('⏳ One moment – reading the playlist…'));
@@ -5059,12 +4459,9 @@
       case 'i-trailer': playTrailer(S.trailer); break;
       case 'mylist': wlMenu(); break;
       case 'trailer-close': closeTrailer(); break;
-      case 'sports': sportsMenu(); break;
-      case 'set-teams': teamsMenu(); break;
       case 'set-xmltv': xmltvMenu(); break;
       case 'set-log': logMenu(); break;
       case 'set-news': whatsNew(null); break;
-      case 'set-sync': break;
       case 'set-ui': settings().ui = classicUi() ? 'modern' : 'classic'; saveMeta(); applyUi(); renderSettings(); toast(classicUi() ? T('🪶 Classic look – light') : T('✨ 4.0 – new look')); break;
       case 'set-one': settings().oneDevice = settings().oneDevice === false; saveMeta(); renderSettings(); if (settings().oneDevice !== false) oneListen(); else oneStop(); break;
       case 'set-about': aboutBox(); break;
@@ -5083,10 +4480,7 @@
       case 'cw-edit': cwEdit(); break;
       case 'set-check': checkChannels(); break;
       case 'guide': openGuide(); break;
-      case 'radar': openRadar(''); break;
       case 'gsearch': globalSearch(); break;
-      case 'cast': castMenu(); break;
-      case 'cast-pp': case 'cast-back': case 'cast-fwd': case 'cast-prev': case 'cast-next': case 'cast-vdn': case 'cast-vup': case 'cast-stop': castAct(a); break;
       case 'sr': searchOpen(arg, i); break;
       case 'sr-deep': searchDeep(); break;
       case 'kb': kbPress(arg); break;
@@ -5096,15 +4490,12 @@
       case 'set-keys': keysMenu(); break;
       case 'set-rc': rcMenu(); break;
       case 'set-conn': settings().connCheck = settings().connCheck === 'off' ? 'on' : 'off'; saveMeta(); renderSettings(); break;
-      case 'set-zima': zimaSetup(); break;
-      case 'i-zima': zimaPrepare(); break;
       case 'set-sublangs': subLangsMenu(); break;
       case 'set-autosubs': settings().autoSubs = settings().autoSubs === 'off' ? 'on' : 'off'; saveMeta(); renderSettings();
         if (settings().autoSubs !== 'off' && settings().subLang === 'off') toast(T('Choose the subtitle language in «💬 Preferred subtitles»')); break;
       case 'set-text': lookMenu('text'); break;
       case 'set-remote': remoteSetup(); break;
       case 'set-remauto': settings().remoteAuto = !settings().remoteAuto; saveMeta(); renderSettings(); break;
-      case 'set-saver': saverMenu(); break;
       case 'set-afr': afrMenu(); break;
       case 'set-pass': passMenu(); break;
       case 'season': renderEpisodes(i); break;
@@ -5126,7 +4517,6 @@
   // ───────────────────────── keys ─────────────────────────
   function handleKey(k) {
     S.lastKeyAt = Date.now();
-    if (saverOff()) return true;                    // the first key only wakes the screen
     if (!$('blackout').classList.contains('hidden')) { if (k !== 447 && k !== 448 && k !== 449) screenOff(false); return k !== 447 && k !== 448 && k !== 449; }   // 🌙 picture back (volume keys stay volume)
     if (keyAction(k)) return true;                  // 🎨 4.5 · colour buttons the user set
     if (S.trailerOn) { if (inArr(k, BACK_KEYS) || k === 13) closeTrailer(); return true; }   // 🎞 trailer on screen
@@ -5201,7 +4591,6 @@
       if (t.closest && t.closest('#blackout')) { screenOff(false); return; }
       var pa = t.closest('[data-pact]');
       if (pa) { playerAction(pa.getAttribute('data-pact')); return; }
-      if (t.closest('#cb-prog')) { castSeekTap(e); return; }
       if (t.closest('#player')) { if (S.full) { if ($('osd').classList.contains('off')) showOsd(); else $('osd').classList.add('off'); } else goFull(); return; }
       if (t.id === 'modal' && !(M.opts && M.opts.noClose)) { closeModal(null); return; }
       var el = t.closest('[data-act], input[data-f]');
@@ -5263,7 +4652,6 @@
       else modal({ title: T('⬆ Update failed'), text: String(msg || '') });
     },
     onSleep: function () {
-      if (CAST.state === 'connected' && CAST.title) { castSavePos(true); try { AndroidApp.castControl('stop', 0); } catch (e) { /* */ } }
       if (S.kidsTimer && !S.sleepAt) { S.nativeOn = false; kidsStopTrack(); if (!android) { try { Player.stop(); } catch (e) { /* */ } closePlayer(); } kidsGate(); return; }
       if (!S.sleepAt) return;
       S.sleepAt = 0; clearTimeout(sleepT);
@@ -5275,7 +4663,6 @@
       var it; try { it = JSON.parse(json); } catch (e) { return; }
       if (it && it.source && (it.source.type === 'xtream' || it.source.type === 'm3u')) receivePlaylists([it]);
     },
-    onCast: onCast,
     openFromHome: function (k) { openFromHome(k); },
     onXmltv: function (id, code, text) { var f = XNET[id]; delete XNET[id]; if (f) f(code, text); },
     onNativeResult: function (json) {
@@ -5285,7 +4672,7 @@
       CONN.endAt = Date.now();
       if (r.pass === 'on' || r.pass === 'off') { settings().pass2 = r.pass; saveMeta(); }
       if (r.favs && r.favs.length) r.favs.forEach(function (k) { var e = S.by[k]; if (e) toggleFav(e.c); });   // ⭐ pressed in the player
-      if (r.then) setTimeout(function () { runKeyAct(r.then); }, 300);                                      // 🎨 colour button: guide / radar / search … after the player   // 🔊 3.4: the Soundbar button in the player is kept
+      if (r.then) setTimeout(function () { runKeyAct(r.then); }, 300);                                      // 🎨 colour button: guide / search … after the player   // 🔊 3.4: the Soundbar button in the player is kept
       if (UPD && Date.now() - (updAsked[UPD.tag] || 0) > 3600000) setTimeout(askUpdate, 1500);   // a new version came out while watching
       if (r.live) {
         var e = r.key && S.by[r.key], c = e ? e.c : S.zap[r.index + (S.zapOff || 0)];
@@ -5312,7 +4699,7 @@
         if (S.epCtx && r.key && (r.ended || nearEnd(r.pos, r.dur))) offerNext();
       }
     },
-    _key: handleKey, _state: S, _nav: Nav, _t: { checkReminders: checkReminders, epCheck: epCheck, buildLog: function () { return buildLog(); }, dlog: dlog, saveData: saveData, histText: histText, histShow: histShow, connGuard: connGuard, connReset: function () { CONN.at = 0; CONN.okUntil = 0; CONN.endAt = 0; }, connOwnReset: function () { CONN.ownAt = 0; }, pmOpen: function () { pmOpen(); }, PM: function () { return PM; }, countriesWizard: function (f) { return countriesWizard(f); }, resetOrganisation: function () { resetOrganisation(); }, openManage: function (m) { openManage(m || 'cats'); }, rcListen: function () { rcListen(); } }
+    _key: handleKey, _state: S, _nav: Nav, _t: { checkReminders: checkReminders, buildLog: function () { return buildLog(); }, dlog: dlog, saveData: saveData, histText: histText, histShow: histShow, connGuard: connGuard, connReset: function () { CONN.at = 0; CONN.okUntil = 0; CONN.endAt = 0; }, connOwnReset: function () { CONN.ownAt = 0; }, pmOpen: function () { pmOpen(); }, PM: function () { return PM; }, countriesWizard: function (f) { return countriesWizard(f); }, resetOrganisation: function () { resetOrganisation(); }, openManage: function (m) { openManage(m || 'cats'); }, rcListen: function () { rcListen(); }, RX: function () { return RX; }, TVC: function () { return TVC; } }
   };
 
 
@@ -5324,10 +4711,6 @@
 
   // ═════════════════════════ 2.0 · menu (rail on TV, bar on phones) ═════════════════════════
   var NAV_SCREENS = { home: 1, browse: 1, guide: 1, search: 1, settings: 1, playlists: 1 };
-  /** 🖥 look: «modern» (menu, big picture, rows) or «classic» (light, like 1.x – best for Fire TV sticks) */
-  function isFireTv() {
-    try { return !!(window.AndroidApp && AndroidApp.deviceInfo && /amazon|\bAFT/i.test(String(AndroidApp.deviceInfo()))); } catch (e) { return false; }
-  }
   function classicUi() { return settings().ui === 'classic'; }      // 4.0: the new look for every TV, Fire TV and Android box too
   function applyUi() {
     var c = classicUi();
@@ -5385,7 +4768,7 @@
   }
   function navMore() {
     modal({ title: T('More'), list: [
-      { label: T('📅 TV guide'), value: 'guide' }, { label: T('⚽ My teams'), value: 'sports' }, { label: T('🔖 My list'), value: 'mylist' },
+      { label: T('📅 TV guide'), value: 'guide' }, { label: T('🔖 My list'), value: 'mylist' },
       { label: T('📋 Playlists'), value: 'playlists' }, { label: T('👤 Who is watching?'), value: 'profile' }, { label: T('🔄 Reload'), value: 'reload' },
       { label: T('⚙ Settings'), value: 'settings' }, { label: T('📰 What\'s new'), value: 'set-news' }, { label: 'ℹ️ ' + T('About'), value: 'set-about' }] })
       .then(function (v) { if (v) act(v, document.createElement('div')); });
@@ -5413,10 +4796,8 @@
   function renderHero() {
     var h = null, nw = Date.now() / 1000;
     if (S.data && !S.loadingData) {
-      var m = (SP.res || []).filter(function (x) { return x.st <= nw && x.en > nw; })[0];
       var cw = cwList().filter(function (x) { var e = S.by[x.key]; return !e || allowed(e); })[0];
-      if (m) h = { k: '⚽ ' + T('LIVE now'), t: m.t, s: '📺 ' + m.chans[0].name, img: m.chans[0].logo, logo: true };
-      else if (cw) {
+      if (cw) {
         var pct = cw.dur > 0 ? Math.min(100, Math.round(100 * cw.pos / cw.dur)) : 0;
         h = { k: T('⏯ Continue watching'), t: cw.name, s: (cw.ep ? 'S' + cw.ep.season + ' · ' + cw.ep.label + ' · ' : '') + T('stopped at {0}', fmt(cw.pos)), img: cw.img, poster: true, pct: pct };
       } else {
@@ -5490,7 +4871,6 @@
         var i = arg.indexOf(':'), kind = arg.slice(0, i), key = arg.slice(i + 1), e = S.by[key] || (FEED.by[key]);
         if (kind === 'vod' && e) h = spotVod(e.c, e.g);
         else if (kind === 'live' && e) { var p = nowProg(e.c); h = { k: '📺 ' + gname(e.g), t: e.c.name, s: p ? T('Now: {0}', p.t) : '', img: e.c.logo, logo: true }; }
-        else if (kind === 'match') { var m = (SP.res || []).filter(function (x2) { return x2.en > Date.now() / 1000; })[+key]; if (m) h = { k: '⚽ ' + (m.st <= Date.now() / 1000 ? T('LIVE now') : dayLabel(m.st) + ' ' + fmtHM(m.st)), t: m.t, s: '📺 ' + m.chans[0].name, img: m.chans[0].logo, logo: true }; }
       }
       if (h) spotShow(h);
     }, 140);
@@ -5541,7 +4921,6 @@
   }
   function heroGo(arg) {
     if (!arg) return;
-    if (arg === 'match') { var nw = Date.now() / 1000, m = (SP.res || []).filter(function (x) { return x.st <= nw && x.en > nw; })[0]; if (m) { S.list = m.chans; playLive(m.chans[0]); } return; }
     homeCard(arg);
   }
   function hcImg(url, fb) { return url && /^https?:|^data:/i.test(url) ? '<img loading="lazy" decoding="async" src="' + esc(url) + '" alt="" onerror="this.remove()">' : fb; }
@@ -5564,16 +4943,9 @@
       return '<div class="hc ch" data-f data-zone="hr-fav" data-act="hc" data-arg="live:' + esc(e.c.key) + '"><div class="hi">' + hcImg(e.c.logo, '📺') +
         (pct ? '<div class="hpb"><i style="width:' + pct + '%"></i></div>' : '') + '</div><div class="hn">' + esc(e.c.name) + '</div><div class="hs2">' + esc(p ? p.t : '') + '</div></div>';
     }));
-    // ⚽ matches of my teams
-    row(T('⚽ My teams'), (SP.res || []).filter(function (m) { return m.en > nw; }).slice(0, 12).map(function (m, i) {
-      var live = m.st <= nw;
-      return '<div class="hc w" data-f data-zone="hr-sp" data-act="hc" data-arg="match:' + i + '"><div class="hi">' + hcImg(m.chans[0].logo, '⚽') + (live ? '<span class="live">' + esc(T('LIVE')) + '</span>' : '') +
-        '</div><div class="hn">' + esc(m.t) + '</div><div class="hs2">' + esc((live ? '🔴 ' : dayLabel(m.st) + ' ' + fmtHM(m.st) + ' · ') + m.chans[0].name) + '</div></div>';
-    }));
     // 🔖 my list
     row(T('🔖 My list'), (S.data.wl || []).map(function (x) { return S.by[x.key]; }).filter(function (e) { return e && allowed(e); }).slice(0, 30).map(function (e) {
-      var nn = S.data.epn && S.data.epn[e.c.key] && S.data.epn[e.c.key].nw;
-      return '<div class="hc p" data-f data-zone="hr-wl" data-act="hc" data-arg="vod:' + esc(e.c.key) + '"><div class="hi">' + hcImg(e.c.logo, '🎬') + (nn ? '<span class="nb">🆕 ' + nn + '</span>' : '') +
+      return '<div class="hc p" data-f data-zone="hr-wl" data-act="hc" data-arg="vod:' + esc(e.c.key) + '"><div class="hi">' + hcImg(e.c.logo, '🎬') +
         '</div><div class="hn">' + esc(e.c.name) + '</div></div>';
     }));
     // 📺 last watched channels
@@ -5587,8 +4959,6 @@
     if (!arg) return;
     var i = arg.indexOf(':'), kind = arg.slice(0, i), key = arg.slice(i + 1);
     if (kind === 'cw') { cwPlay(key); return; }
-    if (kind === 'match') { var m = (SP.res || []).filter(function (x) { return x.en > Date.now() / 1000; })[+key]; if (!m) return;
-      if (m.st <= Date.now() / 1000) { S.list = m.chans; playLive(m.chans[0]); } else sportsMenu(); return; }
     var e = S.by[key];
     if (!e && FEED.by[key]) { e = FEED.by[key]; S.by[key] = e; }          // 4.0: a film of the «New» row whose category is not in memory now
     if (!e || !allowed(e)) { toast(T('Not in this playlist any more')); return; }
@@ -5600,6 +4970,7 @@
     }
     // a film / series: open its page
     openSection(e.g.section);
+    clearTimeout(catT);                       // 5.0 · the focused first category must not open itself 0.3 s later and replace the film
     S.cur = { v: 'gsearch', q: e.c.name, list: [e.c] };
     renderItems();
     setMPane('items');
@@ -5935,7 +5306,7 @@
     if (!src || settings().connCheck === 'off' || (src.type !== 'xtream' && !(src.location && /get\.php\?/i.test(src.location)))) return Promise.resolve(true);
     if (now - CONN.endAt < 90000 || now < (CONN.okUntil || 0)) return Promise.resolve(true);   // our own last connection / «play anyway» a moment ago
     var ours = (S.pv || S.nativeOn || (S.full && S.playing) || now - (CONN.ownAt || 0) < 90000) ? 1 : 0;
-    var ask = now - CONN.at < 20000 && CONN.acc ? Promise.resolve(CONN.acc) : Core.xtAccount(src, 1800).then(function (a) { CONN.at = Date.now(); CONN.acc = a; return a; });
+    var ask = now - CONN.at < 120000 && CONN.acc ? Promise.resolve(CONN.acc) : Core.xtAccount(src, 1200).then(function (a) { CONN.at = Date.now(); CONN.acc = a; return a; });
     return ask.then(function (a) {
       var max = parseInt(a.max, 10) || 0, act = parseInt(a.active, 10);
       if (!max || isNaN(act) || act - ours < max) return true;
@@ -6045,9 +5416,6 @@
     L.push('');
     L.push('--- state ---');
     add('Screen', S.screen + ' · section ' + S.section + ' · player ' + (S.nativeOn ? 'native' : S.full ? 'web' : 'off'));
-    add('Teams search', function () { return JSON.stringify({ teams: teams(), busy: SP.busy, channels: SP.total, done: SP.done, programmes: SP.progs, noGuide: SP.noEpg, found: (SP.res || []).length, err: SP.err, at: SP.t ? new Date(SP.t).toTimeString().slice(0, 8) : '' }); });
-    add('Episodes check', function () { return JSON.stringify({ busy: EPC.busy, following: followed().length }); });
-    add('Cast', function () { return JSON.stringify({ avail: CAST.avail, devices: CAST.devices.length, state: CAST.state, ps: CAST.ps, err: CAST.err, via: CAST.via }); });
     add('Guide (XMLTV)', function () { return JSON.stringify(XMLTV.info || null); });
     L.push('');
     L.push('--- app log (newest last) ---');
@@ -6130,30 +5498,23 @@
       var series = !!(c.series_id && !c.url);
       S.data.wl.unshift({ key: c.key, name: c.name, img: c.logo || '', series_id: series ? c.series_id : null, t: Date.now() });
       rememberVod(c);
-      if (series && S.selected === c && S.seasons && S.seasons.length) epBaseline(c.key, S.seasons);
-      toast(series ? T('🔖 Added to my list – I will tell you when a new episode comes out') : T('🔖 Added to my list'));
+      toast(T('🔖 Added to my list'));
     }
     saveData(); updateWlBtn(); renderMyListBtn();
   }
-  function wlNewCount(sec) {
-    var n = 0, ep = (S.data && S.data.epn) || {};
-    followed().forEach(function (f) { var e = S.by[f.key]; if ((!sec || !e || e.g.section === sec) && ep[f.key] && ep[f.key].nw) n += ep[f.key].nw; });
-    return n;
-  }
   function renderMyListBtn() {
     var b = $('home-mylist'); if (!b) return;
-    var n = wlNewCount(null), cnt = (S.data && S.data.wl) ? S.data.wl.length : 0;
-    b.textContent = T('🔖 My list') + (cnt ? ' (' + cnt + ')' : '') + (n ? '  🆕 ' + n : '');
+    var cnt = (S.data && S.data.wl) ? S.data.wl.length : 0;
+    b.textContent = T('🔖 My list') + (cnt ? ' (' + cnt + ')' : '');
   }
   function wlMenu() {
     if (!S.data) return;
     var l = (S.data.wl || []).map(function (x) { return S.by[x.key]; }).filter(function (e) { return e && allowed(e); });
     var mv = l.filter(function (e) { return e.g.section === 'movie'; }).length, sr = l.filter(function (e) { return e.g.section === 'series'; }).length;
-    if (!mv && !sr) { modal({ title: T('🔖 My list'), text: T('Empty. In a film or series press «🔖 Want to watch» – it waits for you here. For series you also get a message when a new episode comes out.') }); return; }
+    if (!mv && !sr) { modal({ title: T('🔖 My list'), text: T('Empty. In a film or series press «🔖 Want to watch» – it waits for you here.') }); return; }
     var go = function (sec) { openWl(sec); var f = $('items').querySelector('[data-f]'); if (f) Nav.focus(f); };
     if (!mv || !sr) { go(mv ? 'movie' : 'series'); return; }
-    var nn = wlNewCount('series');
-    modal({ title: T('🔖 My list'), list: [{ label: T('🎬 Movies ({0})', mv), value: 'movie' }, { label: T('📺 Series ({0})', sr) + (nn ? '  🆕 ' + nn : ''), value: 'series' }] })
+    modal({ title: T('🔖 My list'), list: [{ label: T('🎬 Movies ({0})', mv), value: 'movie' }, { label: T('📺 Series ({0})', sr), value: 'series' }] })
       .then(function (v) { if (v) go(v); });
   }
   function openWl(sec) {
@@ -6162,434 +5523,12 @@
     for (var i = 0; i < S.catList.length; i++) if (S.catList[i].v === 'wl') { selectCat(i); var ce = $('cats').children[i]; if (ce) Nav.focus(ce); clearTimeout(catT); break; }
     setMPane('items');
   }
-  // the series you follow: in my list + the ones you are watching (continue watching)
-  function followed() {
-    var out = [], seen = {};
-    if (!S.data) return out;
-    (S.data.wl || []).concat(S.data.cw || []).forEach(function (x) {
-      if (x.series_id && !seen[x.key]) { seen[x.key] = 1; out.push({ key: x.key, name: x.name, series_id: x.series_id }); }
-    });
-    return out.slice(0, 40);
-  }
-  function epStats(seasons) {
-    var n = 0, last = null;
-    (seasons || []).forEach(function (s) { s.episodes.forEach(function (e) { n++; if (!last || (e.added || 0) >= (last.e.added || 0)) last = { e: e, s: s.season }; }); });
-    return { n: n, label: last ? 'S' + last.s + ' · ' + last.e.label : '' };
-  }
-  function epBaseline(key, seasons) {
-    if (!S.data) return;
-    if (!S.data.epn) S.data.epn = {};
-    var st = epStats(seasons), b = S.data.epn[key];
-    if (!st.n) return;
-    if (!b) S.data.epn[key] = { n: st.n, nw: 0, t: Date.now() };
-    else if (st.n > b.n) { b.n = st.n; b.t = Date.now(); }   // you are looking at them right now
-    else return;
-    saveData();
-  }
-  function epSeen(key) {
-    var b = S.data && S.data.epn && S.data.epn[key];
-    if (b && b.nw) { b.nw = 0; saveData(); renderMyListBtn(); }
-  }
-  var EPC = { busy: false, news: [] };
-  function epCheck() {
-    var src = source();
-    if (EPC.busy || !src || src.type !== 'xtream' || !S.data) return;
-    if (!S.data.epn) S.data.epn = {};
-    var list = followed().filter(function (f) { var b = S.data.epn[f.key]; return !b || Date.now() - (b.c || 0) > 6 * 3600 * 1000; });
-    if (!list.length) return;
-    EPC.busy = true;
-    var data = S.data, i = 0;
-    var next = function () {
-      if (S.data !== data || i >= list.length) { EPC.busy = false; saveData(); renderMyListBtn(); epTell(); return; }
-      var f = list[i++];
-      Core.xtSeriesInfo(src, f.series_id).then(function (r) {
-        var st = epStats(r.seasons), b = data.epn[f.key];
-        if (!st.n) return;
-        if (!b) { data.epn[f.key] = { n: st.n, nw: 0, c: Date.now() }; return; }
-        b.c = Date.now();
-        if (st.n > b.n) { b.nw = (b.nw || 0) + (st.n - b.n); b.n = st.n; EPC.news.push({ key: f.key, name: f.name, label: st.label, n: b.nw }); }
-      }, function () { /* try again next time */ }).then(function () { setTimeout(next, 1500); });
-    };
-    next();
-  }
-  var epT = 0;
-  function epTell() {
-    clearTimeout(epT);
-    if (!EPC.news.length) return;
-    var saver = $('saver') && !$('saver').classList.contains('hidden');
-    if (modalOpen() || S.full || S.nativeOn || saver || S.screen === 'manage' || Date.now() - (S.lastKeyAt || 0) < 4000) { epT = setTimeout(epTell, 10000); return; }
-    var l = EPC.news.splice(0);
-    try { if (window.AndroidApp && AndroidApp.notify) AndroidApp.notify(T('🆕 New episode: {0}', l[0].name)); } catch (e) { /* */ }
-    modal({ title: T('🆕 New episodes'), text: T('New in the series you follow:'),
-      list: l.map(function (x) { return { label: '📺 ' + x.name + '  ·  ' + x.label + (x.n > 1 ? '  (+' + x.n + ')' : ''), value: x.key }; }).concat([{ label: T('Close'), value: '' }]) })
-      .then(function (key) {
-        var e = key && S.by[key];
-        if (!e) return;
-        epSeen(key);
-        openWl('series');
-        var idx = S.list.indexOf(e.c);
-        if (idx < 0) { S.cur = { v: 'gsearch', q: e.c.name, list: [e.c] }; renderItems(); idx = 0; }
-        var el = $('items').querySelector('[data-act="item"][data-i="' + idx + '"]');
-        if (el) Nav.focus(el);
-        itemActivate(idx);
-      });
-  }
 
-  // ═════════════════════════ ⚽ my teams: find their matches in the TV guide, remind 10 minutes before ═════════════════════════
-  var SP = { busy: false, t: 0, done: 0, total: 0, res: [], err: '' };
-  function teams() { return (settings().teams || []).filter(function (t) { return t && String(t).trim(); }); }
-  var GR_LAT = { 'α': 'a', 'β': 'v', 'γ': 'g', 'δ': 'd', 'ε': 'e', 'ζ': 'z', 'η': 'i', 'θ': 'th', 'ι': 'i', 'κ': 'k', 'λ': 'l', 'μ': 'm', 'ν': 'n', 'ξ': 'x', 'ο': 'o', 'π': 'p', 'ρ': 'r', 'σ': 's', 'ς': 's', 'τ': 't', 'υ': 'y', 'φ': 'f', 'χ': 'ch', 'ψ': 'ps', 'ω': 'o' };
-  function spNorm(t) {
-    t = String(t || '').toLowerCase();
-    try { t = t.normalize('NFD').replace(/[̀-ͯ]/g, ''); } catch (e) { /* */ }
-    return t.replace(/ς/g, 'σ').replace(/[^a-z0-9α-ω]+/g, ' ').trim();
-  }
-  function greeklish(t) { return t.split('').map(function (ch) { return GR_LAT[ch] != null ? GR_LAT[ch] : ch; }).join(''); }
-  // everything to the same Latin spelling: ΠΑΟΚ = PAOK, Ολυμπιακός = Olympiacos = Olympiakos
-  function spCanon(t) { return greeklish(spNorm(t)).replace(/ou/g, 'u').replace(/oy/g, 'u').replace(/y/g, 'i').replace(/c/g, 'k').replace(/ph/g, 'f'); }
-  function teamVariants(name) { var v = spCanon(name); return v ? [v] : []; }
-  function teamIn(title, variants) {
-    var t = ' ' + spCanon(title) + ' ';
-    return variants.some(function (v) { return t.indexOf(' ' + v + ' ') >= 0; });
-  }
-  var SPORT_RE = /sport|αθλητ|spor|football|soccer|fussball|fußball|dazn|nova|cosmote|eurosport|espn|bein|arena|ert ?sport|ποδοσφ|super ?league|uefa|fifa|nba|euroleague|basket|μπασκ|liga|premier|bundesliga|calcio|match|sky/i;
-  function sportsChannels() {
-    var out = [], seen = {}, add = function (c, sport) { if (c && (c.stream_id || XMLTV.data) && !c.hidden && !seen[c.key] && out.length < (XMLTV.data ? 400 : 120)) { seen[c.key] = 1; out.push({ c: c, sport: !!sport }); } };
-    if (!S.data) return Promise.resolve(out);
-    var lazy = [];
-    S.data.groups.forEach(function (g) {
-      if (g.section !== 'live' || g.hidden || !kidsOK(g) || (g.locked && !S.unlocked)) return;
-      var sportCat = SPORT_RE.test(gname(g));
-      if (g.lazy && !g.fetched) { if (sportCat) lazy.push(g); return; }
-      g.channels.forEach(function (c) { if (sportCat || SPORT_RE.test(c.name)) add(c, true); });
-    });
-    return lazy.slice(0, 8).reduce(function (p, g) {
-      return p.then(function () { return loadLazy(g).then(function () { g.channels.forEach(function (c) { add(c, true); }); }, function () { /* */ }); });
-    }, Promise.resolve()).then(function () {
-      S.data.favorites.forEach(function (k) { var e = S.by[k]; if (e && e.g.section === 'live' && allowed(e)) add(e.c, SPORT_RE.test(e.c.name)); });
-      return out;
-    });
-  }
-  function sportsScan(manual) {
-    var src = source(), tl = teams();
-    if (SP.busy || !tl.length || !src || (src.type !== 'xtream' && !XMLTV.data)) return Promise.resolve();
-    SP.busy = true; SP.done = 0; SP.err = ''; SP.progs = 0; SP.noEpg = 0;
-    var vars = tl.map(function (t) { return { name: t, v: teamVariants(t) }; });
-    var data = S.data, found = [], all = [];
-    return sportsChannels().then(function (chs) {
-      SP.total = chs.length;
-      var i = 0, now = Date.now() / 1000;
-      return new Promise(function (resolve) {
-        var running = 0;
-        var pump = function () {
-          if (S.data !== data) { resolve(); return; }
-          while (running < 3 && i < chs.length) {
-            (function (x) {
-              var c = x.c;
-              running++;
-              // the whole guide of the channel (days ahead); if the server does not give it, the short one
-              (!c.stream_id ? Promise.resolve(xmltvList(c) || []) : Core.xtGuideAll(src, c.stream_id).then(null, function () { return []; })).then(function (l) {
-                if (!c.stream_id) return l;
-                if (l.length >= 8) return l;
-                return Core.xtGuide(src, c.stream_id, 60).then(function (sh) {       // few → also the short guide, together
-                  var have = {}; l.forEach(function (p) { have[p.st] = 1; });
-                  return l.concat(sh.filter(function (p) { return !have[p.st]; })).sort(function (a, b) { return a.st - b.st; });
-                }, function () { return l; });
-              }).then(function (l) {
-                l = l || [];
-                if (!l.length) SP.noEpg++;
-                l.forEach(function (pr) {
-                  if (pr.en < now || pr.st > now + 5 * 86400) return;
-                  SP.progs++;
-                  if (x.sport && pr.st < now + 86400) all.push({ c: c, p: pr });
-                  // the teams can be in the title or – on sports channels – only in the description
-                  vars.forEach(function (tm) {
-                    if (teamIn(pr.t, tm.v) || (x.sport && pr.d && teamIn(pr.d.slice(0, 300), tm.v))) found.push({ c: c, p: pr, team: tm.name });
-                  });
-                });
-              }, function () { SP.noEpg++; }).then(function () { running--; SP.done++; if (i >= chs.length && !running) resolve(); else pump(); });
-            })(chs[i++]);
-          }
-          if (!chs.length) resolve();
-        };
-        pump();
-      });
-    }).then(function () {
-      // the same match on several channels → one line, favorites first
-      var map = {}, favs = S.data ? S.data.favorites : [];
-      found.forEach(function (x) {
-        var k = spNorm(x.p.t + ' ' + (teamIn(x.p.t, teamVariants(x.team)) ? '' : x.p.d.slice(0, 60))) + '|' + Math.round(x.p.st / 600);
-        var title = x.p.t;
-        if (!teamIn(x.p.t, teamVariants(x.team)) && x.p.d) title = x.p.t + ' – ' + x.p.d.replace(/\s+/g, ' ').slice(0, 70);
-        var m = map[k] || (map[k] = { t: title, st: x.p.st, en: x.p.en, team: x.team, chans: [], p: x.p });
-        if (m.chans.indexOf(x.c) < 0) m.chans.push(x.c);
-      });
-      SP.res = Object.keys(map).map(function (k) { var m = map[k]; m.chans.sort(function (a, b) { return (favs.indexOf(b.key) >= 0) - (favs.indexOf(a.key) >= 0); }); return m; })
-        .sort(function (a, b) { return a.st - b.st; });
-      SP.all = all.sort(function (a, b) { return a.p.st - b.p.st; });
-      SP.t = Date.now(); SP.busy = false;
-      dlog('teams search: ' + SP.total + ' channels, ' + SP.progs + ' programmes, ' + SP.noEpg + ' without guide, ' + SP.res.length + ' matches');
-      // 🔔 10 minutes before every match – once (if you delete a reminder it does not come back)
-      var seen = settings().sportsSeen || (settings().sportsSeen = []), now = Date.now() / 1000, added = 0;
-      SP.res.forEach(function (m) {
-        var id = spNorm(m.t) + '|' + m.st;
-        if (m.st < now + 120 || seen.indexOf(id) >= 0) return;
-        seen.push(id);
-        var c = m.chans[0];
-        if (!hasReminder(c, m.p)) { (settings().reminders || (settings().reminders = [])).push({ key: c.key, ch: c.name, sid: c.stream_id, st: m.st, en: m.en, t: m.t, pre: 600 }); added++; }
-      });
-      if (seen.length > 300) seen.splice(0, seen.length - 300);
-      saveMeta();
-      if (added && !manual) toast(T('⚽ {0} new matches of your teams – I will remind you 10 minutes before', added));
-      if (SP.after) { SP.after = false; if (!manual) sportsMenu(); }
-    }, function (e) { SP.busy = false; SP.after = false; SP.err = String((e && e.message) || e); });
-  }
-  // 📋 everything on the sports channels in the next hours (also to see what the guide calls the matches)
-  function sportsAll() {
-    var now = Date.now() / 1000, seen = {}, l = (SP.all || []).filter(function (x) {
-      var k = x.c.key + '|' + x.p.st;
-      if (x.p.en < now || seen[k]) return false;
-      seen[k] = 1; return true;
-    }).slice(0, 80);
-    if (!l.length) { modal({ title: T('📋 Sports – next 24 hours'), text: T('The sports channels of your list have no TV guide right now.') }); return; }
-    modal({ title: T('📋 Sports – next 24 hours'), list: l.map(function (x, i) {
-      return { label: (x.p.st <= now ? '🔴 ' + T('LIVE') : '🕑 ' + dayLabel(x.p.st) + ' ' + fmtHM(x.p.st)) + '  ·  ' + x.p.t + '  ·  📺 ' + x.c.name, value: 'a' + i };
-    }) }).then(function (v) {
-      var x = v && l[+v.slice(1)]; if (!x) return;
-      if (x.p.st <= Date.now() / 1000) { S.list = [x.c]; playLive(x.c); return; }
-      var has = hasReminder(x.c, x.p);
-      modal({ title: x.p.t, text: dayLabel(x.p.st) + ' ' + fmtHM(x.p.st) + ' – ' + fmtHM(x.p.en) + '\n📺 ' + x.c.name + (x.p.d ? '\n\n' + x.p.d.slice(0, 300) : ''),
-        buttons: [{ label: has ? T('🔕 Cancel reminder') : T('🔔 Remind me 10 minutes before'), value: 'rem', primary: true }, { label: T('📺 Go to the channel'), value: 'go' }] })
-        .then(function (w) {
-          if (w === 'rem') {
-            if (has) delReminder(x.c, x.p);
-            else { (settings().reminders || (settings().reminders = [])).push({ key: x.c.key, ch: x.c.name, sid: x.c.stream_id, st: x.p.st, en: x.p.en, t: x.p.t, pre: 600 }); saveMeta(); toast(T('🔔 I will remind you at {0}', fmtHM(x.p.st - 600))); }
-          } else if (w === 'go') { S.list = [x.c]; playLive(x.c); }
-        });
-    });
-  }
-  function dayLabel(t) {
-    var d = new Date(t * 1000), n = new Date(), tm = new Date(n.getTime() + 86400000);
-    if (d.toDateString() === n.toDateString()) return T('Today');
-    if (d.toDateString() === tm.toDateString()) return T('Tomorrow');
-    return pad2(d.getDate()) + '/' + pad2(d.getMonth() + 1);
-  }
-  function sportsMenu() {
-    var src = source();
-    if (!src || (src.type !== 'xtream' && !XMLTV.data)) { modal({ title: T('⚽ My teams'), text: XMLTV.busy ? T('The TV guide is being downloaded – try again in a minute.') : T('This needs the TV guide: an Xtream login, or an M3U list with a guide link (XMLTV) – you can add one in ⚙ Settings.') }); return; }
-    if (!teams().length) { teamsMenu(); return; }
-    if (SP.busy) {
-      SP.after = true;                                   // opens by itself when the search is ready
-      modal({ title: T('⚽ My teams'), text: T('Searching the TV guide… {0} of {1} channels', SP.done, SP.total || '…') + '\n' + T('The list opens by itself when it is ready.') });
-      return;
-    }
-    if (!SP.t || Date.now() - SP.t > 30 * 60 * 1000) {
-      toast(T('⚽ Searching the TV guide…'));
-      sportsScan(true).then(function () { if (S.screen !== 'guide') sportsMenu(); });
-      return;
-    }
-    var now = Date.now() / 1000, l = SP.res.filter(function (m) { return m.en > now; }).slice(0, 40);
-    var list = l.map(function (m, i) {
-      var live = m.st <= now;
-      var rem = m.chans.some(function (c) { return hasReminder(c, m.p); });
-      return { label: (live ? '🔴 ' + T('LIVE') : '🕑 ' + dayLabel(m.st) + ' ' + fmtHM(m.st)) + (rem && !live ? ' 🔔' : '') + '  ·  ' + m.t +
-        '  ·  📺 ' + m.chans[0].name + (m.chans.length > 1 ? ' +' + (m.chans.length - 1) : ''), value: 'm' + i };
-    });
-    list.push({ label: T('📋 Everything on the sports channels (24 h)'), value: 'all' });
-    list.push({ label: T('🔄 Search again now'), value: 'again' });
-    list.push({ label: T('⚙ Change my teams'), value: 'teams' });
-    var info = T('Searched {0} channels · {1} programmes in the guide', SP.total, SP.progs) + (SP.noEpg ? ' · ' + T('{0} channels without guide', SP.noEpg) : '');
-    modal({ title: T('⚽ {0}', teams().join(', ')),
-      text: (l.length ? T('Matches found in the TV guide (next days). 🔔 = I remind you 10 minutes before.')
-        : !SP.total ? T('I found no sports channels in your list (category or channel name with Sport, Αθλητικά, Nova, Cosmote, DAZN …). Add your sports channels to ⭐ Favorites – I search those too.')
-        : T('No matches of your teams in the TV guide of the next days. Look at «📋 Everything on the sports channels» to see how the guide writes the matches – and tell me.')) + '\n' + info,
-      list: list }).then(function (v) {
-        if (!v) return;
-        if (v === 'teams') { teamsMenu(); return; }
-        if (v === 'all') { sportsAll(); return; }
-        if (v === 'again') { SP.t = 0; sportsMenu(); return; }
-        var m = l[+v.slice(1)]; if (!m) return;
-        if (m.st <= Date.now() / 1000) { S.list = m.chans.length > 1 ? m.chans : [m.chans[0]]; playLive(m.chans[0]); return; }
-        var c = m.chans[0], has = hasReminder(c, m.p);
-        modal({ title: '⚽ ' + m.t, text: dayLabel(m.st) + ' ' + fmtHM(m.st) + ' – ' + fmtHM(m.en) + '\n' + m.chans.map(function (x) { return '📺 ' + x.name; }).join('\n'),
-          buttons: [{ label: has ? T('🔕 Cancel reminder') : T('🔔 Remind me 10 minutes before'), value: 'rem', primary: true }, { label: T('📺 Go to the channel'), value: 'go' }] })
-          .then(function (w) {
-            if (w === 'rem') {
-              if (has) delReminder(c, m.p);
-              else { (settings().reminders || (settings().reminders = [])).push({ key: c.key, ch: c.name, sid: c.stream_id, st: m.st, en: m.en, t: m.t, pre: 600 }); saveMeta(); toast(T('🔔 I will remind you at {0}', fmtHM(m.st - 600))); }
-            } else if (w === 'go') { S.list = m.chans; playLive(c); }
-          });
-      });
-  }
-  function teamsMenu() {
-    askText(T('⚽ My teams – separate with commas (e.g. ΠΑΟΚ, Bayern)'), teams().join(', ')).then(function (v) {
-      if (v == null) return;
-      settings().teams = v.split(/[,;\n]+/).map(function (x) { return x.trim(); }).filter(Boolean).slice(0, 10);
-      settings().sportsSeen = [];
-      saveMeta(); SP.t = 0; SP.res = [];
-      if (S.screen === 'settings') renderSettings();
-      if (teams().length) { toast(T('⚽ Searching the TV guide…')); sportsScan(true).then(function () { sportsMenu(); }); }
-    });
-  }
-
-  // ───────────────────────── 📺 Google Cast (phones / tablets → TV) ─────────────────────────
-  // The TV (Chromecast, Google TV, LG, newer Samsung) plays the stream itself, the phone is the remote.
-  // While connected, everything you start (channel, film, episode, catch-up …) goes to the TV.
-  var CAST = { avail: false, devices: [], state: 'none', ps: '', pos: 0, dur: 0, pl: null, err: '', saveT: 0, lastKey: '', lastPos: 0, lastDur: 0 };
-  function castOn() { return CAST.state === 'connected' || CAST.state === 'connecting'; }
+  // phone / tablet (touch) or TV?
   var HANDHELD = null;
   function handheld() {
     if (HANDHELD === null) { try { HANDHELD = !!(window.AndroidApp && AndroidApp.deviceKind && AndroidApp.deviceKind() === 'handheld'); } catch (e) { HANDHELD = false; } }
     return HANDHELD;
-  }
-  function castBtns() {
-    var show = handheld() || (CAST.avail && (CAST.devices.length > 0 || CAST.state !== 'none'));
-    ['home-cast', 'b-cast'].forEach(function (id) {
-      var b = $(id); if (!b) return;
-      b.classList.toggle('hidden', !show);
-      b.classList.toggle('on', CAST.state === 'connected');
-    });
-  }
-  function castMenu() {
-    if (CAST.state === 'connected' || CAST.state === 'connecting') {
-      modal({ title: '📺 ' + (CAST.device || T('TV')), text: CAST.title ? T('Now on the TV: {0}', CAST.title) : T('Connected. Choose a channel, film or episode – it plays on the TV.'),
-        list: [{ label: T('⏹ Stop casting'), value: 'stop' }, { label: T('Close'), value: '' }] })
-        .then(function (v) { if (v === 'stop') castDisconnect(); });
-      return;
-    }
-    var list = CAST.devices.map(function (d) { return { label: '📺 ' + d.name + (d.desc ? '  · ' + d.desc : '') + '  (Google Cast)', value: d.id }; });
-    list.push({ label: T('🪞 Mirror the whole screen (Smart View / Screen cast)'), value: '#mirror' });
-    modal({ title: T('📺 Play on the TV'),
-      text: CAST.devices.length ? T('Google Cast: the TV plays by itself – best picture, the phone is only the remote. Mirror: the TV shows exactly what is on this screen.')
-        : T('No Google Cast TV found on this Wi-Fi. Use «Mirror» – it works with most Samsung, LG, Sony, Philips … TVs.'),
-      list: list })
-      .then(function (id) {
-        if (!id) return;
-        if (id === '#mirror') { castMirror(); return; }
-        try { AndroidApp.castConnect(id); } catch (e) { return; }
-        CAST.state = 'connecting'; CAST.err = ''; castBtns();
-        toast(T('Connecting to the TV…'));
-      });
-  }
-  // 🪞 the phone's own screen mirroring – the TV shows everything, also the built-in player with subtitles
-  function castMirror() {
-    var opened = '';
-    try { opened = AndroidApp.openMirror ? AndroidApp.openMirror() : ''; } catch (e) { /* */ }
-    var how = T('1. Swipe down twice from the top of the screen.') + '\n' +
-      T('2. Tap «Smart View» (Samsung) or «Screen cast» / «Cast» / «Screen mirroring».') + '\n' +
-      T('3. Choose your TV (on the TV allow it once, if asked).') + '\n' +
-      T('4. Come back here and play – turn the tablet / phone sideways for full screen.');
-    setTimeout(function () {
-      modal({ title: T('🪞 Mirror the screen'),
-        text: (opened ? T('The mirroring screen opened – choose your TV there. Then come back and play.') + '\n\n' + T('If it did not work:') + '\n' : '') + how + '\n\n' +
-          T('TV not in the list? On the TV turn on «Screen mirroring» / «Screen Share» (LG) and keep both on the same Wi-Fi.') });
-    }, opened ? 1200 : 0);
-  }
-  function castDisconnect() {
-    castSavePos(true);
-    try { AndroidApp.castDisconnect(); } catch (e) { /* */ }
-  }
-  // live streams: Google's player on the TV wants HLS (.m3u8) – most IPTV servers give the same channel that way too
-  function castUrls(url, live) {
-    var u = [];
-    if (live) {
-      if (/\.ts(\?|$)/i.test(url)) u.push(url.replace(/\.ts(\?|$)/i, '.m3u8$1'));
-      else if (/\/\d+$/.test(url)) u.push(url + '.m3u8');
-    }
-    u.push(url);
-    return u;
-  }
-  function castPlay(p) {
-    var it = p && p.items && p.items[p.index || 0];
-    if (!it || !it.url) return;
-    castSavePos(true);
-    CAST.pl = p; CAST.err = '';
-    try {
-      AndroidApp.castLoad(JSON.stringify({ urls: castUrls(it.url, !!p.live), title: it.title || '', key: it.key || '', live: !!p.live, startMs: p.startMs || 0 }));
-    } catch (e) { toast(T('Could not send to the TV')); return; }
-    toast(T('📺 Playing on {0}', CAST.device || T('the TV')));
-    kidsStartTrack();
-  }
-  function castZap(d) {
-    var p = CAST.pl; if (!p || !p.live || !p.items) return;
-    var n = p.items.length, i = ((p.index || 0) + d + n) % n;
-    var q = {}; Object.keys(p).forEach(function (k) { q[k] = p[k]; });
-    q.index = i; q.startMs = 0;
-    var e = S.by[p.items[i].key]; if (e) { S.lastLive = e.c; addRecent(e.c); }
-    castPlay(q);
-  }
-  // remember where you stopped (films / episodes) – the same way as with the player on the phone
-  function castSavePos(final) {
-    var k = CAST.lastKey;
-    if (!k || !S.data) return;
-    var pos = CAST.lastPos, dur = CAST.lastDur, p = S.data.positions;
-    if (pos <= 0 && !final) return;
-    if (nearEnd(pos, dur)) markWatched(k);
-    if (pos > 60000 && (dur <= 0 || pos < dur - 120000)) p[k] = pos; else if (pos > 0 || final) delete p[k];
-    cwPos(k, p[k] || 0, dur, nearEnd(pos, dur));
-    if (final) { CAST.lastKey = ''; CAST.lastPos = 0; if (S.screen === 'home') renderCW(); kidsStopTrack(); }
-    saveData();
-  }
-  function castBar() {
-    var on = CAST.state === 'connected' || CAST.state === 'connecting';
-    $('cast-bar').classList.toggle('hidden', !on);
-    document.body.classList.toggle('casting', on);
-    if (!on) return;
-    var live = !!CAST.live, vod = CAST.title && !live;
-    $('cb-title').textContent = CAST.title || (CAST.state === 'connecting' ? T('Connecting to the TV…') : T('Choose what to watch'));
-    var st = { playing: T('▶ playing'), paused: T('⏸ paused'), buffering: T('⏳ loading…'), loading: T('⏳ loading…'), ended: T('✓ finished'), idle: '' }[CAST.ps] || '';
-    var sub = '📺 ' + (CAST.device || T('TV')) + (st ? ' · ' + st : '');
-    if (vod && CAST.dur > 0) sub += ' · ' + fmt(CAST.pos) + ' / ' + fmt(CAST.dur);
-    if (CAST.via === 'phone' && CAST.title) sub += ' · ' + T('via this phone – keep it on the Wi-Fi');
-    if (CAST.vol != null) sub += ' · 🔊 ' + CAST.vol + '%';
-    $('cb-sub').textContent = sub;
-    $('cb-prog').classList.toggle('hidden', !(vod && CAST.dur > 0));
-    $('cb-fill').style.width = (CAST.dur > 0 ? Math.min(100, 100 * CAST.pos / CAST.dur) : 0) + '%';
-    var zap = live && CAST.pl && CAST.pl.items && CAST.pl.items.length > 1;
-    $('cb-prev').classList.toggle('off', !zap); $('cb-next').classList.toggle('off', !zap);
-    $('cb-back').classList.toggle('off', !vod); $('cb-fwd').classList.toggle('off', !vod);
-  }
-  function castAct(a) {
-    var c = function (cmd, v) { try { AndroidApp.castControl(cmd, v || 0); } catch (e) { /* */ } };
-    if (a === 'cast-pp') c('pp');
-    else if (a === 'cast-back') c('seek', -10000);
-    else if (a === 'cast-fwd') c('seek', 30000);
-    else if (a === 'cast-prev') castZap(-1);
-    else if (a === 'cast-next') castZap(1);
-    else if (a === 'cast-vdn') c('vol', -5);
-    else if (a === 'cast-vup') c('vol', 5);
-    else if (a === 'cast-stop') {
-      modal({ title: '📺 ' + (CAST.device || T('TV')), list: [{ label: T('⏹ Stop casting'), value: 'off' }, { label: T('⏸ Stop only this video'), value: 'stop' }, { label: T('Close'), value: '' }] })
-        .then(function (v) { if (v === 'off') castDisconnect(); else if (v === 'stop') { castSavePos(true); c('stop'); } });
-    }
-  }
-  function onCast(json) {
-    var o; try { o = JSON.parse(json); } catch (e) { return; }
-    var was = CAST.state;
-    CAST.avail = !!o.avail; CAST.devices = o.devices || []; CAST.state = o.state || 'none';
-    CAST.device = o.device || CAST.device; CAST.ps = o.ps || ''; CAST.vol = o.vol;
-    CAST.title = o.state === 'connected' ? (o.title || '') : ''; CAST.live = !!o.live; CAST.via = o.via || '';
-    CAST.pos = o.pos || 0; CAST.dur = o.dur > 0 ? o.dur : 0;
-    if (o.key && !o.live) {
-      if (o.key !== CAST.lastKey) { castSavePos(true); CAST.lastKey = o.key; }
-      if (o.ps === 'playing' || o.ps === 'paused') { CAST.lastPos = CAST.pos; CAST.lastDur = CAST.dur; }
-      if (o.ps === 'ended') { CAST.lastPos = CAST.lastDur; }
-      if (Date.now() - CAST.saveT > 30000) { CAST.saveT = Date.now(); castSavePos(false); }
-    }
-    if (was === 'connected' && CAST.state === 'none') { castSavePos(true); CAST.pl = null; toast(T('📺 Casting stopped')); }
-    if (was !== 'connected' && CAST.state === 'connected') toast(T('📺 Connected to {0}', CAST.device || T('the TV')));
-    if (o.err && o.err !== CAST.err) {
-      if (o.err === 'connect') modal({ title: T('📺 Play on the TV'), text: T('Could not connect to the TV. Check that it is on and on the same Wi-Fi.') });
-      else if (o.err === 'play') modal({ title: T('📺 Play on the TV'), text: T('The TV cannot play this stream (Google\'s player on the TV does not support every IPTV format). Play it on the phone, or try another channel.') });
-    }
-    CAST.err = o.err || '';
-    castBtns(); castBar();
-  }
-  function castSeekTap(e) {
-    var r = $('cb-prog').getBoundingClientRect();
-    if (!CAST.dur || !r.width) return;
-    var f = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
-    try { AndroidApp.castControl('seekTo', Math.round(f * CAST.dur)); } catch (x) { /* */ }
   }
 
   // ───────────────────────── start ─────────────────────────
@@ -6623,23 +5562,17 @@
       return null;
     }).then(function () {
       bindEvents();
-      setInterval(tick, 500); tick();
-      setInterval(saverTick, 5000);
+      setInterval(tick, 1000); tick();
       setInterval(function () { checkReminders(); kidsTick(); }, 15000);
       setTimeout(checkReminders, 4000);
       setTimeout(tvCodePoll, 8000);
-      setTimeout(function () { syncStart(false); }, 6000);                                    // 🔗 the same on all my TVs
       (function first(n) {                                                                      // 📺 one device at a time
         if (source()) oneListen(); else if (n < 60) setTimeout(function () { first(n + 1); }, 10000);
       })(0);
       setInterval(function () { if (!away()) oneListen(); }, 120000);
       setTimeout(function () { if (dlAvail()) { dlRefresh(); dlWatch(); } }, 3000);                        // ⬇ downloads
       setTimeout(rcListen, 5000); setInterval(function () { if (!away()) rcListen(); }, 120000);       // 📱 phone remote (if paired)
-      setTimeout(function () { sportsScan(false); }, 40000);
-      setInterval(function () { if (!away() && Date.now() - SP.t > 2 * 3600 * 1000) sportsScan(false); }, 10 * 60 * 1000);   // ⚽ every 2 hours
-      setTimeout(epCheck, 60000);
-      setInterval(function () { if (!away()) epCheck(); }, 30 * 60 * 1000);                                               // 🆕 new episodes (every 6 h per series)
-      setInterval(function () { if (!rxT && !S.full && !S.nativeOn && !away()) tvCodePoll(); }, 30000);   // lists sent from far away
+      setInterval(function () { if (!away()) tvCodePoll(); }, 120000);                                  // lists sent from far away (reconnects if needed)
       setInterval(function () { if (!away()) bgRefresh(); }, 30 * 60 * 1000);                                                    // ⚡ playlist fresh from the provider once a day
       var np = Player.nativePlay;                    // know when the native player is on top
       Player.nativePlay = function (p) {
@@ -6650,8 +5583,7 @@
       var nativeGo = function (p) {
         oneTake('play');                             // 📺 one device at a time: the others stop
         settings().inPlayer = Date.now(); saveMeta();
-        if (castOn()) { castPlay(p); return; }       // 📺 connected to a TV → it plays there
-        S.nativeOn = true; saverOff(); kidsStartTrack();
+        S.nativeOn = true; kidsStartTrack();
         try { if (p && p.live && p.items) p.items.forEach(function (it) { var e = S.by[it.key]; if (e) it.alts = altsFor(e.c); }); } catch (e) { /* */ }
         // 2.0 · the channel list inside the player: logo, what is on now, and where to ask for it
         try {
@@ -6671,7 +5603,6 @@
         } catch (e) { /* */ }
         return np.apply(Player, arguments);
       };
-      castBtns();
       var pp = Player.play;
       Player.play = function () { kidsStartTrack(); return pp.apply(Player, arguments); };
       applyUi();                                                           // 🖥 modern or classic look
@@ -6692,7 +5623,7 @@
       if (S.meta.items.length && profiles().length > 1 && settings().askWho !== 'off') setTimeout(function () { whoIsWatching(true); }, 600);
       newsAtStart();
       setTimeout(function () { if (canUpdate()) checkUpdate(false); }, 8000);
-      setInterval(function () { if (!away() && canUpdate()) checkUpdate(false); }, 5 * 60 * 1000);     // every 5 minutes – a new version shows up by itself
+      setInterval(function () { if (!away() && canUpdate()) checkUpdate(false); }, 30 * 60 * 1000);    // every 30 minutes – a new version shows up by itself
     })['catch'](function (e) { document.body.innerHTML = '<pre style="color:#fff;padding:2em">Start error: ' + esc(e && e.stack || e) + '</pre>'; });
   }
   start();

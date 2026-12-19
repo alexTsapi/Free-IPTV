@@ -89,11 +89,19 @@ public class MainActivity extends Activity {
                         + JSONObject.quote(json) + ")")));
         localServer.start();
 
-        // 📺 Google Cast (phones / tablets): send what you watch to the TV
-        cast = new CastHelper(this, localServer, this::js);
     }
 
-    private CastHelper cast;
+    /** Android TV / Fire TV / TV box (not a phone or tablet) */
+    static boolean isTv(android.content.Context c) {
+        try {
+            android.app.UiModeManager um = (android.app.UiModeManager) c.getSystemService(android.content.Context.UI_MODE_SERVICE);
+            if (um != null && um.getCurrentModeType() == android.content.res.Configuration.UI_MODE_TYPE_TELEVISION) return true;
+            android.content.pm.PackageManager pm = c.getPackageManager();
+            return pm.hasSystemFeature("android.software.leanback") || pm.hasSystemFeature("amazon.hardware.fire_tv");
+        } catch (Throwable t) {
+            return false;
+        }
+    }
 
     private void js(String code) { if (web != null) web.evaluateJavascript(code, null); }
 
@@ -229,7 +237,6 @@ public class MainActivity extends Activity {
     protected void onDestroy() {
         handler.removeCallbacks(sleepTask);
         try { if (pvPlayer != null) { pvPlayer.stop(); pvPlayer.detachViews(); pvPlayer.release(); } if (pvLib != null) pvLib.release(); } catch (Throwable ignored) { }
-        if (cast != null) cast.release();
         if (localServer != null) localServer.stop();
         super.onDestroy();
     }
@@ -255,10 +262,10 @@ public class MainActivity extends Activity {
     }
 
     @Override
-    protected void onPause() { super.onPause(); stopPreview(); web.onPause(); if (cast != null) cast.onPause(); }
+    protected void onPause() { super.onPause(); stopPreview(); web.onPause(); }
 
     @Override
-    protected void onResume() { super.onResume(); web.resumeTimers(); web.onResume(); if (cast != null) cast.onResume(); }
+    protected void onResume() { super.onResume(); web.resumeTimers(); web.onResume(); }
 
     // ───── ⏹ the app really stops when you leave it (many IPTV accounts allow only ONE connection) ─────
     private boolean playerOpen = false, exiting = false, hidden = false;
@@ -280,7 +287,7 @@ public class MainActivity extends Activity {
         // no pauseTimers() here: it freezes the screen for good if Fire OS rebuilds the app (black screen, no keys)
     }
 
-    /** Exit = everything stops: video, preview, phone/cast server, background checks – and the app process ends */
+    /** Exit = everything stops: video, preview, phone server, background checks – and the app process ends */
     private void fullExit() {
         if (exiting) return;
         exiting = true;
@@ -289,8 +296,6 @@ public class MainActivity extends Activity {
         try { web.evaluateJavascript("window.app && app.onHide && app.onHide()", null); } catch (Throwable ignored) { }
         handler.postDelayed(() -> {
             try { web.stopLoading(); web.loadUrl("about:blank"); web.pauseTimers(); } catch (Throwable ignored) { }
-            try { if (cast != null) cast.release(); } catch (Throwable ignored) { }
-            cast = null;
             try { if (localServer != null) localServer.stop(); } catch (Throwable ignored) { }
             localServer = null;
             if (Build.VERSION.SDK_INT >= 21) finishAndRemoveTask(); else finish();
@@ -392,7 +397,6 @@ public class MainActivity extends Activity {
 
     /** Methods callable from JavaScript as window.AndroidApp.* */
     private class Bridge {
-        // ───── 📺 Google Cast ─────
         /** 📅 XMLTV TV guide for M3U lists – downloaded and read in the background, answer: app.onXmltv(id, code, json) */
         @JavascriptInterface
         public void xmltv(String id, String url, String idsJson, String namesJson, double from, double to) {
@@ -440,7 +444,7 @@ public class MainActivity extends Activity {
                 am.getMemoryInfo(mi);
                 b.append(" · RAM free ").append(mi.availMem / 1048576).append('/').append(mi.totalMem / 1048576).append(" MB").append(mi.lowMemory ? " (LOW)" : "");
             } catch (Throwable ignored) { }
-            b.append(" · TV=").append(CastHelper.isTv(MainActivity.this));
+            b.append(" · TV=").append(isTv(MainActivity.this));
             return b.toString();
         }
 
@@ -492,46 +496,7 @@ public class MainActivity extends Activity {
 
         /** "tv" (Android TV, Fire TV, boxes) or "handheld" (phone, tablet) */
         @JavascriptInterface
-        public String deviceKind() { return CastHelper.isTv(MainActivity.this) ? "tv" : "handheld"; }
-
-        /** 🪞 opens the phone's own screen mirroring (Smart View on Samsung, "Cast screen" on others). Returns what opened, "" = nothing. */
-        @JavascriptInterface
-        public String openMirror() {
-            String[][] tries = {
-                    {"pkg", "com.samsung.android.smartmirroring"},          // Samsung Smart View
-                    {"act", "android.settings.CAST_SETTINGS"},              // Android "Cast screen"
-                    {"act", "android.settings.WIFI_DISPLAY_SETTINGS"},      // older phones (Miracast)
-                    {"pkg", "com.milink.service"},                          // Xiaomi Cast
-                    {"pkg", "com.huawei.android.airsharing"},               // Huawei
-            };
-            for (String[] t : tries) {
-                try {
-                    Intent i = t[0].equals("pkg") ? getPackageManager().getLaunchIntentForPackage(t[1]) : new Intent(t[1]);
-                    if (i == null || i.resolveActivity(getPackageManager()) == null) continue;
-                    i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                    startActivity(i);
-                    return t[1];
-                } catch (Throwable ignored) { }
-            }
-            return "";
-        }
-
-        @JavascriptInterface
-        public boolean castAvailable() { return cast != null && cast.available(); }
-
-        @JavascriptInterface
-        public void castConnect(String id) { runOnUiThread(() -> { if (cast != null) cast.connect(id); }); }
-
-        @JavascriptInterface
-        public void castDisconnect() { runOnUiThread(() -> { if (cast != null) cast.disconnect(); }); }
-
-        /** {"urls":[…],"title","key","live","startMs"} */
-        @JavascriptInterface
-        public void castLoad(String json) { runOnUiThread(() -> { if (cast != null) cast.load(json); }); }
-
-        /** pp | seek (ms, ±) | seekTo (ms) | stop | vol (±percent) */
-        @JavascriptInterface
-        public void castControl(String cmd, double value) { runOnUiThread(() -> { if (cast != null) cast.control(cmd, (long) value); }); }
+        public String deviceKind() { return isTv(MainActivity.this) ? "tv" : "handheld"; }
 
         /** 💬 start looking for subtitles while the user is still choosing (the player then finds them ready) */
         @JavascriptInterface

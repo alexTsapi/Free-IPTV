@@ -58,7 +58,6 @@ Bring your own Xtream Codes login or M3U playlist – no MAC address, no activat
 - Live preview next to the channel list before going full screen
 - **TV guide grid** (channels × hours) with now / next on every channel, 🔔 reminders and ⏪ **catch-up / timeshift** when the provider offers it
 - **Backup sources** – if a channel fails, Thea switches by itself to the same channel in another category (HD → SD …)
-- 📡 **Radar** – what started a little while ago and what starts in the next 2 hours on all your channels, filtered by sports, films, news or kids
 - 🕒 **TV guide time shift** per playlist, for guides sent in the wrong time zone
 - 🔌 **Connection check** – tells you when your account is already playing on another device, instead of a black screen
 - 🔁 Tries the other stream format (`.ts` ↔ `.m3u8`) by itself and remembers what worked
@@ -82,19 +81,19 @@ Bring your own Xtream Codes login or M3U playlist – no MAC address, no activat
 - PC: <kbd>Ctrl</kbd>+<kbd>K</kbd>, <kbd>Ctrl</kbd>+<kbd>F</kbd> or <kbd>/</kbd> opens the search
 
 ### 🗂 Organising
-- Show / hide, move, rename and PIN-lock categories and channels
-- 📱 **Organise from your phone** – scan a QR code and drag categories into order, hide, delete, rename and lock them (also the channels inside), with ↩ undo; the TV changes at once
+- Show / hide, move, rename and PIN-lock categories and channels – on the TV with the remote (⋯ on a row: ▲▼ move, to the top / bottom / a position, ↩ undo)
+- 📱 **Organise from your phone** – scan a QR code and drag categories into order, swipe to hide, «📌 move» several at once to the place you tap, rename, lock and delete (also the channels inside), with ↩ undo; the TV changes at once
 - 🌍 **Countries** – keep only «GR |», «DE |» … with one choice; ♻ reset everything back to the provider's list
 - 🩺 Channel check that finds channels which no longer answer
 - 👤 Profiles, including a 👶 kids profile with allowed categories, daily time limit and bedtime
-- Themes (dark, OLED black, light), 🎨 **your own main colour**, text size, sleep timer, screen saver
+- Themes (dark, OLED black, light), 🎨 **your own main colour**, text size, sleep timer
 - 🎨 Choose what the **red, green, yellow and blue** buttons of the remote do
 - 📜 Playlist history – what the provider added or removed at each refresh (+12 movies, −3 channels …)
 - ⏳ Days left on your subscription, with a warning before it ends
 - 🕵 Custom User-Agent per playlist for providers that require one
 
 ### 📱 Your phone as the remote
-- Scan a QR code once (⚙ Settings → General) and the phone becomes a remote: arrows, OK, channels, volume, colour buttons and numbers
+- Scan a QR code once (⚙ Settings → General) and the phone becomes a remote: arrows, OK, channels, volume, colour buttons and numbers – or the 🖐 **touchpad** (swipe = arrows, tap = OK)
 - **Search with the phone keyboard** – the results open on the TV
 - Works from any network, encrypted on the phone; add the page to the home screen and it keeps working
 
@@ -224,7 +223,7 @@ Made by **Alexandros Tsapournias**.
 
 - **Λήψη:** από τα [Releases](https://github.com/alexTsapi/Free-IPTV/releases/latest) – APK για Android / Fire TV, `Thea-Setup.exe` για Windows, `.deb` για Linux.
 - **Fire TV:** εφαρμογή *Downloader* → κωδικός **`1634421`**.
-- **Νέα στην 4.5:** 📱 οργάνωση της λίστας από το κινητό (QR), 🌍 φίλτρο χωρών, 📱 το κινητό ως τηλεχειριστήριο, ⬇ λήψη ταινιών/επεισοδίων για προβολή χωρίς internet, 📡 Ραντάρ, 🕒 μετατόπιση ώρας οδηγού, 🌙 μόνο ήχος, 🎨 χρωματιστά κουμπιά της επιλογής σου.
+- **Νέα στην 5.0:** ⚡ πιο ελαφριά και γρήγορη εκκίνηση, 🗂 οργάνωση με το τηλεχειριστήριο (μετακίνηση, θέση, αναίρεση), 📱 οργάνωση από το κινητό με το δάχτυλο, 🖐 touchpad στο κινητό-τηλεχειριστήριο, πιο σύντομα ελληνικά, διορθώσεις.
 - **Υπότιτλοι:** ψάχνει μαζί σε OpenSubtitles, Podnapisi, YIFY, GreekSubs και Subtitles.gr, στις γλώσσες που διαλέγεις στις Ρυθμίσεις.
 - **Λίστα από το κινητό:** σκάναρε το QR στην οθόνη 📋 Λίστες ή άνοιξε το [send.html](https://alextsapi.github.io/Free-IPTV/send.html) και γράψε τον κωδικό της τηλεόρασης.
 - Το αρχικό PIN είναι **0000**.
@@ -237,7 +236,7 @@ Die App enthält **keine Sender oder Filme** – sie spielt nur die Playlist dei
 
 - **Download:** in den [Releases](https://github.com/alexTsapi/Free-IPTV/releases/latest) – APK für Android / Fire TV, `Thea-Setup.exe` für Windows, `.deb` für Linux.
 - **Fire TV:** App *Downloader* → Code **`1634421`**.
-- **Neu in 4.5:** 📱 Liste vom Handy organisieren (QR), 🌍 Länderfilter, 📱 Handy als Fernbedienung, ⬇ Filme/Folgen herunterladen und ohne Internet schauen, 📡 Radar, 🕒 Zeitverschiebung des TV-Guides, 🌙 nur Ton, 🎨 Farbtasten nach Wahl.
+- **Neu in 5.0:** ⚡ leichter und schneller beim Start, 🗂 Organisieren mit der Fernbedienung (verschieben, Position, rückgängig), 📱 Organisieren vom Handy mit dem Finger, 🖐 Touchpad in der Handy-Fernbedienung, Korrekturen.
 - **Untertitel:** gleichzeitig auf OpenSubtitles, Podnapisi, YIFY, GreekSubs und Subtitles.gr, in den Sprachen aus den Einstellungen.
 - **Playlist vom Handy:** QR-Code auf dem Bildschirm 📋 Playlists scannen oder [send.html](https://alextsapi.github.io/Free-IPTV/send.html) öffnen und den Code des Fernsehers eingeben.
 - Start-PIN: **0000**.

@@ -44,7 +44,29 @@ var Player = (function () {
     if (video) { video.pause(); video.removeAttribute('src'); try { video.load(); } catch (e) { /* */ } }
   }
 
+  // 5.0 · hls.js / mpegts.js (900 KB) are read only when a browser player really needs them – not at every start
+  var libs = {};
+  function needLib(name, cb) {
+    if (window[name === 'hls' ? 'Hls' : 'mpegts']) { cb(); return; }
+    var l = libs[name];
+    if (!l) {
+      l = libs[name] = { cbs: [] };
+      var sc = document.createElement('script');
+      sc.src = name === 'hls' ? 'lib/hls.min.js' : 'lib/mpegts.js';
+      sc.onload = sc.onerror = function () { l.done = true; l.cbs.splice(0).forEach(function (f) { f(); }); };
+      document.head.appendChild(sc);
+    }
+    if (l.done) cb(); else l.cbs.push(cb);
+  }
+  var playSeq = 0;
   function h5Play(url, o) {
+    var low0 = url.toLowerCase().split('?')[0], seq = ++playSeq;
+    var wantHls = (/\.m3u8$/.test(low0) || /output=m3u8|\/hls\//i.test(url)) && !video.canPlayType('application/vnd.apple.mpegurl') && !window.Hls;
+    var wantTs = /\.ts$/.test(low0) && !video.canPlayType('video/mp2t') && !window.mpegts;
+    if (wantHls || wantTs) { h5Cleanup(); needLib(wantHls ? 'hls' : 'ts', function () { if (seq === playSeq) h5Go(url, o); }); return; }
+    h5Go(url, o);
+  }
+  function h5Go(url, o) {
     h5Cleanup();
     var low = url.toLowerCase().split('?')[0];
     var isHls = /\.m3u8$/.test(low) || /output=m3u8|\/hls\//i.test(url);
@@ -147,7 +169,7 @@ var Player = (function () {
 
   function stop() {
     if (mode === 'tizen') tzClose();
-    else if (mode === 'html5') h5Cleanup();
+    else if (mode === 'html5') { playSeq++; h5Cleanup(); }
   }
 
   function togglePause() {
