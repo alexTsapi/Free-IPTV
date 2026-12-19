@@ -30,10 +30,12 @@
   var CHUNK = /Android|Tizen|Web0S|webOS/i.test(navigator.userAgent) ? 60 : 120, RECENT_LIMIT = 60, SEARCH_LIMIT = 1000;
   var BACK_KEYS = [8, 27, 10009, 461], CH_UP = [33, 427], CH_DOWN = [34, 428];
   // ⚠ raise this with every new APK (same as versionName in android/app/build.gradle) – shown top right
-  var APP_VERSION = '4.5.2';
+  var APP_VERSION = '4.5.3';
   var APP_AUTHOR = 'Alexandros Tsapournias';
   /** 📰 What's new – newest first. Every line is English and is translated through i18n.js */
   var CHANGES = [
+    { v: '4.5.3', d: '19.12.2026', items: [
+      '🔧 Fixed: «📱 Organise from the phone» stayed at «The TV does not answer» with big playlists – the list now goes to the phone in small pieces'] },
     { v: '4.5.2', d: '19.12.2026', items: [
       '📱 Organise the playlist from the phone: scan a QR code, then drag categories into order, hide, delete, rename and lock them – also the channels inside',
       '🌍 Countries: keep only the countries you want («GR |», «DE |» …) with one choice – also asked when a big playlist is added',
@@ -4464,9 +4466,29 @@
 
   // ═════════ 📱 4.5.2 · organise the playlist from the phone (QR) – drag, hide, delete, rename, lock, countries ═════════
   var MANAGE_PAGE = 'https://alextsapi.github.io/Free-IPTV/manage.html';
-  var PM = { es: null, t: '', key: null, k64: '', seen: {}, undo: [], made: 0 };
-  function pmCatId(g) { return g.orig_name || g.name; }
-  function pmFind(id) { for (var i = 0; i < S.data.groups.length; i++) if (pmCatId(S.data.groups[i]) === id) return S.data.groups[i]; return null; }
+  var PM = { es: null, t: '', key: null, k64: '', seen: {}, undo: [], made: 0, ids: [], parts: {} };
+  // 4.5.2b · short numeric ids (small messages) and big messages cut into pieces: the relay turns bodies over 4 KB into a
+  // file, and the phone's browser may not read that file from the GitHub page – so nothing over 3.5 KB is sent in one piece.
+  function pmCatId(g) { if (g.pmId == null || PM.ids[g.pmId] !== g) g.pmId = PM.ids.push(g) - 1; return g.pmId; }
+  function pmFind(id) { var g = PM.ids[+id]; return g && S.data.groups.indexOf(g) >= 0 ? g : null; }
+  var PIECE = 3500;
+  function relayPostPieces(topic, text) {
+    if (text.length <= PIECE) return relayPost(topic, text);
+    var mid = b64u(randBytes(6)), n = Math.ceil(text.length / PIECE), p = Promise.resolve();
+    for (var i = 0; i < n; i++) (function (i) { p = p.then(function () { return relayPost(topic, 'fvc.' + mid + '.' + i + '.' + n + '.' + text.slice(i * PIECE, (i + 1) * PIECE)); }); })(i);
+    return p;
+  }
+  /** a piece of a cut message → the whole text when the last piece is in, else null */
+  function joinPieces(store, txt) {
+    var m = /^fvc\.([A-Za-z0-9_-]+)\.(\d+)\.(\d+)\.(.*)$/.exec(String(txt));
+    if (!m) return txt;
+    var b = store[m[1]] || (store[m[1]] = { n: +m[3], p: {}, c: 0, at: Date.now() });
+    if (!(m[2] in b.p)) { b.p[m[2]] = m[4]; b.c++; }
+    if (b.c < b.n) return null;
+    delete store[m[1]];
+    var out = ''; for (var i = 0; i < b.n; i++) out += b.p[i];
+    return out;
+  }
   function pmCats() {
     var secs = { live: [], movie: [], series: [] };
     S.data.groups.forEach(function (g) {
@@ -4496,14 +4518,14 @@
   }
   function pmSend(obj) {
     if (!PM.t) return Promise.resolve();
-    return lockData(PM.key, obj).then(function (t) { return relayPost(PM.t, t); })['catch'](function (e) { dlog('pm send ' + (e && e.message)); });
+    return lockData(PM.key, obj).then(function (t) { return relayPostPieces(PM.t, t); })['catch'](function (e) { dlog('pm send ' + (e && e.message)); });
   }
   function pmOpen() {
     if (!S.data) return;
     if (!cryptoOK() || !window.EventSource) { modal({ title: T('📱 Organise from the phone'), text: T('This TV cannot do it (its browser is too old).') }); return; }
     if (!S.unlocked && S.data.groups.some(function (g) { return g.locked; })) { askPin().then(function (ok) { if (ok) { S.unlocked = true; pmOpen(); } }); return; }
     if (!PM.t || Date.now() - PM.made > 6 * 3600000) {
-      PM.key = randBytes(16); PM.k64 = b64u(PM.key); PM.t = 'fiptvm_' + b64u(randBytes(15)); PM.made = Date.now(); PM.seen = {};
+      PM.key = randBytes(16); PM.k64 = b64u(PM.key); PM.t = 'fiptvm_' + b64u(randBytes(15)); PM.made = Date.now(); PM.seen = {}; PM.ids = []; PM.parts = {};
     }
     pmListen();
     var link = MANAGE_PAGE + '#t=' + PM.t + '&k=' + PM.k64 + '&l=' + I18N.lang(), qr = '';
@@ -4516,16 +4538,26 @@
     var es = new EventSource(RELAY + PM.t + '/sse?since=' + Math.floor(Date.now() / 1000));
     es.onmessage = function (ev) {
       var m; try { m = JSON.parse(ev.data); } catch (e) { return; }
-      if (!m || m.event !== 'message' || PM.seen[m.id]) return;
-      PM.seen[m.id] = 1;
-      relayBody(m).then(function (txt) { return unlockData(PM.key, txt); }).then(pmHandle, function () { });
+      if (m && m.event === 'message') PM.sseOk = true;
+      pmTake(m);
     };
+    // the live stream may not work in every TV browser: ask the relay every few seconds until it does (max 4 minutes)
+    clearInterval(PM.pollT); PM.sseOk = false; var since = Math.floor(Date.now() / 1000) - 10, t0 = Date.now();
+    PM.pollT = setInterval(function () {
+      if (PM.sseOk || Date.now() - t0 > 240000) { clearInterval(PM.pollT); return; }
+      relayPoll(PM.t, since).then(function (l) { l.forEach(pmTake); }, function () { });
+    }, 4500);
     es.onerror = function () { if (es.readyState === 2) { PM.es = null; setTimeout(function () { if (PM.t && Date.now() - PM.made < 6 * 3600000) pmListen(); }, 15000); } };
     PM.es = es;
   }
+  function pmTake(m) {
+    if (!m || m.event !== 'message' || PM.seen[m.id]) return;
+    PM.seen[m.id] = 1;
+    relayBody(m).then(function (txt) { var whole = joinPieces(PM.parts, txt); return whole == null ? null : unlockData(PM.key, whole); }).then(function (o) { if (o) pmHandle(o); }, function () { });
+  }
   function pmHandle(o) {
     if (!o || !o.type || !S.data || o.type === 'cats' || o.type === 'chans' || o.type === 'done') return;
-    if (o.type === 'hello') { if (modalOpen() && $('m-title').textContent === T('📱 Organise from the phone')) closeModal(null); toast(T('📱 Phone connected – organise the playlist there')); pmSend(pmCats()); return; }
+    if (o.type === 'hello') { if (Date.now() - (PM.helloAt || 0) < 3000) return; PM.helloAt = Date.now(); if (modalOpen() && $('m-title').textContent === T('📱 Organise from the phone')) closeModal(null); toast(T('📱 Phone connected – organise the playlist there')); pmSend(pmCats()); return; }
     if (o.type === 'getch') {
       var g = pmFind(o.g); if (!g) return;
       (g.lazy && !g.fetched ? loadLazy(g) : Promise.resolve()).then(function () {

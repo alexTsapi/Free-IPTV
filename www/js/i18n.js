@@ -233,6 +233,7 @@ var I18N = (function () {
   add('🌍 Countries: keep only the countries you want («GR |», «DE |» …) with one choice – also asked when a big playlist is added', '🌍 Χώρες: κράτα μόνο τις χώρες που θέλεις («GR |», «DE |» …) με μία επιλογή – ρωτάει και όταν προσθέτεις μεγάλη λίστα', '🌍 Länder: mit einer Auswahl nur die gewünschten Länder behalten («GR |», «DE |» …) – wird auch beim Hinzufügen einer großen Liste gefragt');
   add('♻ Playlists → ⋯ → Reset the organisation: back to the list exactly as the provider sends it', '♻ Λίστες → ⋯ → Επαναφορά οργάνωσης: η λίστα ξανά ακριβώς όπως τη στέλνει ο πάροχος', '♻ Listen → ⋯ → Organisation zurücksetzen: die Liste wieder genau so, wie der Anbieter sie schickt');
   add('↩ Undo from the phone for every change', '↩ Αναίρεση από το κινητό για κάθε αλλαγή', '↩ Rückgängig vom Handy für jede Änderung');
+  add('🔧 Fixed: «📱 Organise from the phone» stayed at «The TV does not answer» with big playlists – the list now goes to the phone in small pieces', '🔧 Διορθώθηκε: η «📱 Οργάνωση από το κινητό» έμενε στο «Η TV δεν απαντάει» με μεγάλες λίστες – τώρα η λίστα πάει στο κινητό σε μικρά κομμάτια', '🔧 Behoben: «📱 Vom Handy organisieren» blieb bei großen Listen bei «Der Fernseher antwortet nicht» – die Liste geht jetzt in kleinen Stücken ans Handy');
   add('␣ Space', '␣ Κενό', '␣ Leerzeichen');
   add('✕ Clear', '✕ Καθαρισμός', '✕ Löschen');
   add('Type with the remote…', 'Γράψε με το τηλεχειριστήριο…', 'Mit der Fernbedienung tippen…');
