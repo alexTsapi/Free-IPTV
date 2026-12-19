@@ -30,10 +30,15 @@
   var CHUNK = /Android|Tizen|Web0S|webOS/i.test(navigator.userAgent) ? 60 : 120, RECENT_LIMIT = 60, SEARCH_LIMIT = 1000;
   var BACK_KEYS = [8, 27, 10009, 461], CH_UP = [33, 427], CH_DOWN = [34, 428];
   // ⚠ raise this with every new APK (same as versionName in android/app/build.gradle) – shown top right
-  var APP_VERSION = '4.5.1';
+  var APP_VERSION = '4.5.2';
   var APP_AUTHOR = 'Alexandros Tsapournias';
   /** 📰 What's new – newest first. Every line is English and is translated through i18n.js */
   var CHANGES = [
+    { v: '4.5.2', d: '19.12.2026', items: [
+      '📱 Organise the playlist from the phone: scan a QR code, then drag categories into order, hide, delete, rename and lock them – also the channels inside',
+      '🌍 Countries: keep only the countries you want («GR |», «DE |» …) with one choice – also asked when a big playlist is added',
+      '♻ Playlists → ⋯ → Reset the organisation: back to the list exactly as the provider sends it',
+      '↩ Undo from the phone for every change'] },
     { v: '4.5.1', d: '19.12.2026', items: [
       '🔧 Fixed: «⚠ The account is already playing» came up on almost every channel – the live preview of this TV was counted as another device',
       '🔕 The warning has a «Do not check again» button, and ⚙ Settings → Player turns it on or off',
@@ -717,8 +722,14 @@
     if (!it) return;
     modal({ title: it.name, list: [{ label: T('✔ Use this playlist'), value: 'use' }, { label: T('🔄 Reload from provider'), value: 'reload' },
       { label: T('✎ Rename'), value: 'rename' }, { label: T('🕵 User-Agent') + (it.ua ? ' ✓' : ''), value: 'ua' }, { label: T('📜 Changes') + (it.hist && it.hist.length ? ' (' + it.hist.length + ')' : ''), value: 'hist' },
-      { label: T('🕒 TV guide time') + (it.epgShift ? ' (' + shiftText(it.epgShift) + ')' : ''), value: 'shift' }, { label: T('🗑 Delete'), value: 'delete' }] }).then(function (v) {
-      if (v === 'use') activatePlaylist(id, false);
+      { label: T('🕒 TV guide time') + (it.epgShift ? ' (' + shiftText(it.epgShift) + ')' : ''), value: 'shift' },
+      { label: T('📱 Organise from the phone'), value: 'pm' }, { label: T('🌍 Countries'), value: 'ctry' }, { label: T('♻ Reset the organisation'), value: 'reset' },
+      { label: T('🗑 Delete'), value: 'delete' }] }).then(function (v) {
+      if ((v === 'pm' || v === 'ctry' || v === 'reset') && S.meta.active !== id) { activatePlaylist(id, false); return; }
+      if (v === 'pm') pmOpen();
+      else if (v === 'ctry') countriesWizard(false);
+      else if (v === 'reset') resetOrganisation();
+      else if (v === 'use') activatePlaylist(id, false);
       else if (v === 'shift') epgShiftMenu(it);
       else if (v === 'reload') activatePlaylist(id, true);
       else if (v === 'hist') histShow(it);
@@ -826,9 +837,10 @@
       showScreen('home');
       var liveCats = S.data.groups.filter(function (g) { return g.section === 'live'; }).length;
       if (opts.newName && liveCats > 12) {
+        if (countryCodes().length >= 2) return countriesWizard(true);              // 🌍 4.5.2 · keep only the countries you want
         return modal({ title: T('Choose categories'), text: T('Your playlist has {0} live TV categories.\nDo you want to choose now which ones to keep?', liveCats),
-          buttons: [{ label: T('Choose now'), value: true, primary: true }, { label: T('Later'), value: null }] })
-          .then(function (v) { if (v) openManage('cats', null, 'live', 'home'); });
+          buttons: [{ label: T('Choose now'), value: true, primary: true }, { label: T('📱 From the phone'), value: 'phone' }, { label: T('Later'), value: null }] })
+          .then(function (v) { if (v === 'phone') pmOpen(); else if (v) openManage('cats', null, 'live', 'home'); });
       }
     })['catch'](function (e) {
       dlog('LOAD FAILED after ' + (Date.now() - t0) + ' ms: ' + (e && e.stack || e));
@@ -4389,6 +4401,177 @@
     else $('o-msg').textContent = T('Stream ended');
   });
 
+  // ═════════ 🌍 4.5.2 · countries: big lists have hundreds of categories like «GR | …», «DE | …» – keep only yours ═════════
+  var NOT_COUNTRY = { HD: 1, FHD: 1, UHD: 1, SD: 1, VIP: 1, PPV: 1, TV: 1, '4K': 1, NEW: 1, VOD: 1, ALL: 1, THE: 1, AND: 1 };
+  function ctryOf(name) {
+    var m = /^\s*[\[(|{]?\s*([A-Z]{2,3}(?:-[A-Z]{2})?)\s*[\])|}:\-–•»▶]/.exec(String(name || ''));
+    return m && !NOT_COUNTRY[m[1]] ? m[1] : '';
+  }
+  function countryCodes() {
+    var n = {};
+    if (S.data) S.data.groups.forEach(function (g) { var c = ctryOf(g.name); if (c) n[c] = (n[c] || 0) + 1; });
+    return Object.keys(n).filter(function (k) { return n[k] >= 2; }).sort(function (a, b) { return n[b] - n[a]; }).map(function (k) { return { c: k, n: n[k] }; });
+  }
+  var MY_CTRY = { el: ['GR', 'GRE', 'EL', 'CY'], de: ['DE', 'GER', 'AT', 'CH'], en: ['UK', 'US', 'EN', 'USA'] };
+  function countriesWizard(first) {
+    var codes = countryCodes();
+    if (codes.length < 2) { modal({ title: T('🌍 Countries'), text: T('This playlist has no country prefixes like «GR |» or «DE |».') }); return Promise.resolve(); }
+    var visible = {}, pick = {}, mine = MY_CTRY[I18N.lang()] || [];
+    S.data.groups.forEach(function (g) { var c = ctryOf(g.name); if (c && !g.hidden) visible[c] = 1; });
+    codes.forEach(function (x) { pick[x.c] = first ? mine.indexOf(x.c) >= 0 : !!visible[x.c]; });
+    if (first && !codes.some(function (x) { return pick[x.c]; })) codes.forEach(function (x) { pick[x.c] = true; });
+    var loop = function () {
+      var n = codes.filter(function (x) { return pick[x.c]; }).length;
+      return modal({ title: T('🌍 Which countries do you want?'), wide: true,
+        text: T('Categories of the other countries are hidden (not deleted – you can show them again). Categories without a country stay as they are.'),
+        list: [{ label: T('✔ Done – keep {0} countries', n), value: '=ok' }].concat(codes.map(function (x) { return { label: (pick[x.c] ? '☑ ' : '☐ ') + x.c + '   (' + x.n + ')', value: x.c }; }))
+          .concat([{ label: T('☑ All'), value: '=all' }, { label: T('☐ None'), value: '=none' }]) })
+        .then(function (v) {
+          if (v == null) return;
+          if (v === '=all' || v === '=none') { codes.forEach(function (x) { pick[x.c] = v === '=all'; }); return loop(); }
+          if (v !== '=ok') { pick[v] = !pick[v]; return loop(); }
+          if (!codes.some(function (x) { return pick[x.c]; })) { toast(T('Choose at least one country')); return loop(); }
+          pmSnapshot();
+          var shown = 0, hid = 0;
+          S.data.groups.forEach(function (g) {
+            var c = ctryOf(g.name); if (!c || !(c in pick)) return;
+            if (!pick[c]) g.hidden = true; else if (!visible[c]) g.hidden = false;      // a kept country keeps what you hid by hand
+            if (g.hidden) hid++; else shown++;
+          });
+          rebuild(); saveAll(true); refreshAfterOrganise();
+          toast(T('🌍 {0} categories shown, {1} hidden', shown, hid));
+        });
+    };
+    return loop();
+  }
+  // ♻ back to the playlist exactly as the provider sends it (order, names, hidden, deleted)
+  function resetOrganisation() {
+    var it = activeItem(); if (!it) return;
+    confirmBox(T('♻ Reset the organisation'), T('Order, names, hidden and deleted categories and channels go back to how the provider sends them. Favourites, continue watching and your settings stay. Your own categories are removed.'), T('Reset'))
+      .then(function (ok) {
+        if (!ok) return;
+        S.data.removed = { groups: [], channels: [] };
+        S.data.groups = [];
+        saveAll(true);
+        loadPlaylist(it.source, { merge: false });
+      });
+  }
+  function refreshAfterOrganise() {
+    if (S.screen === 'manage' && MG) { var from = MG.from, mode = MG.mode, g = MG.group; MG.dirty = false; if (mode === 'cats') openManage('cats', null, null, from); else if (g && S.data.groups.indexOf(g) >= 0) openManage('chans', g, null, from); else openManage('cats', null, null, from); }
+    else if (S.screen === 'browse') { if (S.cur && S.cur.g && S.data.groups.indexOf(S.cur.g) < 0) S.cur = null; renderCats(); }
+    else if (S.screen === 'home') renderHome();
+  }
+
+  // ═════════ 📱 4.5.2 · organise the playlist from the phone (QR) – drag, hide, delete, rename, lock, countries ═════════
+  var MANAGE_PAGE = 'https://alextsapi.github.io/Free-IPTV/manage.html';
+  var PM = { es: null, t: '', key: null, k64: '', seen: {}, undo: [], made: 0 };
+  function pmCatId(g) { return g.orig_name || g.name; }
+  function pmFind(id) { for (var i = 0; i < S.data.groups.length; i++) if (pmCatId(S.data.groups[i]) === id) return S.data.groups[i]; return null; }
+  function pmCats() {
+    var secs = { live: [], movie: [], series: [] };
+    S.data.groups.forEach(function (g) {
+      if (!secs[g.section]) return;
+      secs[g.section].push([pmCatId(g), g.name, g.lazy && !g.channels.length ? -1 : g.channels.length, (g.hidden ? 'h' : '') + (g.locked ? 'l' : '') + (g.lazy ? 'z' : '') + (g.custom ? 'c' : '')]);
+    });
+    var it = activeItem();
+    return { type: 'cats', pl: it ? it.name : '', secs: secs, lang: I18N.lang(), undo: PM.undo.length, at: Date.now() };
+  }
+  function pmSnapshot() {
+    if (!S.data) return;
+    var snap = { groups: S.data.groups.slice(), removed: JSON.parse(JSON.stringify(S.data.removed || { groups: [], channels: [] })),
+      g: S.data.groups.map(function (g) { return { g: g, n: g.name, h: !!g.hidden, l: !!g.locked, ch: g.channels.slice(), hk: g.hiddenKeys ? JSON.parse(JSON.stringify(g.hiddenKeys)) : null,
+        cs: g.channels.map(function (c) { return [c.name, !!c.hidden]; }) }; }) };
+    PM.undo.push(snap);
+    if (PM.undo.length > 15) PM.undo.shift();
+  }
+  function pmUndo() {
+    var snap = PM.undo.pop(); if (!snap) return false;
+    S.data.groups = snap.groups; S.data.removed = snap.removed;
+    snap.g.forEach(function (x) {
+      var g = x.g; g.name = x.n; g.hidden = x.h; g.locked = x.l; g.channels = x.ch; if (x.hk) g.hiddenKeys = x.hk; else delete g.hiddenKeys;
+      g.channels.forEach(function (c, i) { if (x.cs[i]) { c.name = x.cs[i][0]; c.hidden = x.cs[i][1]; } });
+    });
+    rebuild(); saveAll(true); refreshAfterOrganise();
+    return true;
+  }
+  function pmSend(obj) {
+    if (!PM.t) return Promise.resolve();
+    return lockData(PM.key, obj).then(function (t) { return relayPost(PM.t, t); })['catch'](function (e) { dlog('pm send ' + (e && e.message)); });
+  }
+  function pmOpen() {
+    if (!S.data) return;
+    if (!cryptoOK() || !window.EventSource) { modal({ title: T('📱 Organise from the phone'), text: T('This TV cannot do it (its browser is too old).') }); return; }
+    if (!S.unlocked && S.data.groups.some(function (g) { return g.locked; })) { askPin().then(function (ok) { if (ok) { S.unlocked = true; pmOpen(); } }); return; }
+    if (!PM.t || Date.now() - PM.made > 6 * 3600000) {
+      PM.key = randBytes(16); PM.k64 = b64u(PM.key); PM.t = 'fiptvm_' + b64u(randBytes(15)); PM.made = Date.now(); PM.seen = {};
+    }
+    pmListen();
+    var link = MANAGE_PAGE + '#t=' + PM.t + '&k=' + PM.k64 + '&l=' + I18N.lang(), qr = '';
+    try { var q = qrcode(0, 'M'); q.addData(link); q.make(); qr = q.createSvgTag({ cellSize: 4, margin: 1, scalable: true }); } catch (e) { }
+    modal({ title: T('📱 Organise from the phone'), html: '<div class="rc-qr">' + qr + '</div><p class="rc-t">' + esc(T('Scan with the phone camera. Drag categories into order, hide, delete, rename and lock them – the TV changes at once. Works from any network.')) + '</p>',
+      buttons: [{ label: T('OK'), value: '', primary: true }] });
+  }
+  function pmListen() {
+    if (PM.es && PM.es.readyState !== 2) return;
+    var es = new EventSource(RELAY + PM.t + '/sse?since=' + Math.floor(Date.now() / 1000));
+    es.onmessage = function (ev) {
+      var m; try { m = JSON.parse(ev.data); } catch (e) { return; }
+      if (!m || m.event !== 'message' || PM.seen[m.id]) return;
+      PM.seen[m.id] = 1;
+      relayBody(m).then(function (txt) { return unlockData(PM.key, txt); }).then(pmHandle, function () { });
+    };
+    es.onerror = function () { if (es.readyState === 2) { PM.es = null; setTimeout(function () { if (PM.t && Date.now() - PM.made < 6 * 3600000) pmListen(); }, 15000); } };
+    PM.es = es;
+  }
+  function pmHandle(o) {
+    if (!o || !o.type || !S.data || o.type === 'cats' || o.type === 'chans' || o.type === 'done') return;
+    if (o.type === 'hello') { if (modalOpen() && $('m-title').textContent === T('📱 Organise from the phone')) closeModal(null); toast(T('📱 Phone connected – organise the playlist there')); pmSend(pmCats()); return; }
+    if (o.type === 'getch') {
+      var g = pmFind(o.g); if (!g) return;
+      (g.lazy && !g.fetched ? loadLazy(g) : Promise.resolve()).then(function () {
+        pmSend({ type: 'chans', g: o.g, lazy: !!g.lazy, list: g.channels.map(function (c) { return [c.key, c.name, c.hidden ? 1 : 0]; }) });
+      }, function () { pmSend({ type: 'chans', g: o.g, err: 1, list: [] }); });
+      return;
+    }
+    if (o.type === 'undo') { var ok = pmUndo(); pmSend(pmCats()); toast(ok ? T('↩ Undone') : T('Nothing to undo')); return; }
+    if (o.type === 'ops' && o.ops && o.ops.length) {
+      pmSnapshot();
+      var n = 0;
+      o.ops.forEach(function (op) { try { if (pmOp(op)) n++; } catch (e) { dlog('pm op ' + (e && e.message)); } });
+      rebuild(); saveAll(true); refreshAfterOrganise();
+      toast(T('📱 {0} changes from the phone', n));
+      pmSend(o.ch ? { type: 'done', id: o.id, undo: PM.undo.length } : pmCats());
+    }
+  }
+  function pmOp(op) {
+    var gs = S.data.groups, g;
+    switch (op.o) {
+      case 'order': {                                           // full order of one section
+        var want = op.ids.map(pmFind).filter(Boolean), set = want.slice(), out = [];
+        var secPos = []; gs.forEach(function (x, i) { if (x.section === op.sec) secPos.push(i); });
+        gs.filter(function (x) { return x.section === op.sec && set.indexOf(x) < 0; }).forEach(function (x) { want.push(x); });
+        out = gs.slice(); secPos.forEach(function (p, k) { out[p] = want[k]; });
+        S.data.groups = out; return true;
+      }
+      case 'hide': op.ids.forEach(function (id) { var x = pmFind(id); if (x) x.hidden = !!op.v; }); return true;
+      case 'del': removeGroups(op.ids.map(pmFind).filter(Boolean)); if (S.cur && S.data.groups.indexOf(S.cur.g) < 0) S.cur = null; return true;
+      case 'ren': g = pmFind(op.id); if (g && op.n) { g.name = String(op.n).slice(0, 80); return true; } return false;
+      case 'lock': g = pmFind(op.id); if (g) { g.locked = !!op.v; return true; } return false;
+      case 'top': g = pmFind(op.id); if (g) { gs.splice(gs.indexOf(g), 1); var at = 0; while (at < gs.length && gs[at].section !== g.section) at++; gs.splice(at, 0, g); return true; } return false;
+      case 'chide': case 'cdel': case 'corder': case 'cren': case 'ctop': {
+        g = pmFind(op.g); if (!g) return false;
+        var byKey = {}; g.channels.forEach(function (c) { byKey[c.key] = c; });
+        if (op.o === 'chide') (op.keys || []).forEach(function (k) { var c = byKey[k]; if (c) { c.hidden = !!op.v; if (g.lazy) { g.hiddenKeys = g.hiddenKeys || {}; if (op.v) g.hiddenKeys[k] = 1; else delete g.hiddenKeys[k]; } } });
+        else if (op.o === 'cdel') removeChannels(g, (op.keys || []).map(function (k) { return byKey[k]; }).filter(Boolean));
+        else if (op.o === 'cren') { var c = byKey[op.key]; if (c && op.n) c.name = String(op.n).slice(0, 80); }
+        else if (op.o === 'ctop') { var t = byKey[op.key]; if (t) { g.channels.splice(g.channels.indexOf(t), 1); g.channels.unshift(t); } }
+        else { var w = op.keys.map(function (k) { return byKey[k]; }).filter(Boolean); g.channels.forEach(function (c) { if (w.indexOf(c) < 0) w.push(c); }); g.channels = w; }
+        return true;
+      }
+    }
+    return false;
+  }
+
   // ───────────────────────── manage (checklist: select all / none, hide, delete) ─────────────────────────
   var MG = null;
   function openManage(mode, g, section, from, parent, prof) {
@@ -4720,6 +4903,8 @@
       case 'mg-all': mgSetAll(true); break;
       case 'mg-none': mgSetAll(false); break;
       case 'mg-save': mgSave(); break;
+      case 'mg-phone': if (MG && MG.dirty) mgApply(); pmOpen(); break;
+      case 'mg-countries': if (MG && MG.dirty) mgApply(); countriesWizard(false); break;
       case 'mg-delete': mgDelete(); break;
       case 'mg-chans': mgChans(i); break;
       case 'mg-more': onFocus(el); break;
@@ -4983,7 +5168,7 @@
         if (S.epCtx && r.key && (r.ended || nearEnd(r.pos, r.dur))) offerNext();
       }
     },
-    _key: handleKey, _state: S, _nav: Nav, _t: { checkReminders: checkReminders, epCheck: epCheck, buildLog: function () { return buildLog(); }, dlog: dlog, saveData: saveData, histText: histText, histShow: histShow, connGuard: connGuard, connReset: function () { CONN.at = 0; CONN.okUntil = 0; CONN.endAt = 0; }, connOwnReset: function () { CONN.ownAt = 0; } }
+    _key: handleKey, _state: S, _nav: Nav, _t: { checkReminders: checkReminders, epCheck: epCheck, buildLog: function () { return buildLog(); }, dlog: dlog, saveData: saveData, histText: histText, histShow: histShow, connGuard: connGuard, connReset: function () { CONN.at = 0; CONN.okUntil = 0; CONN.endAt = 0; }, connOwnReset: function () { CONN.ownAt = 0; }, pmOpen: function () { pmOpen(); }, PM: function () { return PM; }, countriesWizard: function (f) { return countriesWizard(f); }, resetOrganisation: function () { resetOrganisation(); } }
   };
 
 

@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0b0d13">
+<title>Thea · Organise</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:#0b0d13;color:#e9ecf3;font-family:Inter,Roboto,"Segoe UI",Arial,sans-serif}
+body{padding-bottom:90px}
+header{position:sticky;top:0;z-index:5;background:rgba(11,13,19,.96);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);padding:max(10px,env(safe-area-inset-top)) 14px 8px;border-bottom:1px solid rgba(255,255,255,.06)}
+.top{display:flex;align-items:center;gap:10px}
+.top h1{font-size:17px;margin:0;font-weight:800;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dot{width:9px;height:9px;border-radius:50%;background:#e5484d;display:inline-block}.dot.on{background:#22c55e}
+.tabs{display:flex;gap:6px;margin:10px 0 8px}
+.tabs button{flex:1}
+.tools{display:flex;gap:6px}
+.tools input{flex:1;min-width:0;font:inherit;font-size:15px;padding:10px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.1);background:#141823;color:#fff;outline:none}
+button{font:inherit;color:#e9ecf3;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:9px 12px;font-size:14px;font-weight:600;touch-action:manipulation;cursor:pointer}
+button:active{transform:scale(.97)}
+button.on{background:#3b82f6;border-color:#3b82f6;color:#fff}
+button.danger{background:rgba(229,72,77,.18);border-color:rgba(229,72,77,.35);color:#ff8a8d}
+button.pri{background:#fff;color:#0b0d13;border-color:#fff}
+.sub{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:13px;color:#8b93a7}
+.sub .sp{flex:1}
+ul{list-style:none;margin:0;padding:6px 10px}
+li{display:flex;align-items:center;gap:8px;padding:6px 6px 6px 2px;margin:4px 0;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.06);border-radius:14px;min-height:54px;content-visibility:auto;contain-intrinsic-size:auto 58px;touch-action:pan-y}
+li.hid .nm{opacity:.42;text-decoration:line-through}
+li.drag{opacity:.95;background:#1d2a45;border-color:#3b82f6;box-shadow:0 10px 30px rgba(0,0,0,.6);position:relative;z-index:3}
+li.sel{border-color:#3b82f6;background:rgba(59,130,246,.14)}
+.hd{width:38px;height:44px;display:flex;align-items:center;justify-content:center;color:#6f7889;font-size:20px;touch-action:none;cursor:grab;flex:none}
+.hd.off{visibility:hidden}
+.ck{width:26px;height:26px;border-radius:8px;border:2px solid #4b5466;flex:none;margin-left:6px;display:flex;align-items:center;justify-content:center;font-size:15px}
+li.sel .ck{background:#3b82f6;border-color:#3b82f6}
+.nm{flex:1;min-width:0;font-size:15px;line-height:1.25;word-break:break-word}
+.ct{font-size:12px;color:#8b93a7;margin-left:4px}
+.bd{font-size:12px;margin-left:4px}
+.ib{width:42px;height:42px;padding:0;border-radius:12px;flex:none;font-size:18px}
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:6;padding:10px 12px max(12px,env(safe-area-inset-bottom));background:rgba(17,20,29,.97);border-top:1px solid rgba(255,255,255,.08);display:flex;gap:8px;flex-wrap:wrap;transform:translateY(110%);transition:transform .2s}
+.bar.show{transform:none}
+.bar button{flex:1;min-width:80px}
+.sheet{position:fixed;inset:0;z-index:9;background:rgba(0,0,0,.55);display:none;align-items:flex-end}
+.sheet.show{display:flex}
+.sheet .in{width:100%;max-height:82vh;overflow:auto;background:#151925;border-radius:20px 20px 0 0;padding:16px 14px max(18px,env(safe-area-inset-bottom))}
+.sheet h3{margin:2px 4px 12px;font-size:16px}
+.sheet .opt{display:block;width:100%;text-align:left;margin:6px 0;padding:14px;font-size:15px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 14px}
+.chips button{padding:10px 12px}
+.note{color:#8b93a7;font-size:13px;line-height:1.45;margin:4px 4px 10px}
+.toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:#22283a;color:#fff;padding:10px 16px;border-radius:999px;font-size:14px;z-index:20;opacity:0;transition:opacity .25s;pointer-events:none;white-space:nowrap}
+.toast.show{opacity:1}
+.empty{text-align:center;color:#8b93a7;padding:40px 20px;line-height:1.5;white-space:pre-line}
+.msg{margin:14px;padding:14px;border-radius:12px;background:#3a1717;color:#ff9c9c;white-space:pre-line;display:none}
+</style></head><body>
+<header>
+ <div class="top"><button id="back" style="display:none">←</button><h1 id="ttl">Thea</h1><span class="dot" id="dot"></span></div>
+ <div class="tabs" id="tabs"><button data-s="live" class="on" data-t="live">📺 Live</button><button data-s="movie" data-t="movie">🎬 Movies</button><button data-s="series" data-t="series">📼 Series</button></div>
+ <div class="tools"><input id="q" type="search" autocomplete="off" data-tp="filter" placeholder="Filter, e.g. GR or sport"><button id="ctry">🌍</button><button id="selm">☑</button><button id="undo">↩</button></div>
+ <div class="sub"><span id="info"></span><span class="sp"></span><span id="hint" data-t="hint">≡ drag to move</span></div>
+</header>
+<div class="msg" id="msg"></div>
+<ul id="list"></ul>
+<div class="empty" id="empty" data-t="wait">Connecting to the TV…</div>
+<div class="bar" id="bar"><button id="b-hide" data-t="hide">🙈 Hide</button><button id="b-show" data-t="show">👁 Show</button><button id="b-top" data-t="top">⬆ Top</button><button id="b-del" class="danger" data-t="del">🗑 Delete</button><button id="b-clr" data-t="clear">✕</button></div>
+<div class="sheet" id="sheet"><div class="in" id="sheet-in"></div></div>
+<div class="toast" id="toast"></div>
+<script>
+(function(){
+var $=function(i){return document.getElementById(i)},RELAY='https://ntfy.sh/';
+var L={el:{live:'📺 Live',movie:'🎬 Ταινίες',series:'📼 Σειρές',filter:'Φίλτρο, π.χ. GR ή sport',hint:'≡ σύρε για μετακίνηση',wait:'Σύνδεση με την TV…',hide:'🙈 Κρύψε',show:'👁 Δείξε',top:'⬆ Κορυφή',del:'🗑 Σβήσε',clear:'✕',
+  cats:'{0} κατηγορίες · {1} κρυφές',chans:'{0} κανάλια · {1} κρυφά',rename:'✏ Μετονομασία',lock:'🔒 Κλείδωμα με PIN',unlock:'🔓 Ξεκλείδωμα',channels:'📋 Κανάλια ›',
+  sure:'Να σβηστούν {0}; Δεν ξαναεμφανίζονται ούτε μετά από ανανέωση της λίστας.',newname:'Νέο όνομα',ctryT:'🌍 Ποιες χώρες θέλεις;',ctryN:'Οι κατηγορίες των άλλων χωρών κρύβονται (δεν σβήνονται). Όσες δεν έχουν χώρα μένουν ως έχουν.',apply:'✔ Εφαρμογή',
+  noctry:'Αυτή η λίστα δεν έχει προθέματα χωρών όπως «GR |».',all:'Όλες',none:'Καμία',sent:'✔ Η TV άλλαξε',undone:'↩ Αναίρεση',nolist:'Καμία κατηγορία εδώ',loading:'Φόρτωση…',
+  nopair:'Άνοιξε αυτή τη σελίδα από το QR της TV:\nThea → Λίστες → ⋯ → 📱 Οργάνωση από το κινητό.',old:'Ο browser του κινητού είναι πολύ παλιός.',offline:'Η TV δεν απαντάει. Είναι ανοιχτή η εφαρμογή;',lazy:'Οι ταινίες/σειρές μιας κατηγορίας δεν αλλάζουν σειρά (τις στέλνει ο πάροχος).',cancel:'Άκυρο'},
+ de:{live:'📺 Live',movie:'🎬 Filme',series:'📼 Serien',filter:'Filter, z. B. DE oder sport',hint:'≡ ziehen zum Verschieben',wait:'Verbinde mit dem Fernseher…',hide:'🙈 Ausblenden',show:'👁 Zeigen',top:'⬆ Nach oben',del:'🗑 Löschen',clear:'✕',
+  cats:'{0} Kategorien · {1} ausgeblendet',chans:'{0} Sender · {1} ausgeblendet',rename:'✏ Umbenennen',lock:'🔒 Mit PIN sperren',unlock:'🔓 Entsperren',channels:'📋 Sender ›',
+  sure:'{0} löschen? Sie kommen auch nach dem Neuladen der Liste nicht zurück.',newname:'Neuer Name',ctryT:'🌍 Welche Länder willst du?',ctryN:'Kategorien anderer Länder werden ausgeblendet (nicht gelöscht). Kategorien ohne Land bleiben, wie sie sind.',apply:'✔ Übernehmen',
+  noctry:'Diese Liste hat keine Länderkürzel wie «DE |».',all:'Alle',none:'Keine',sent:'✔ Fernseher geändert',undone:'↩ Rückgängig',nolist:'Hier keine Kategorie',loading:'Lädt…',
+  nopair:'Öffne diese Seite über den QR-Code des Fernsehers:\nThea → Playlists → ⋯ → 📱 Vom Handy organisieren.',old:'Der Browser des Handys ist zu alt.',offline:'Der Fernseher antwortet nicht. Ist die App offen?',lazy:'Filme/Serien einer Kategorie lassen sich nicht umsortieren (der Anbieter schickt sie).',cancel:'Abbrechen'},
+ en:{live:'📺 Live',movie:'🎬 Movies',series:'📼 Series',filter:'Filter, e.g. GR or sport',hint:'≡ drag to move',wait:'Connecting to the TV…',hide:'🙈 Hide',show:'👁 Show',top:'⬆ Top',del:'🗑 Delete',clear:'✕',
+  cats:'{0} categories · {1} hidden',chans:'{0} channels · {1} hidden',rename:'✏ Rename',lock:'🔒 Lock with PIN',unlock:'🔓 Unlock',channels:'📋 Channels ›',
+  sure:'Delete {0}? They do not come back, not even after the playlist is reloaded.',newname:'New name',ctryT:'🌍 Which countries do you want?',ctryN:'Categories of the other countries are hidden (not deleted). Categories without a country stay as they are.',apply:'✔ Apply',
+  noctry:'This playlist has no country prefixes like «GR |».',all:'All',none:'None',sent:'✔ TV updated',undone:'↩ Undone',nolist:'No category here',loading:'Loading…',
+  nopair:"Open this page from the TV's QR code:\nThea → Playlists → ⋯ → 📱 Organise from the phone.",old:"The phone's browser is too old.",offline:'The TV does not answer. Is the app open?',lazy:'The films/series inside a category cannot be reordered (the provider sends them).',cancel:'Cancel'}};
+var P={};(location.hash||'').replace(/^#/,'').split('&').forEach(function(kv){var i=kv.indexOf('=');if(i>0)P[kv.slice(0,i)]=decodeURIComponent(kv.slice(i+1))});
+try{if(P.t){sessionStorage.setItem('thea_pm',JSON.stringify(P));history.replaceState(null,'',location.pathname)}else P=JSON.parse(sessionStorage.getItem('thea_pm')||'{}')}catch(e){}
+var D=L[P.l]||L[(navigator.language||'').slice(0,2)]||L.en;
+function tt(k){var s=D[k]||L.en[k]||k,a=arguments;return s.replace(/\{(\d)\}/g,function(m,i){return a[+i+1]})}
+[].forEach.call(document.querySelectorAll('[data-t]'),function(e){e.textContent=tt(e.getAttribute('data-t'))});
+[].forEach.call(document.querySelectorAll('[data-tp]'),function(e){e.placeholder=tt(e.getAttribute('data-tp'))});
+function err(t){var m=$('msg');m.textContent=t;m.style.display='block';$('empty').style.display='none'}
+if(!P.t||!P.k){err(tt('nopair'));return}
+if(!(window.crypto&&crypto.subtle&&window.TextEncoder)){err(tt('old'));return}
+function b64u(u){var s='';for(var i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
+function unb64u(t){t=t.replace(/-/g,'+').replace(/_/g,'/');while(t.length%4)t+='=';var s=atob(t),u=new Uint8Array(s.length);for(var i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u}
+var KEY=unb64u(P.k),TOPIC=P.t;
+function zip(b,C,f){return new Response(new Blob([b]).stream().pipeThrough(new C(f))).arrayBuffer()}
+function lock(obj){var raw=new TextEncoder().encode(JSON.stringify(obj)),iv=crypto.getRandomValues(new Uint8Array(12)),z=typeof CompressionStream==='function'&&raw.length>600;
+ return (z?zip(raw,CompressionStream,'gzip'):Promise.resolve(raw)).then(function(d){return crypto.subtle.importKey('raw',KEY,'AES-GCM',false,['encrypt']).then(function(k){return crypto.subtle.encrypt({name:'AES-GCM',iv:iv},k,d)})})
+ .then(function(ct){var a=new Uint8Array(12+ct.byteLength);a.set(iv,0);a.set(new Uint8Array(ct),12);return 'fv1.'+(z?'z':'p')+'.'+b64u(a)})}
+function unlock(text){var m=/^fv1\.([zp])\.([A-Za-z0-9_-]+)$/.exec(String(text).trim());if(!m)return Promise.reject();var a=unb64u(m[2]);
+ return crypto.subtle.importKey('raw',KEY,'AES-GCM',false,['decrypt']).then(function(k){return crypto.subtle.decrypt({name:'AES-GCM',iv:a.subarray(0,12)},k,a.subarray(12))})
+ .then(function(d){return m[1]==='z'?zip(d,DecompressionStream,'gzip'):d}).then(function(d){return JSON.parse(new TextDecoder().decode(d))})}
+var q=Promise.resolve();
+function send(o){o.at=Date.now();q=q.then(function(){return lock(o)}).then(function(t){return fetch(RELAY+TOPIC,{method:'POST',body:t})}).then(function(r){if(!r.ok)throw 0})['catch'](function(){toast('⚠ '+tt('offline'))});return q}
+var tT;function toast(t){var e=$('toast');e.textContent=t;e.classList.add('show');clearTimeout(tT);tT=setTimeout(function(){e.classList.remove('show')},2200)}
+function vib(){try{navigator.vibrate&&navigator.vibrate(10)}catch(e){}}
+
+// ── state ──
+var S={secs:null,sec:'live',view:null,chans:null,sel:{},selMode:false,q:''};
+var NOT={HD:1,FHD:1,UHD:1,SD:1,VIP:1,PPV:1,TV:1,'4K':1,NEW:1,VOD:1,ALL:1,THE:1,AND:1};
+function ctry(n){var m=/^\s*[\[(|{]?\s*([A-Z]{2,3}(?:-[A-Z]{2})?)\s*[\])|}:\-–•»▶]/.exec(String(n||''));return m&&!NOT[m[1]]?m[1]:''}
+function rows(){return S.view?S.chans||[]:(S.secs&&S.secs[S.sec])||[]}
+// a row: [id, name, count|hidden, flags]   cats: [id,name,count,'hlzc'] · chans: [key,name,hidden]
+function hidOf(r){return S.view?!!r[2]:r[3].indexOf('h')>=0}
+function setHid(r,v){if(S.view)r[2]=v?1:0;else r[3]=(v?'h':'')+r[3].replace('h','')}
+function match(r){if(!S.q)return true;var raw=S.q.trim();if(/^[A-Z0-9]{2,4}$/.test(raw))return new RegExp('(^|[^A-Za-z0-9])'+raw+'([^A-Za-z0-9]|$)').test(r[1]);return r[1].toLowerCase().indexOf(raw.toLowerCase())>=0}
+function esc(t){return String(t).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function canDrag(){return !S.q&&!S.selMode&&!(S.view&&S.view.lazy)}
+function render(){
+ var list=rows(),ul=$('list'),h=[],hid=0;
+ list.forEach(function(r,i){if(hidOf(r))hid++;if(!match(r))return;var cat=!S.view,f=cat?r[3]:'';
+  h.push('<li data-i="'+i+'" class="'+(hidOf(r)?'hid ':'')+(S.sel[r[0]]?'sel':'')+'">'+(S.selMode?'<span class="ck">'+(S.sel[r[0]]?'✓':'')+'</span>':'<span class="hd'+(canDrag()?'':' off')+'">≡</span>')+
+  '<span class="nm">'+esc(r[1])+(cat&&r[2]>=0?'<span class="ct">'+r[2]+'</span>':'')+(f.indexOf('l')>=0?'<span class="bd">🔒</span>':'')+(f.indexOf('c')>=0?'<span class="bd">✦</span>':'')+'</span>'+
+  (S.selMode?'':'<button class="ib" data-a="eye">'+(hidOf(r)?'🙈':'👁')+'</button><button class="ib" data-a="more">⋯</button>')+'</li>')});
+ ul.innerHTML=h.join('');
+ $('empty').style.display=list.length?'none':'block';if(!list.length)$('empty').textContent=S.secs?tt(S.view&&!S.chans?'loading':'nolist'):tt('wait');
+ $('info').textContent=tt(S.view?'chans':'cats',list.length,hid);
+ $('hint').textContent=S.view&&S.view.lazy?'':tt('hint');
+ $('tabs').style.display=S.view?'none':'flex';$('ctry').style.display=S.view?'none':'';
+ $('back').style.display=S.view?'':'none';$('ttl').textContent=S.view?S.view.name:(S.pl||'Thea');
+ $('selm').classList.toggle('on',S.selMode);
+ var n=Object.keys(S.sel).length;$('bar').classList.toggle('show',S.selMode&&n>0);
+}
+function idsOf(f){return rows().filter(f).map(function(r){return r[0]})}
+function ops(list){var o={type:'ops',ops:list};if(S.view)o.ch=1;send(o);toast(tt('sent'))}
+function chOp(o){o.g=S.view.id;return o}
+
+// ── tap actions ──
+$('list').addEventListener('click',function(e){
+ var li=e.target.closest('li');if(!li)return;var r=rows()[+li.getAttribute('data-i')];if(!r)return;
+ if(S.selMode){if(S.sel[r[0]])delete S.sel[r[0]];else S.sel[r[0]]=1;vib();render();return}
+ var b=e.target.closest('button');if(!b){if(!S.view)openChans(r);return}
+ var a=b.getAttribute('data-a');
+ if(a==='eye'){var v=!hidOf(r);setHid(r,v);vib();ops([S.view?chOp({o:'chide',keys:[r[0]],v:v}):{o:'hide',ids:[r[0]],v:v}]);render()}
+ else if(a==='more')more(r);
+});
+function more(r){
+ var cat=!S.view,o=[];
+ o.push(['ren',tt('rename')]);o.push(['top',tt('top')]);
+ if(cat){o.push(['lock',r[3].indexOf('l')>=0?tt('unlock'):tt('lock')]);o.push(['ch',tt('channels')])}
+ o.push(['del',tt('del')]);
+ sheet('<h3>'+esc(r[1])+'</h3>'+o.map(function(x){return '<button class="opt'+(x[0]==='del'?' danger':'')+'" data-v="'+x[0]+'">'+esc(x[1])+'</button>'}).join('')+'<button class="opt" data-v="">'+esc(tt('cancel'))+'</button>',function(v){
+  if(v==='ren'){var n=prompt(tt('newname'),r[1]);if(n&&n.trim()&&n!==r[1]){r[1]=n.trim();ops([cat?{o:'ren',id:r[0],n:r[1]}:chOp({o:'cren',key:r[0],n:r[1]})]);render()}}
+  else if(v==='top'){var l=rows();l.splice(l.indexOf(r),1);l.unshift(r);ops([cat?{o:'top',id:r[0]}:chOp({o:'ctop',key:r[0]})]);render();window.scrollTo(0,0)}
+  else if(v==='lock'){var on=r[3].indexOf('l')<0;r[3]=on?r[3]+'l':r[3].replace('l','');ops([{o:'lock',id:r[0],v:on}]);render()}
+  else if(v==='ch')openChans(r);
+  else if(v==='del'){if(confirm(tt('sure','«'+r[1]+'»'))){var l2=rows();l2.splice(l2.indexOf(r),1);ops([cat?{o:'del',ids:[r[0]]}:chOp({o:'cdel',keys:[r[0]]})]);render()}}
+ });
+}
+function sheet(html,cb){var s=$('sheet');$('sheet-in').innerHTML=html;s.classList.add('show');
+ s.onclick=function(e){var b=e.target.closest('[data-v]');if(e.target===s||b){if(b&&b.hasAttribute('data-keep'))return cb(b.getAttribute('data-v'),b);s.classList.remove('show');if(b)cb(b.getAttribute('data-v'),b)}}}
+function openChans(r){S.view={id:r[0],name:r[1],lazy:r[3].indexOf('z')>=0};S.chans=null;S.sel={};S.selMode=false;$('q').value=S.q='';render();window.scrollTo(0,0);send({type:'getch',g:r[0]})}
+$('back').onclick=function(){S.view=null;S.chans=null;S.sel={};S.selMode=false;$('q').value=S.q='';render()};
+[].forEach.call(document.querySelectorAll('#tabs button'),function(b){b.onclick=function(){S.sec=b.getAttribute('data-s');S.sel={};[].forEach.call(document.querySelectorAll('#tabs button'),function(x){x.classList.toggle('on',x===b)});render();window.scrollTo(0,0)}});
+$('q').addEventListener('input',function(){S.q=this.value;render()});
+$('selm').onclick=function(){S.selMode=!S.selMode;S.sel={};render()};
+$('undo').onclick=function(){send({type:'undo'});toast(tt('undone'));if(S.view){S.view=null;S.chans=null;render()}};
+// bulk
+function bulk(fn){var ids=Object.keys(S.sel);if(!ids.length)return;fn(ids);S.sel={};S.selMode=false;render()}
+$('b-hide').onclick=function(){bulk(function(ids){rows().forEach(function(r){if(ids.indexOf(r[0])>=0)setHid(r,true)});ops([S.view?chOp({o:'chide',keys:ids,v:true}):{o:'hide',ids:ids,v:true}])})};
+$('b-show').onclick=function(){bulk(function(ids){rows().forEach(function(r){if(ids.indexOf(r[0])>=0)setHid(r,false)});ops([S.view?chOp({o:'chide',keys:ids,v:false}):{o:'hide',ids:ids,v:false}])})};
+$('b-top').onclick=function(){bulk(function(ids){var l=rows(),pick=l.filter(function(r){return ids.indexOf(r[0])>=0}),rest=l.filter(function(r){return ids.indexOf(r[0])<0});l.length=0;pick.concat(rest).forEach(function(r){l.push(r)});
+ ops([S.view?chOp({o:'corder',keys:l.map(function(r){return r[0]})}):{o:'order',sec:S.sec,ids:l.map(function(r){return r[0]})}])})};
+$('b-del').onclick=function(){var n=Object.keys(S.sel).length;if(!n||!confirm(tt('sure',n)))return;bulk(function(ids){var l=rows();for(var i=l.length-1;i>=0;i--)if(ids.indexOf(l[i][0])>=0)l.splice(i,1);ops([S.view?chOp({o:'cdel',keys:ids}):{o:'del',ids:ids}])})};
+$('b-clr').onclick=function(){S.sel={};S.selMode=false;render()};
+// countries
+$('ctry').onclick=function(){
+ var n={},vis={},all=[];['live','movie','series'].forEach(function(s){(S.secs[s]||[]).forEach(function(r){var c=ctry(r[1]);if(!c)return;n[c]=(n[c]||0)+1;if(r[3].indexOf('h')<0)vis[c]=1;all.push(r)})});
+ var codes=Object.keys(n).filter(function(k){return n[k]>=2}).sort(function(a,b){return n[b]-n[a]});
+ if(codes.length<2){sheet('<h3>'+esc(tt('ctryT'))+'</h3><p class="note">'+esc(tt('noctry'))+'</p><button class="opt" data-v="">OK</button>',function(){});return}
+ var pick={};codes.forEach(function(c){pick[c]=!!vis[c]});
+ var paint=function(){$('chips').innerHTML=codes.map(function(c){return '<button data-keep data-v="'+c+'" class="'+(pick[c]?'on':'')+'">'+c+' · '+n[c]+'</button>'}).join('')};
+ sheet('<h3>'+esc(tt('ctryT'))+'</h3><p class="note">'+esc(tt('ctryN'))+'</p><div style="display:flex;gap:8px"><button data-keep data-v="=all">'+esc(tt('all'))+'</button><button data-keep data-v="=none">'+esc(tt('none'))+'</button></div><div class="chips" id="chips"></div><button class="opt pri" data-v="=ok">'+esc(tt('apply'))+'</button><button class="opt" data-v="">'+esc(tt('cancel'))+'</button>',function(v){
+  if(v==='=all'||v==='=none'){codes.forEach(function(c){pick[c]=v==='=all'});paint();return}
+  if(v==='=ok'){var hide=[],show=[];all.forEach(function(r){var c=ctry(r[1]);if(!(c in pick))return;if(pick[c]){if(vis[c])return;if(r[3].indexOf('h')>=0)show.push(r[0]);setHid(r,false)}else{if(r[3].indexOf('h')<0)hide.push(r[0]);setHid(r,true)}});
+   var o=[];if(hide.length)o.push({o:'hide',ids:hide,v:true});if(show.length)o.push({o:'hide',ids:show,v:false});if(o.length)ops(o);render();return}
+  if(v&&v in pick){pick[v]=!pick[v];vib();paint()}
+ });paint();
+};
+
+// ── drag with the finger (≡ handle) ──
+var DG=null;
+$('list').addEventListener('pointerdown',function(e){
+ var hd=e.target.closest('.hd');if(!hd||!canDrag())return;var li=hd.closest('li');e.preventDefault();
+ DG={li:li,from:+li.getAttribute('data-i'),y0:e.clientY,ph:null,id:e.pointerId};
+ var r=li.getBoundingClientRect();DG.ph=document.createElement('li');DG.ph.style.cssText='height:'+r.height+'px;background:transparent;border:2px dashed #3b82f6';
+ li.parentNode.insertBefore(DG.ph,li.nextSibling);li.classList.add('drag');li.style.position='fixed';li.style.left=r.left+'px';li.style.width=r.width+'px';li.style.top=r.top+'px';DG.top=r.top;
+ try{hd.setPointerCapture(e.pointerId)}catch(x){}vib();
+});
+document.addEventListener('pointermove',function(e){
+ if(!DG||e.pointerId!==DG.id)return;e.preventDefault();var dy=e.clientY-DG.y0;DG.li.style.top=(DG.top+dy)+'px';
+ var under=null;[].some.call($('list').children,function(c){if(c===DG.li||c===DG.ph)return false;var r=c.getBoundingClientRect();if(e.clientY<r.top+r.height/2){under=c;return true}return false});
+ if(under)$('list').insertBefore(DG.ph,under);else $('list').appendChild(DG.ph);
+ if(e.clientY<90)window.scrollBy(0,-14);else if(e.clientY>innerHeight-60)window.scrollBy(0,14);
+},{passive:false});
+function endDrag(){if(!DG)return;var d=DG;DG=null;var l=rows(),r=l[d.from],kids=[].slice.call($('list').children).filter(function(c){return c!==d.li}),to=kids.indexOf(d.ph);
+ d.li.style.cssText='';d.li.classList.remove('drag');d.ph.remove();
+ if(r&&to>=0&&to!==d.from){l.splice(d.from,1);l.splice(to,0,r);ops([S.view?chOp({o:'corder',keys:l.map(function(x){return x[0]})}):{o:'order',sec:S.sec,ids:l.map(function(x){return x[0]})}])}
+ render()}
+document.addEventListener('pointerup',endDrag);document.addEventListener('pointercancel',endDrag);
+
+// ── messages from the TV ──
+var seen={};
+function onMsg(o){if(!o||!o.type)return;$('dot').className='dot on';
+ if(o.type==='cats'){S.secs=o.secs;S.pl=o.pl;if(S.view&&!o.secs)return;render()}
+ else if(o.type==='chans'&&S.view&&o.g===S.view.id){S.chans=o.list;S.view.lazy=!!o.lazy;render();if(o.lazy)toast(tt('lazy'))}}
+function listen(){var es=new EventSource(RELAY+TOPIC+'/sse?since='+(Math.floor(Date.now()/1000)-5));
+ es.onmessage=function(ev){var m;try{m=JSON.parse(ev.data)}catch(e){return}if(!m||m.event!=='message'||seen[m.id])return;seen[m.id]=1;
+  (m.attachment&&m.attachment.url?fetch(m.attachment.url).then(function(r){return r.text()}):Promise.resolve(m.message||'')).then(unlock).then(onMsg,function(){})};
+ es.onerror=function(){if(es.readyState===2){$('dot').className='dot';setTimeout(listen,4000)}}}
+listen();
+setTimeout(function(){send({type:'hello'})},600);
+setTimeout(function(){if(!S.secs)err(tt('offline'))},15000);
+document.addEventListener('visibilitychange',function(){if(!document.hidden&&!S.view)send({type:'hello'})});
+render();
+})();
+</script>
+</body></html>
