@@ -30,10 +30,12 @@
   var CHUNK = /Android|Tizen|Web0S|webOS/i.test(navigator.userAgent) ? 60 : 120, RECENT_LIMIT = 60, SEARCH_LIMIT = 1000;
   var BACK_KEYS = [8, 27, 10009, 461], CH_UP = [33, 427], CH_DOWN = [34, 428];
   // ⚠ raise this with every new APK (same as versionName in android/app/build.gradle) – shown top right
-  var APP_VERSION = '4.5.4';
+  var APP_VERSION = '4.5.5';
   var APP_AUTHOR = 'Alexandros Tsapournias';
   /** 📰 What's new – newest first. Every line is English and is translated through i18n.js */
   var CHANGES = [
+    { v: '4.5.5', d: '20.12.2026', items: [
+      '🔧 Phone as remote, organise from the phone and sending a playlist from another network work again – from any network. Thea now has its own small relay (ntfy.sh stopped taking messages from web pages)'] },
     { v: '4.5.4', d: '19.12.2026', items: [
       '🔧 «📱 Organise from the phone» works again: the phone now talks to the TV over your home Wi-Fi (ntfy.sh stopped taking messages from web pages). Faster, and no outside service at all'] },
     { v: '4.5.3', d: '19.12.2026', items: [
@@ -1033,7 +1035,9 @@
   // ───────────────────────── 🌍 lists from anywhere (other networks) ─────────────────────────
   // The phone page (GitHub Pages) or another device locks the data with AES-GCM and hands it to ntfy.sh, a free open
   // relay (no account). The key never leaves the QR code / the transfer code, so the relay only sees scrambled text.
-  var RELAY = 'https://ntfy.sh/', SEND_PAGE = 'https://alextsapi.github.io/Free-IPTV/send.html';
+  // Thea's own relay (a small Cloudflare Worker, folder relay/): ntfy.sh stopped taking messages from web pages
+  // on 17.12.2026, so the phone pages could no longer reach the TV. Same kind of API: POST /topic, GET /topic/json, /topic/ws
+  var RELAY = 'https://free-iptv.tsapournias-alex.workers.dev/', SEND_PAGE = 'https://alextsapi.github.io/Free-IPTV/send.html';
   if (window.FIPTV_RELAY) RELAY = window.FIPTV_RELAY;                       // tests only
   var CODE_ABC = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
   function b64u(bytes) {
@@ -1074,6 +1078,17 @@
     }).then(function (data) {
       return m[1] === 'z' ? streamBytes(data, DecompressionStream, 'gzip') : data;
     }).then(function (data) { return JSON.parse(new TextDecoder().decode(data)); });
+  }
+  /** live messages of a topic over a WebSocket – looks like an EventSource to the code that uses it */
+  function relayStream(topic, since) {
+    var es = { readyState: 0, onmessage: null, onerror: null, closed: false, ws: null, ping: null };
+    es.close = function () { es.closed = true; es.readyState = 2; clearInterval(es.ping); try { if (es.ws) es.ws.close(); } catch (e) { /* */ } };
+    try { es.ws = new WebSocket(RELAY.replace(/^http/, 'ws') + topic + '/ws' + (since != null ? '?since=' + encodeURIComponent(since) : '')); }
+    catch (e) { es.readyState = 2; setTimeout(function () { if (!es.closed && es.onerror) es.onerror({}); }, 0); return es; }
+    es.ws.onopen = function () { es.readyState = 1; es.ping = setInterval(function () { try { es.ws.send('ping'); } catch (e) { /* */ } }, 40000); };
+    es.ws.onmessage = function (ev) { if (ev.data !== 'pong' && es.onmessage && !es.closed) es.onmessage({ data: ev.data }); };
+    es.ws.onclose = function () { clearInterval(es.ping); if (es.closed) return; es.readyState = 2; if (es.onerror) es.onerror({}); };
+    return es;
   }
   function relayPost(topic, text) { return netText('POST', RELAY + topic, text, 120000).then(function (t) { try { return JSON.parse(t); } catch (e) { return {}; } }); }
   /** messages on a topic, oldest first; big ones were turned into a file by the relay and are downloaded */
@@ -1151,10 +1166,10 @@
   function rcStop() { if (RC.es) { try { RC.es.close(); } catch (e) { } RC.es = null; } clearTimeout(RC.retry); }
   function rcListen() {
     var p = settings().rc;
-    if (!p || !p.t || settings().rcOff || !cryptoOK() || !window.EventSource) { rcStop(); return; }
+    if (!p || !p.t || settings().rcOff || !cryptoOK() || !window.WebSocket) { rcStop(); return; }
     if (RC.es && RC.es.__t === p.t && RC.es.readyState !== 2) return;
     rcStop();
-    var key = unb64u(p.k), es = new EventSource(RELAY + p.t + '/sse?since=' + Math.floor(Date.now() / 1000));
+    var key = unb64u(p.k), es = relayStream(p.t, Math.floor(Date.now() / 1000));
     es.__t = p.t;
     es.onmessage = function (ev) {
       var m; try { m = JSON.parse(ev.data); } catch (e) { return; }
@@ -1202,7 +1217,7 @@
     if (handleKey(c[1]) === false && c[1] === 13 && Nav.cur) activate(Nav.cur);
   }
   function rcMenu() {
-    if (!cryptoOK() || !window.EventSource) { modal({ title: T('📱 Phone as remote'), text: T('This TV cannot do it (its browser is too old).') }); return; }
+    if (!cryptoOK() || !window.WebSocket) { modal({ title: T('📱 Phone as remote'), text: T('This TV cannot do it (its browser is too old).') }); return; }
     var link = rcLink(), qr = '';
     try { var q = qrcode(0, 'M'); q.addData(link); q.make(); qr = q.createSvgTag({ cellSize: 4, margin: 1, scalable: true }); } catch (e) { }
     if (settings().rcOff) { delete settings().rcOff; saveMeta(); }
@@ -1229,7 +1244,7 @@
   // ───────────── 📺 one device at a time: the IPTV account opens on another TV → this one stops and closes ─────────────
   // Every device with the same IPTV login listens on the same encrypted relay channel (no code needed – the login is the key).
   var ONE = { es: null, topic: '', key: null, src: '', lastTake: 0, cd: null, retry: null };
-  function oneOn() { return settings().oneDevice !== false && cryptoOK() && !!window.EventSource; }
+  function oneOn() { return settings().oneDevice !== false && cryptoOK() && !!window.WebSocket; }
   function oneSrc() {
     var src = source();
     if (!src) return '';
@@ -1252,7 +1267,7 @@
     oneParts().then(function (p) {
       if (ONE.es && ONE.es.__topic === p.topic && ONE.es.readyState !== 2) return;
       oneStop();
-      var es = new EventSource(RELAY + p.topic + '/sse?since=' + Math.floor(Date.now() / 1000));
+      var es = relayStream(p.topic, Math.floor(Date.now() / 1000));
       es.__topic = p.topic;
       es.onmessage = function (ev) {
         var m; try { m = JSON.parse(ev.data); } catch (e) { return; }
@@ -4473,7 +4488,7 @@
   // file, and the phone's browser may not read that file from the GitHub page – so nothing over 3.5 KB is sent in one piece.
   function pmCatId(g) { if (g.pmId == null || PM.ids[g.pmId] !== g) g.pmId = PM.ids.push(g) - 1; return g.pmId; }
   function pmFind(id) { var g = PM.ids[+id]; return g && S.data.groups.indexOf(g) >= 0 ? g : null; }
-  var PIECE = 3500;
+  var PIECE = 60000;
   function relayPostPieces(topic, text) {
     if (text.length <= PIECE) return relayPost(topic, text);
     var mid = b64u(randBytes(6)), n = Math.ceil(text.length / PIECE), p = Promise.resolve();
@@ -4524,35 +4539,22 @@
   }
   function pmOpen() {
     if (!S.data) return;
-    // the phone talks to the app's own little web server over the home Wi-Fi
-    // (ntfy.sh stopped taking messages from web pages on 17.12.2026, so the old way over the internet no longer works)
-    var lan = lanInfo();
-    if (!lan || !lan.pm || !lan.url) {
-      modal({ title: T('📱 Organise from the phone'), text: window.AndroidApp ? T('The TV is not on a Wi-Fi / home network right now. Connect it and try again.') : T('Only the Android TV / Fire TV / Android box and PC versions can do this (Samsung and LG apps cannot run the little web server it needs).') });
-      return;
-    }
+    if (!cryptoOK() || !window.WebSocket) { modal({ title: T('📱 Organise from the phone'), text: T('This TV cannot do it (its browser is too old).') }); return; }
     if (!S.unlocked && S.data.groups.some(function (g) { return g.locked; })) { askPin().then(function (ok) { if (ok) { S.unlocked = true; pmOpen(); } }); return; }
-    if (!PM.made) { PM.made = Date.now(); PM.ids = []; }
-    var link = lan.url + '/manage?t=' + lan.pm + '&l=' + I18N.lang(), qr = '';
+    if (!PM.t || Date.now() - PM.made > 6 * 3600000) {
+      PM.key = randBytes(16); PM.k64 = b64u(PM.key); PM.t = 'fiptvm_' + b64u(randBytes(15)); PM.made = Date.now(); PM.seen = {}; PM.ids = []; PM.parts = {};
+    }
+    pmListen();
+    var link = MANAGE_PAGE + '#t=' + PM.t + '&k=' + PM.k64 + '&l=' + I18N.lang(), qr = '';
     try { var q = qrcode(0, 'M'); q.addData(link); q.make(); qr = q.createSvgTag({ cellSize: 4, margin: 1, scalable: true }); } catch (e) { }
-    modal({ title: T('📱 Organise from the phone'), html: '<div class="rc-qr">' + qr + '</div><p class="rc-t">' + esc(T('Scan with the phone camera. Drag categories into order, hide, delete, rename and lock them – the TV changes at once. The phone must be on the same Wi-Fi as the TV.')) + '</p><p class="rc-t" style="opacity:.7">' + esc(lan.url.replace(/^http:\/\//, '')) + '</p>',
+    modal({ title: T('📱 Organise from the phone'), html: '<div class="rc-qr">' + qr + '</div><p class="rc-t">' + esc(T('Scan with the phone camera. Drag categories into order, hide, delete, rename and lock them – the TV changes at once. Works from any network.')) + '</p>',
       buttons: [{ label: T('OK'), value: '', primary: true }] });
   }
   function pmListen() {
     if (PM.es && PM.es.readyState !== 2) return;
-    var es = new EventSource(RELAY + PM.t + '/sse?since=' + Math.floor(Date.now() / 1000));
-    es.onmessage = function (ev) {
-      var m; try { m = JSON.parse(ev.data); } catch (e) { return; }
-      if (m && m.event === 'message') PM.sseOk = true;
-      pmTake(m);
-    };
-    // the live stream may not work in every TV browser: ask the relay every few seconds until it does (max 4 minutes)
-    clearInterval(PM.pollT); PM.sseOk = false; var since = Math.floor(Date.now() / 1000) - 10, t0 = Date.now();
-    PM.pollT = setInterval(function () {
-      if (PM.sseOk || Date.now() - t0 > 240000) { clearInterval(PM.pollT); return; }
-      relayPoll(PM.t, since).then(function (l) { l.forEach(pmTake); }, function () { });
-    }, 4500);
-    es.onerror = function () { if (es.readyState === 2) { PM.es = null; setTimeout(function () { if (PM.t && Date.now() - PM.made < 6 * 3600000) pmListen(); }, 15000); } };
+    var es = relayStream(PM.t, Math.floor(Date.now() / 1000) - 10);
+    es.onmessage = function (ev) { var m; try { m = JSON.parse(ev.data); } catch (e) { return; } pmTake(m); };
+    es.onerror = function () { if (es.readyState === 2) { PM.es = null; setTimeout(function () { if (PM.t && Date.now() - PM.made < 6 * 3600000) pmListen(); }, 3000); } };
     PM.es = es;
   }
   /** 📱 a message from the phone page over the local Wi-Fi (the app's own little web server) – it waits for the answer */

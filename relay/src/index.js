@@ -5,7 +5,7 @@
 // ("topic"). Messages are kept 12 hours, then they are gone.
 //
 //   POST /<topic>                         publish one message (text, max 2 MB, must be in the app's format)
-//   GET  /<topic>/json?poll=1&since=…     messages since a time (unix seconds) or "all", one JSON per line
+//   GET  /<topic>/json?poll=1&since=…     messages since a time (unix seconds, 12h …), a message id or "all", one JSON per line
 //   GET  /<topic>/ws?since=…              live: a WebSocket that gets every new message (sleeps while idle = free)
 //
 // Abuse protection: only the app's topic names and message format are accepted, and web pages may only
@@ -45,7 +45,7 @@ export default {
     const url = new URL(req.url);
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(req) });
     const parts = url.pathname.split('/').filter(Boolean);
-    if (!parts.length) return answer(req, 200, 'Thea relay – nothing to see here.', 'text/plain');
+    if (!parts.length) return answer(req, 200, 'Thea relay – nothing to see here.', 'text/plain; charset=utf-8');
     if (!originOk(req)) return answer(req, 403, '{"error":"not allowed from this website"}');
     const topic = parts[0], what = parts[1] || '';
     if (!TOPIC_RE.test(topic) || parts.length > 2) return answer(req, 404, '{"error":"not found"}');
@@ -78,8 +78,12 @@ export class Topic {
   list(since) {
     const now = Math.floor(Date.now() / 1000);
     this.sql.exec('DELETE FROM m WHERE t < ?', now - KEEP_S);
-    const from = since === 'all' || since === '' || since == null ? 0 : (parseInt(since, 10) || 0);
-    return this.sql.exec('SELECT id, t, msg FROM m WHERE t >= ? ORDER BY t, rowid', from).toArray();
+    if (since === 'all' || since === '' || since == null) return this.sql.exec('SELECT id, t, msg FROM m ORDER BY rowid').toArray();
+    if (/^\d{9,}$/.test(since)) return this.sql.exec('SELECT id, t, msg FROM m WHERE t >= ? ORDER BY rowid', +since).toArray();   // unix time
+    const d = /^(\d+)([smhd])$/.exec(since);                                                                                      // 10m, 12h …
+    if (d) return this.sql.exec('SELECT id, t, msg FROM m WHERE t >= ? ORDER BY rowid', now - d[1] * { s: 1, m: 60, h: 3600, d: 86400 }[d[2]]).toArray();
+    const at = this.sql.exec('SELECT rowid AS r FROM m WHERE id = ?', since).toArray();                                         // after a message id
+    return at.length ? this.sql.exec('SELECT id, t, msg FROM m WHERE rowid > ? ORDER BY rowid', at[0].r).toArray() : [];
   }
   static line(topic, r) {
     return JSON.stringify({ id: r.id, time: r.t, expires: r.t + KEEP_S, event: 'message', topic: topic, message: r.msg });

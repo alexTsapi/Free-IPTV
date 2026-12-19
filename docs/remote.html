@@ -61,7 +61,7 @@ summary{cursor:pointer;padding:4px 0}
 </main>
 <script>
 (function(){
-var $=function(i){return document.getElementById(i)},RELAY='https://ntfy.sh/';
+var $=function(i){return document.getElementById(i)},RELAY='https://free-iptv.tsapournias-alex.workers.dev/';
 var L={el:{wait:'σύνδεση…',on:'συνδέθηκε',off:'χωρίς σύνδεση',hint:'Πάτα ένα κουμπί – η TV απαντάει εδώ.',back:'↩ Πίσω',home:'🏠 Αρχική',search:'Ταινίες, σειρές, κανάλια',live:'📺 Live',guide:'📅 Οδηγός',numbers:'Αριθμοί',
   f:'🔒 Κρυπτογραφείται σε αυτό το κινητό – μόνο η TV σου το διαβάζει. Συμβουλή: πρόσθεσε τη σελίδα στην αρχική οθόνη.',now:'Παίζει:',scr:'Οθόνη:',nopair:'Αυτή η σελίδα ανοίγει από το QR της TV:\nThea → ⚙ Ρυθμίσεις → Γενικά → 📱 Κινητό ως τηλεχειριστήριο.',old:'Ο browser του κινητού είναι πολύ παλιός.'},
  de:{wait:'verbinde…',on:'verbunden',off:'keine Verbindung',hint:'Drück eine Taste – der Fernseher antwortet hier.',back:'↩ Zurück',home:'🏠 Start',search:'Filme, Serien, Sender',live:'📺 Live',guide:'📅 Guide',numbers:'Zifferntasten',
@@ -101,9 +101,11 @@ function search(){var v=$('q').value.trim();if(!v)return;buzz();send({type:'text
 $('go').onclick=search;$('q').addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();search()}});
 function showState(o){if(!o||o.type!=='state')return;setDot(true);var n=$('now');
  n.innerHTML='';var b=document.createElement('b');if(o.now){n.appendChild(document.createTextNode(tt('now')+' '));b.textContent=o.now}else{b.textContent=o.name||'Thea'}n.appendChild(b)}
-function listen(){if(!window.EventSource)return;var es=new EventSource(RELAY+TOPIC+'/sse?since='+Math.floor(Date.now()/1000));
- es.onmessage=function(ev){var m;try{m=JSON.parse(ev.data)}catch(e){return}if(!m||m.event!=='message'||!m.message)return;unlock(m.message).then(showState,function(){})};
- es.onerror=function(){if(es.readyState===2)setTimeout(listen,5000)}}
+// live state from the TV through Thea's relay (a WebSocket that sleeps while nothing happens)
+function listen(){if(!window.WebSocket)return;var ws;try{ws=new WebSocket(RELAY.replace(/^http/,'ws')+TOPIC+'/ws?since='+Math.floor(Date.now()/1000))}catch(e){setTimeout(listen,5000);return}
+ var pg=null;ws.onopen=function(){pg=setInterval(function(){try{ws.send('ping')}catch(e){}},40000)};
+ ws.onmessage=function(ev){if(ev.data==='pong')return;var m;try{m=JSON.parse(ev.data)}catch(e){return}if(!m||m.event!=='message'||!m.message)return;unlock(m.message).then(showState,function(){})};
+ ws.onclose=function(){clearInterval(pg);setTimeout(listen,4000)}}
 listen();
 send({type:'hello'});
 document.addEventListener('visibilitychange',function(){if(!document.hidden)send({type:'hello'})});
