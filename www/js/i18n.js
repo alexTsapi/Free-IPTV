@@ -205,6 +205,12 @@ var I18N = (function () {
   add('🕒 Playlists → ⋯ → TV guide time: move a guide that is in the wrong time zone', '🕒 Λίστες → ⋯ → Ώρα οδηγού TV: μετακίνησε έναν οδηγό που έχει λάθος ζώνη ώρας', '🕒 Listen → ⋯ → Zeit des TV-Guides: einen Guide in falscher Zeitzone verschieben');
   add('🌙 «Sound only» in the player for music channels and radio: the picture goes off, the sound goes on', '🌙 «Μόνο ήχος» στον player για μουσικά κανάλια και ραδιόφωνο: η οθόνη σβήνει, ο ήχος συνεχίζει', '🌙 «Nur Ton» im Player für Musiksender und Radio: das Bild geht aus, der Ton läuft weiter');
   add('🎨 Settings → Player → Colour buttons: choose what red, green, yellow and blue do', '🎨 Ρυθμίσεις → Player → Χρωματιστά κουμπιά: διάλεξε τι κάνουν το κόκκινο, πράσινο, κίτρινο και μπλε', '🎨 Einstellungen → Player → Farbtasten: wähle, was Rot, Grün, Gelb und Blau machen');
+  add('🔕 Do not check again', '🔕 Να μην ξαναελέγχει', '🔕 Nicht mehr prüfen');
+  add('🔌 Connection check off – turn it on again in ⚙ Settings → Player', '🔌 Ο έλεγχος συνδέσεων απενεργοποιήθηκε – τον ξανανοίγεις στις ⚙ Ρυθμίσεις → Player', '🔌 Verbindungsprüfung aus – wieder einschalten in ⚙ Einstellungen → Player');
+  add('🔌 Warn when the account plays on another device', '🔌 Προειδοποίηση όταν ο λογαριασμός παίζει σε άλλη συσκευή', '🔌 Warnen, wenn das Konto auf einem anderen Gerät läuft');
+  add('🔧 Fixed: «⚠ The account is already playing» came up on almost every channel – the live preview of this TV was counted as another device', '🔧 Διορθώθηκε: το «⚠ Ο λογαριασμός παίζει ήδη» έβγαινε σχεδόν σε κάθε κανάλι – η προεπισκόπηση αυτής της TV μετρούσε σαν άλλη συσκευή', '🔧 Behoben: «⚠ Das Konto spielt bereits» kam fast bei jedem Sender – die Vorschau dieses Fernsehers zählte als anderes Gerät');
+  add('🔕 The warning has a «Do not check again» button, and ⚙ Settings → Player turns it on or off', '🔕 Η προειδοποίηση έχει κουμπί «Να μην ξαναελέγχει», και στις ⚙ Ρυθμίσεις → Player την ανοίγεις ή κλείνεις', '🔕 Die Warnung hat eine Taste «Nicht mehr prüfen», und ⚙ Einstellungen → Player schaltet sie ein oder aus');
+  add('▶ «Play anyway» is remembered for 30 minutes', '▶ Το «Παίξε το έτσι κι αλλιώς» θυμάται 30 λεπτά', '▶ «Trotzdem abspielen» gilt 30 Minuten');
   add('␣ Space', '␣ Κενό', '␣ Leerzeichen');
   add('✕ Clear', '✕ Καθαρισμός', '✕ Löschen');
   add('Type with the remote…', 'Γράψε με το τηλεχειριστήριο…', 'Mit der Fernbedienung tippen…');

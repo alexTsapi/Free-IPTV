@@ -30,10 +30,14 @@
   var CHUNK = /Android|Tizen|Web0S|webOS/i.test(navigator.userAgent) ? 60 : 120, RECENT_LIMIT = 60, SEARCH_LIMIT = 1000;
   var BACK_KEYS = [8, 27, 10009, 461], CH_UP = [33, 427], CH_DOWN = [34, 428];
   // ⚠ raise this with every new APK (same as versionName in android/app/build.gradle) – shown top right
-  var APP_VERSION = '4.5';
+  var APP_VERSION = '4.5.1';
   var APP_AUTHOR = 'Alexandros Tsapournias';
   /** 📰 What's new – newest first. Every line is English and is translated through i18n.js */
   var CHANGES = [
+    { v: '4.5.1', d: '19.12.2026', items: [
+      '🔧 Fixed: «⚠ The account is already playing» came up on almost every channel – the live preview of this TV was counted as another device',
+      '🔕 The warning has a «Do not check again» button, and ⚙ Settings → Player turns it on or off',
+      '▶ «Play anyway» is remembered for 30 minutes'] },
     { v: '4.5', d: '16.12.2026', items: [
       '📱 Phone as remote: the phone becomes a remote – arrows, OK, channels, volume and search with the phone keyboard, from any network (⚙ Settings → General)',
       '⬇ Download films and episodes (Android) and watch them without internet – also a whole season at once',
@@ -1117,7 +1121,7 @@
   // ═════════ 📱 4.5 · the phone as the remote: a page on the phone sends encrypted key presses over the relay ═════════
   // The pairing (topic + key) is kept, so the page saved on the phone keeps working after a restart.
   var REMOTE_PAGE = 'https://alextsapi.github.io/Free-IPTV/remote.html';
-  var RC = { es: null, seen: {}, retry: null };
+  var RC = { es: null, seen: {}, n: 0, retry: null };
   var RC_KEYS = { up: [19, 38], down: [20, 40], left: [21, 37], right: [22, 39], ok: [23, 13], back: [4, 27], play: [85, 415],
     chup: [166, 33], chdown: [167, 34], red: [183, 403], green: [184, 404], yellow: [185, 405], blue: [186, 406], menu: [82, 457],
     volup: [24, 447], voldown: [25, 448], mute: [164, 449], info: [165, 457] };
@@ -1140,6 +1144,7 @@
       var m; try { m = JSON.parse(ev.data); } catch (e) { return; }
       if (!m || m.event !== 'message' || !m.message || RC.seen[m.id]) return;
       RC.seen[m.id] = 1;
+      if (++RC.n > 400) { RC.seen = {}; RC.seen[m.id] = 1; RC.n = 0; }      // keep the memory small on long evenings
       unlockData(key, m.message).then(function (o) { rcHandle(o, key, p.t); }, function () { /* not ours */ });
     };
     es.onerror = function () { if (es.readyState === 2) { RC.es = null; clearTimeout(RC.retry); RC.retry = setTimeout(rcListen, 20000); } };
@@ -2566,6 +2571,7 @@
     $('v-autosubs').textContent = autoSubLang() ? T('On') + ' – ' + langName(autoSubLang()) : T('Off');
     $('v-zima').textContent = settings().zima ? settings().zima.replace(/^https?:\/\//, '') : T('Off');
     if ($('v-keys')) $('v-keys').textContent = keysText();
+    if ($('v-conn')) $('v-conn').textContent = settings().connCheck === 'off' ? T('Off') : T('On');
     if ($('v-rc')) $('v-rc').textContent = settings().rc && !settings().rcOff ? T('On') : T('Off');
     if ($('v-accent')) $('v-accent').innerHTML = '<span class="acc-dot" style="background:' + ACCENTS[accentOf()][0] + '"></span> ' + esc(T(ACCENTS[accentOf()][3]));
     $('v-theme').textContent = { dark: T('🌑 Dark (default)'), oled: T('⚫ OLED black'), light: T('☀ Light') }[settings().theme || 'dark'];
@@ -3644,6 +3650,7 @@
     clearTimeout(pvT);
     if (!S.pv) return;
     S.pv = null;
+    CONN.ownAt = Date.now();                       // 🔌 the provider still counts the preview for a while
     $('preview').classList.remove('pv-on');
     if (android) { try { AndroidApp.previewStop(); } catch (e) { /* */ } }
   }
@@ -4765,6 +4772,7 @@
       case 'set-accent': accentMenu(); break;
       case 'set-keys': keysMenu(); break;
       case 'set-rc': rcMenu(); break;
+      case 'set-conn': settings().connCheck = settings().connCheck === 'off' ? 'on' : 'off'; saveMeta(); renderSettings(); break;
       case 'set-zima': zimaSetup(); break;
       case 'i-zima': zimaPrepare(); break;
       case 'set-sublangs': subLangsMenu(); break;
@@ -4975,7 +4983,7 @@
         if (S.epCtx && r.key && (r.ended || nearEnd(r.pos, r.dur))) offerNext();
       }
     },
-    _key: handleKey, _state: S, _nav: Nav, _t: { checkReminders: checkReminders, epCheck: epCheck, buildLog: function () { return buildLog(); }, dlog: dlog, saveData: saveData, histText: histText, histShow: histShow, connGuard: connGuard, connReset: function () { CONN.at = 0; } }
+    _key: handleKey, _state: S, _nav: Nav, _t: { checkReminders: checkReminders, epCheck: epCheck, buildLog: function () { return buildLog(); }, dlog: dlog, saveData: saveData, histText: histText, histShow: histShow, connGuard: connGuard, connReset: function () { CONN.at = 0; CONN.okUntil = 0; CONN.endAt = 0; }, connOwnReset: function () { CONN.ownAt = 0; } }
   };
 
 
@@ -5590,18 +5598,27 @@
   }
   // ═════════ 📜 4.3 · history of the playlist: what came and what went at each refresh ═════════
   // ═════════ 🔌 4.3 · connection limit: is the account already playing somewhere else? ═════════
-  var CONN = { at: 0, acc: null, endAt: 0 };
+  var CONN = { at: 0, acc: null, endAt: 0, ownAt: 0, okUntil: 0 };
+  // 4.5.1 · the provider also counts THIS device (the live preview, the player, a channel closed a moment ago) – those are
+  // ours, not another device's. Before, the preview alone made the warning come up on every channel.
   function connGuard() {
-    var src = source();
-    if (!src || (src.type !== 'xtream' && !(src.location && /get\.php\?/i.test(src.location)))) return Promise.resolve(true);
-    if (Date.now() - CONN.endAt < 90000) return Promise.resolve(true);        // our own last connection may still be counted
-    var ask = Date.now() - CONN.at < 20000 && CONN.acc ? Promise.resolve(CONN.acc) : Core.xtAccount(src, 1800).then(function (a) { CONN.at = Date.now(); CONN.acc = a; return a; });
+    var src = source(), now = Date.now();
+    if (!src || settings().connCheck === 'off' || (src.type !== 'xtream' && !(src.location && /get\.php\?/i.test(src.location)))) return Promise.resolve(true);
+    if (now - CONN.endAt < 90000 || now < (CONN.okUntil || 0)) return Promise.resolve(true);   // our own last connection / «play anyway» a moment ago
+    var ours = (S.pv || S.nativeOn || (S.full && S.playing) || now - (CONN.ownAt || 0) < 90000) ? 1 : 0;
+    var ask = now - CONN.at < 20000 && CONN.acc ? Promise.resolve(CONN.acc) : Core.xtAccount(src, 1800).then(function (a) { CONN.at = Date.now(); CONN.acc = a; return a; });
     return ask.then(function (a) {
-      var max = parseInt(a.max, 10) || 0;
-      if (!max || a.active == null || a.active < max) return true;
-      dlog('connections ' + a.active + '/' + max + ' – asking');
-      return modal({ title: T('⚠ The account is already playing'), text: T('Your provider allows {0} connection(s) and {1} are in use right now – probably on another device. The channel may not open until it stops there.', max, a.active),
-        buttons: [{ label: T('▶ Play anyway'), value: true, primary: true }, { label: T('Cancel'), value: false }] }).then(function (v) { CONN.at = 0; return v === true; });
+      var max = parseInt(a.max, 10) || 0, act = parseInt(a.active, 10);
+      if (!max || isNaN(act) || act - ours < max) return true;
+      dlog('connections ' + act + '/' + max + ' (ours ' + ours + ') – asking');
+      return modal({ title: T('⚠ The account is already playing'), text: T('Your provider allows {0} connection(s) and {1} are in use right now – probably on another device. The channel may not open until it stops there.', max, act - ours),
+        buttons: [{ label: T('▶ Play anyway'), value: 'go', primary: true }, { label: T('Cancel'), value: '' }, { label: T('🔕 Do not check again'), value: 'off' }] })
+        .then(function (v) {
+          CONN.at = 0;
+          if (v === 'off') { settings().connCheck = 'off'; saveMeta(); toast(T('🔌 Connection check off – turn it on again in ⚙ Settings → Player')); return true; }
+          if (v === 'go') { CONN.okUntil = Date.now() + 30 * 60000; return true; }
+          return false;
+        });
     }, function () { return true; });                                        // slow / no answer: play as always
   }
   function histText(d) {
