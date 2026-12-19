@@ -1,0 +1,15 @@
+# Thea relay – passes encrypted messages between the Thea app and the phone pages
+# (phone as remote, organise from the phone, send a playlist from another network).
+# Deploy: Cloudflare dashboard → Workers & Pages → Create → Import a repository → Free-IPTV, root directory "relay".
+name = "thea-relay"
+main = "src/index.js"
+compatibility_date = "2025-10-01"
+workers_dev = true
+
+[[durable_objects.bindings]]
+name = "TOPIC"
+class_name = "Topic"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Topic"]
