@@ -35,7 +35,9 @@
   /** 📰 What's new – newest first. Every line is English and is translated through i18n.js */
   var CHANGES = [
     { v: '5.2', d: '20.12.2026', items: [
-      '🎭 New name and icon: Thea is now called Theatro – after the ancient Greek theatre, the place you watch from. Your playlists, favourites and settings stay as they are'] },
+      '🎭 New name and icon: Thea is now called Theatro – after the ancient Greek theatre, the place you watch from. Your playlists, favourites and settings stay as they are',
+      '🪶 Fire TV and smaller Android boxes start with the light look by itself, phones, tablets and strong boxes with the new one – you can still change it in Settings → Look',
+      '🧹 Tidy category names: «GR |», «FHD», «VIP», ★ and the like are gone from the screen – Settings → Look, with your own words too'] },
     { v: '5.1', d: '20.12.2026', items: [
       '🎨 Calmer look: the cursor is a thin glowing ring in your colour instead of a filled block',
       '🎬 Movies & series as one big poster grid – choose the category from «📂 … ▾» on top, OK on a poster opens its page over the whole screen',
@@ -218,7 +220,60 @@
     }, function (e) { g.loading = null; throw e; });
     return g.loading;
   }
-  function gname(g) { return g.name === 'Uncategorized' ? T('Uncategorized') : g.name; }
+  function gname(g) {
+    if (g.name === 'Uncategorized') return T('Uncategorized');
+    if (settings().tidyCats === 'off' || tidyOwn(g)) return g.name;   // the user's own names stay as typed
+    tidyState();
+    var b = tidyBase(g.name);
+    return TIDY.cnt[(g.section || 'live') + '|' + b.toLowerCase()] > 1 ? tidyDistinct(g.name, b) : b;
+  }
+  function tidyOwn(g) { return g.custom || (g.orig_name && g.name !== g.orig_name); }
+  // ═════════════════════════ 🧹 5.2 · tidy category names: «GR | SPORTS FHD ★» → «SPORTS», only on screen ═════════════════════════
+  // two categories would end up with the same name → what tells them apart comes back: «General · FHD», «General · DE»
+  var TIDY = { k: '', one: '', memo: {}, cnt: {} };
+  var TIDY_JUNK = /(^|[\s\[\]()|{}])(F?HD|UHD|SD|4K|8K|HEVC|H\.?26[45]|VIP|BACKUP|ᴴᴰ|ᶠᴴᴰ|ᵁᴴᴰ|ˢᴰ)(?=$|[\s\[\]()|{}:\-–])/gi;
+  function tidyWords() {
+    return String(settings().tidyWords || '').split(',').map(function (w) { return w.trim(); }).filter(Boolean);
+  }
+  function tidyState() {
+    var gs = S.data ? S.data.groups : [];
+    var k = gs.length + '|' + (settings().tidyWords || '') + '|' + gs.filter(function (g) { return g.hidden; }).length + '|' + gs.filter(tidyOwn).length;
+    if (TIDY.k === k) return;
+    var seen = {}, n = 0;
+    gs.forEach(function (g) { if (g.hidden) return; var c = ctryOf(g.orig_name || g.name); if (c && !seen[c]) { seen[c] = 1; n++; } });
+    TIDY = { k: k, one: n === 1 ? Object.keys(seen)[0] : '', memo: {}, cnt: {} };   // only one country in the list → its «GR |» says nothing
+    gs.forEach(function (g) {
+      if (g.name === 'Uncategorized') return;
+      var key = (g.section || 'live') + '|' + (tidyOwn(g) ? g.name : tidyBase(g.name)).toLowerCase();
+      TIDY.cnt[key] = (TIDY.cnt[key] || 0) + 1;
+    });
+  }
+  function tidyCat(name) { tidyState(); return tidyBase(name); }
+  function tidyBase(name) {
+    var raw = String(name || '');
+    if (TIDY.memo[raw] != null) return TIDY.memo[raw];
+    var s = raw, code = ctryOf(s);
+    if (code) s = s.replace(/^\s*[\[(|{]?\s*[A-Z]{2,3}(?:-[A-Z]{2})?\s*[\])|}:\-–•»▶]+/, '');
+    tidyWords().forEach(function (w) { s = s.split(w).join(' '); });
+    s = s.replace(TIDY_JUNK, '$1')
+      .replace(/[★☆✦✧✪✯◆◇●○■□▶►◀◄═━─‖¦«»]+/g, ' ')
+      .replace(/\(\s*\)|\[\s*\]|\{\s*\}/g, ' ')
+      .replace(/\s*\|\s*/g, ' · ')
+      .replace(/\s{2,}/g, ' ')
+      .replace(/^[\s·:\-–—_~=.,|]+|[\s·:\-–—_~=.,|]+$/g, '');
+    if (!s) s = raw.trim();
+    else if (code && code !== TIDY.one) s = code + ' · ' + s;      // several countries: keep which one, tidily
+    return (TIDY.memo[raw] = s);
+  }
+  /** the same tidy name twice: add back the words that were taken away (country, FHD, VIP, own words) */
+  function tidyDistinct(raw, base) {
+    var extra = [], code = ctryOf(raw), m, re = new RegExp(TIDY_JUNK.source, 'gi');
+    if (code && code !== TIDY.one && base.indexOf(code + ' · ') !== 0) extra.push(code);
+    while ((m = re.exec(raw))) extra.push(m[2].toUpperCase());
+    tidyWords().forEach(function (w) { if (raw.indexOf(w) >= 0) extra.push(w); });
+    extra = extra.filter(function (x, i) { return extra.indexOf(x) === i; });
+    return extra.length ? base + ' · ' + extra.join(' ') : base;
+  }
   function removedSet() {
     if (!S.data.removed) S.data.removed = { groups: [], channels: [] };
     return S.data.removed;
@@ -2091,7 +2146,8 @@
     var cp = curProfile();
     $('v-update').textContent = 'v' + APP_VERSION;
     if ($('v-about')) $('v-about').textContent = 'v' + APP_VERSION + ' · ' + APP_AUTHOR;
-    if ($('v-ui')) $('v-ui').textContent = classicUi() ? T('🪶 Classic (light)') : T('✨ 4.0 – new look');
+    if ($('v-ui')) $('v-ui').textContent = (classicUi() ? T('🪶 Classic (light)') : T('✨ 4.0 – new look')) + (settings().ui ? '' : ' · ' + T('Auto'));
+    if ($('v-tidy')) $('v-tidy').textContent = settings().tidyCats === 'off' ? T('Off') : T('On') + (tidyWords().length ? ' · ' + tidyWords().length + ' ' + T('own words') : '');
     if ($('v-one')) $('v-one').textContent = settings().oneDevice === false ? T('Off') : T('On');
     $('v-prof').textContent = profiles().length > 1 ? profAv(cp) + ' ' + profName(cp) + ' · ' + T('{0} profiles', profiles().length) : T('Off');
     var f = settings().liveFormat;
@@ -4545,6 +4601,15 @@
       case 'set-xmltv': xmltvMenu(); break;
       case 'set-log': logMenu(); break;
       case 'set-news': whatsNew(null); break;
+      case 'set-tidy':
+        modal({ title: T('🧹 Tidy category names'), text: T('Removes junk from the category names on the screen – «GR |», «FHD», «VIP», ★ – so you read only the name. The playlist itself does not change. Names you renamed yourself stay as you wrote them.'),
+          list: [{ label: T('On'), value: 'on' }, { label: T('Off'), value: 'off' }, { label: T('✎ Also remove my own words…'), value: 'words' }] })
+          .then(function (v) {
+            if (!v) return;
+            if (v === 'words') return askText(T('Words to remove, separated by commas (e.g. «24/7, XXL»)'), settings().tidyWords || '').then(function (w) { if (w == null) return; settings().tidyWords = w; settings().tidyCats = 'on'; TIDY.k = ''; saveMeta(); renderSettings(); });
+            settings().tidyCats = v; TIDY.k = ''; saveMeta(); renderSettings();
+          });
+        break;
       case 'set-ui': settings().ui = classicUi() ? 'modern' : 'classic'; saveMeta(); applyUi(); renderSettings(); toast(classicUi() ? T('🪶 Classic look – light') : T('✨ 4.0 – new look')); break;
       case 'set-one': settings().oneDevice = settings().oneDevice === false; saveMeta(); renderSettings(); if (settings().oneDevice !== false) oneListen(); else oneStop(); break;
       case 'set-about': aboutBox(); break;
@@ -4794,7 +4859,22 @@
 
   // ═════════════════════════ 2.0 · menu (rail on TV, bar on phones) ═════════════════════════
   var NAV_SCREENS = { home: 1, browse: 1, guide: 1, search: 1, settings: 1, playlists: 1 };
-  function classicUi() { return settings().ui === 'classic'; }      // 4.0: the new look for every TV, Fire TV and Android box too
+  // 5.2 · 🪶 the light look by itself on Fire TV and on weak Android TV boxes (under 2.5 GB RAM) · the 4.0 look on phones, tablets and strong boxes
+  // – what the user picks in Settings always wins
+  var LITE_DEV = null;
+  function liteDevice() {
+    if (LITE_DEV !== null) return LITE_DEV;
+    LITE_DEV = false;
+    try {
+      if (!(window.AndroidApp && AndroidApp.deviceKind && AndroidApp.deviceKind() === 'tv')) return LITE_DEV;
+      var inf = AndroidApp.deviceInfo ? String(AndroidApp.deviceInfo()) : '';
+      if (/^amazon\b|\bAFT/i.test(inf) || /\bAFT[A-Z0-9]/.test(navigator.userAgent)) return (LITE_DEV = true);
+      var m = inf.match(/RAM free \d+\/(\d+) MB/);
+      if (m && +m[1] < 2500) LITE_DEV = true;
+    } catch (e) { }
+    return LITE_DEV;
+  }
+  function classicUi() { var u = settings().ui; return u === 'classic' || (u !== 'modern' && liteDevice()); }
   function applyUi() {
     var c = classicUi();
     document.body.classList.toggle('ui-classic', c);
