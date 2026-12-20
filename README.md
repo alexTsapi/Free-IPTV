@@ -13,7 +13,7 @@ Bring your own Xtream Codes login or M3U playlist – no MAC address, no activat
 ![Platforms](https://img.shields.io/badge/platforms-Android%20%7C%20Fire%20TV%20%7C%20Samsung%20%7C%20LG%20%7C%20Windows%20%7C%20Linux-555)
 ![Languages](https://img.shields.io/badge/UI-English%20%7C%20Ελληνικά%20%7C%20Deutsch-555)
 
-[**Download**](#-download) · [Screenshots](#-screenshots) · [Features](#-features) · [Quick start](#-quick-start) · [Build from source](#-build-from-source) · [Ελληνικά](#-ελληνικά) · [Deutsch](#-deutsch)
+[**Download**](#-download) · [New in 5.3](#-new-in-53) · [Screenshots](#-screenshots) · [Features](#-features) · [Quick start](#-quick-start) · [Build from source](#-build-from-source) · [Ελληνικά](#-ελληνικά) · [Deutsch](#-deutsch)
 
 </div>
 
@@ -31,13 +31,24 @@ Bring your own Xtream Codes login or M3U playlist – no MAC address, no activat
 
 ---
 
+## 🆕 New in 5.3
+
+- 🎭 **New name and icon** – *Thea* is now **Theatro**, after the ancient Greek theatre, the place you watch from
+- ⏻ **Exit** at the bottom of the side menu – one OK closes Theatro completely, so your provider sees no second open connection
+- 💾 A film goes on **where you stopped**, even when the TV was switched off in the middle
+- ▶ Smaller, lighter player bar on Android TV / Fire TV – the picture stays visible
+- 🧹 **Tidy category names** – «GR |», «FHD», «VIP», ★ disappear from the screen; two categories with the same name keep what tells them apart («General · FHD»)
+- 🪶 Fire TV and smaller boxes start with the light look by themselves, phones, tablets and strong boxes with the modern one
+
+---
+
 ## 📸 Screenshots
 
 | Home | Live TV with preview |
 |---|---|
 | <img src="docs/screenshots/home.jpg" alt="Home screen with spotlight and new movies"> | <img src="docs/screenshots/live.jpg" alt="Live TV: categories, channels with now/next and live preview"> |
-| **TV guide** | **Movies** |
-| <img src="docs/screenshots/guide.jpg" alt="TV guide grid with live preview"> | <img src="docs/screenshots/movies.jpg" alt="Movies grid with details"> |
+| **TV guide** | **Movies – poster grid** |
+| <img src="docs/screenshots/guide.jpg" alt="TV guide grid with live preview"> | <img src="docs/screenshots/movies.jpg" alt="Movies as a big poster grid with the category picker"> |
 | **Series – seasons and episodes** | **One search for everything** |
 | <img src="docs/screenshots/series.jpg" alt="Series page with seasons and episodes"> | <img src="docs/screenshots/search.jpg" alt="Search with the remote keyboard"> |
 
@@ -65,7 +76,7 @@ Bring your own Xtream Codes login or M3U playlist – no MAC address, no activat
 
 ### 🎬 Movies & series
 - Posters, plot, rating, trailer, seasons and episodes
-- ⏯ **Continue watching**, auto-play next episode, ⏭ skip intro
+- ⏯ **Continue watching** – also when the TV was switched off mid-film – auto-play next episode, ⏭ skip intro
 - 🆕 **New movies / new series** rows with big posters on the home screen, ⇅ sort and filter (A–Z, newest, year, rating, genre)
 - ⬇ **Downloads** (Android) – save a film, an episode or a whole season on the device and watch it without internet
 
@@ -83,6 +94,7 @@ Bring your own Xtream Codes login or M3U playlist – no MAC address, no activat
 ### 🗂 Organising
 - Show / hide, move, rename and PIN-lock categories and channels – on the TV with the remote (⋯ on a row: ▲▼ move, to the top / bottom / a position, ↩ undo)
 - 📱 **Organise from your phone** – scan a QR code and drag categories into order, swipe to hide, «📌 move» several at once to the place you tap, rename, lock and delete (also the channels inside), with ↩ undo; the TV changes at once
+- 🧹 **Tidy category names** – «GR |», «FHD», «VIP», ★ are hidden on the screen, plus your own words (the provider's list does not change)
 - 🌍 **Countries** – keep only «GR |», «DE |» … with one choice; ♻ reset everything back to the provider's list
 - 🩺 Channel check that finds channels which no longer answer
 - 👤 Profiles, including a 👶 kids profile with allowed categories, daily time limit and bedtime
@@ -105,7 +117,8 @@ Bring your own Xtream Codes login or M3U playlist – no MAC address, no activat
 
 ### ⚙ Under the hood
 - **VLC** player built in (plays TS, HLS, MKV, MP4, AC3/E-AC3 …) with optional Dolby passthrough to a soundbar, or the lighter ExoPlayer
-- Modern 4.4 look (full-width pictures, line icons, Outfit / Inter fonts) that still runs smoothly on a Fire TV Stick and low-power Android boxes
+- Two looks: the 🪶 **light** one starts by itself on Fire TV and smaller boxes, the ✨ **modern** one (poster grid, big channel cards) on phones, tablets and strong boxes – switch any time in Settings → Look
+- ⏻ **Exit** in the side menu closes the app completely – playback stops and the provider no longer counts a connection
 - In-app updates on Android – the new version installs over the old one, your lists stay
 - Nothing is collected – your playlists stay on your device
 
@@ -223,7 +236,7 @@ Made by **Alexandros Tsapournias**.
 
 - **Λήψη:** από τα [Releases](https://github.com/alexTsapi/Free-IPTV/releases/latest) – APK για Android / Fire TV, `Theatro-Setup.exe` για Windows, `.deb` για Linux.
 - **Fire TV:** εφαρμογή *Downloader* → κωδικός **`1634421`**.
-- **Νέα στην 5.0:** ⚡ πιο ελαφριά και γρήγορη εκκίνηση, 🗂 οργάνωση με το τηλεχειριστήριο (μετακίνηση, θέση, αναίρεση), 📱 οργάνωση από το κινητό με το δάχτυλο, 🖐 touchpad στο κινητό-τηλεχειριστήριο, πιο σύντομα ελληνικά, διορθώσεις.
+- **Νέα στην 5.3:** 🎭 νέο όνομα και εικονίδιο (Theatro, από το αρχαίο θέατρο), ⏻ κουμπί Έξοδος στο αριστερό μενού (κλείνει τελείως την εφαρμογή – ο πάροχος δεν βλέπει δεύτερη σύνδεση), 💾 η ταινία συνεχίζει από εκεί που σταμάτησες ακόμα κι αν έκλεισε η TV, ▶ πιο μικρή μπάρα στον player, 🧹 καθαρά ονόματα κατηγοριών, 🪶 ελαφριά εμφάνιση μόνη της στο Fire TV.
 - **Υπότιτλοι:** ψάχνει μαζί σε OpenSubtitles, Podnapisi, YIFY, GreekSubs και Subtitles.gr, στις γλώσσες που διαλέγεις στις Ρυθμίσεις.
 - **Λίστα από το κινητό:** σκάναρε το QR στην οθόνη 📋 Λίστες ή άνοιξε το [send.html](https://alextsapi.github.io/Free-IPTV/send.html) και γράψε τον κωδικό της τηλεόρασης.
 - Το αρχικό PIN είναι **0000**.
@@ -236,7 +249,7 @@ Die App enthält **keine Sender oder Filme** – sie spielt nur die Playlist dei
 
 - **Download:** in den [Releases](https://github.com/alexTsapi/Free-IPTV/releases/latest) – APK für Android / Fire TV, `Theatro-Setup.exe` für Windows, `.deb` für Linux.
 - **Fire TV:** App *Downloader* → Code **`1634421`**.
-- **Neu in 5.0:** ⚡ leichter und schneller beim Start, 🗂 Organisieren mit der Fernbedienung (verschieben, Position, rückgängig), 📱 Organisieren vom Handy mit dem Finger, 🖐 Touchpad in der Handy-Fernbedienung, Korrekturen.
+- **Neu in 5.3:** 🎭 neuer Name und neues Symbol (Theatro, nach dem antiken Theater), ⏻ Beenden im Seitenmenü (schließt die App ganz – der Anbieter sieht keine zweite Verbindung), 💾 ein Film geht dort weiter, wo du aufgehört hast, auch wenn der Fernseher aus war, ▶ kleinere Player-Leiste, 🧹 saubere Kategorienamen, 🪶 leichter Look von selbst auf Fire TV.
 - **Untertitel:** gleichzeitig auf OpenSubtitles, Podnapisi, YIFY, GreekSubs und Subtitles.gr, in den Sprachen aus den Einstellungen.
 - **Playlist vom Handy:** QR-Code auf dem Bildschirm 📋 Playlists scannen oder [send.html](https://alextsapi.github.io/Free-IPTV/send.html) öffnen und den Code des Fernsehers eingeben.
 - Start-PIN: **0000**.
