@@ -30,10 +30,12 @@
   var CHUNK = /Android|Tizen|Web0S|webOS/i.test(navigator.userAgent) ? 60 : 120, RECENT_LIMIT = 60, SEARCH_LIMIT = 1000;
   var BACK_KEYS = [8, 27, 10009, 461], CH_UP = [33, 427], CH_DOWN = [34, 428];
   // ⚠ raise this with every new APK (same as versionName in android/app/build.gradle) – shown top right
-  var APP_VERSION = '5.2.1';
+  var APP_VERSION = '5.3';
   var APP_AUTHOR = 'Alexandros Tsapournias';
   /** 📰 What's new – newest first. Every line is English and is translated through i18n.js */
   var CHANGES = [
+    { v: '5.3', d: '20.12.2026', items: [
+      '⏻ Exit in the side menu (at the bottom): one OK closes Theatro completely – no more Back, Back, Back, and your provider sees no second open connection'] },
     { v: '5.2.1', d: '20.12.2026', items: [
       '🪶 Fire TV and smaller Android boxes start with the light look by itself, phones, tablets and strong boxes with the new one – you can still change it in Settings → Look',
       '🧹 Tidy category names: «GR |», «FHD», «VIP», ★ and the like are gone from the screen – Settings → Look, with your own words too',
@@ -4633,6 +4635,9 @@
       case 'set-ui': settings().ui = classicUi() ? 'modern' : 'classic'; saveMeta(); applyUi(); renderSettings(); toast(classicUi() ? T('🪶 Classic look – light') : T('✨ 4.0 – new look')); break;
       case 'set-one': settings().oneDevice = settings().oneDevice === false; saveMeta(); renderSettings(); if (settings().oneDevice !== false) oneListen(); else oneStop(); break;
       case 'set-about': aboutBox(); break;
+      case 'exit-app':                       // 5.3 · ⏻ in the side menu: close the app completely – the stream stops, the provider sees no open connection
+        confirmBox(T('⏻ Exit'), T('Close Theatro completely? Playback stops, so your provider no longer sees an open connection.'), T('Exit')).then(function (ok) { if (ok) exitApp(); });
+        break;
       case 'nav-more': navMore(); break;
       case 'hc': homeCard(arg, el); break;
       case 'hero': heroGo(arg); break;
@@ -4954,7 +4959,7 @@
     modal({ title: T('More'), list: [
       { label: T('📅 TV guide'), value: 'guide' }, { label: T('🔖 My list'), value: 'mylist' },
       { label: T('📋 Playlists'), value: 'playlists' }, { label: T('👤 Who is watching?'), value: 'profile' }, { label: T('🔄 Reload'), value: 'reload' },
-      { label: T('⚙ Settings'), value: 'settings' }, { label: T('📰 What\'s new'), value: 'set-news' }, { label: 'ℹ️ ' + T('About'), value: 'set-about' }] })
+      { label: T('⚙ Settings'), value: 'settings' }, { label: T('📰 What\'s new'), value: 'set-news' }, { label: 'ℹ️ ' + T('About'), value: 'set-about' }, { label: T('⏻ Exit'), value: 'exit-app' }] })
       .then(function (v) { if (v) act(v, document.createElement('div')); });
   }
   /** movies / series: when the cursor is in the details they fill the screen (TV, tablets across) */

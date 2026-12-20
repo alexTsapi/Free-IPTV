@@ -995,3 +995,8 @@ body:not(.ui-classic) #s-browse:not(.vod) #items .li .epg { font-size: 0.82rem; 
 .settings .srow .val.sw.sw-on { background: var(--acc) !important; }
 .settings .srow .val.sw.sw-on::after { left: 1.45rem; background: #fff; }
 @media (min-width: 1400px) { #s-browse.grid #items.grid .card { width: calc(12.5% - 0.8rem); } }
+
+/* 5.3 · ⏻ Exit in the side menu */
+#nav .nv-exit .ni { color: #ff8a80; }
+#nav .nv-exit.focus { background: #c62828 !important; }
+#nav .nv-exit.focus .ni { color: #fff; }

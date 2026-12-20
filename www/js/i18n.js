@@ -546,6 +546,9 @@ var I18N = (function () {
   add('Could not load: {0}', 'Δεν φόρτωσε: {0}', 'Konnte nicht laden: {0}');
   add('← Back', '← Πίσω', '← Zurück');
   add('Close Theatro?', 'Κλείσιμο του Theatro;', 'Theatro schließen?');
+  add('⏻ Exit', '⏻ Έξοδος', '⏻ Beenden');
+  add('Close Theatro completely? Playback stops, so your provider no longer sees an open connection.', 'Να κλείσει τελείως το Theatro; Η αναπαραγωγή σταματά, οπότε ο πάροχος δεν βλέπει πια ανοιχτή σύνδεση.', 'Theatro ganz schließen? Die Wiedergabe stoppt, dein Anbieter sieht keine offene Verbindung mehr.');
+  add('⏻ Exit in the side menu (at the bottom): one OK closes Theatro completely – no more Back, Back, Back, and your provider sees no second open connection', '⏻ Έξοδος στο αριστερό μενού (κάτω-κάτω): ένα OK κλείνει τελείως το Theatro – χωρίς πίσω, πίσω, πίσω, και ο πάροχος δεν βλέπει δεύτερη ανοιχτή σύνδεση', '⏻ Beenden im Seitenmenü (ganz unten): ein OK schließt Theatro ganz – kein Zurück, Zurück, Zurück mehr, und dein Anbieter sieht keine zweite offene Verbindung');
   add('Welcome! Add your first playlist.', 'Καλώς ήρθες! Πρόσθεσε την πρώτη σου λίστα.', 'Willkommen! Füge deine erste Playlist hinzu.');
 
   // ── home ──
