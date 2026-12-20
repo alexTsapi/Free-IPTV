@@ -5,12 +5,19 @@ var I18N = (function () {
   var D = { el: {}, de: {} };
   function add(en, el, de) { D.el[en] = el; D.de[en] = de; }
 
+  // ── 5.1 ──
+  add("🎨 Calmer look: the cursor is a thin glowing ring in your colour instead of a filled block", "🎨 Πιο ήρεμη εμφάνιση: ο κέρσορας είναι ένα λεπτό δαχτυλίδι που λάμπει στο χρώμα σου, όχι γεμάτο κουτί", "🎨 Ruhigeres Aussehen: der Cursor ist ein dünner leuchtender Ring in deiner Farbe statt eines gefüllten Blocks");
+  add("🎬 Movies & series as one big poster grid – choose the category from «📂 … ▾» on top, OK on a poster opens its page over the whole screen", "🎬 Ταινίες και σειρές σε ένα μεγάλο πλέγμα με αφίσες – η κατηγορία από το «📂 … ▾» πάνω, OK σε αφίσα ανοίγει τη σελίδα της σε όλη την οθόνη", "🎬 Filme & Serien als großes Poster-Raster – die Kategorie oben über «📂 … ▾», OK auf einem Poster öffnet seine Seite über den ganzen Bildschirm");
+  add("📺 Live TV: bigger channel cards with the logo, what is on and how much of it is over", "📺 Live TV: μεγαλύτερες κάρτες καναλιών με λογότυπο, τι παίζει και πόσο έχει προχωρήσει", "📺 Live TV: größere Senderkarten mit Logo, was läuft und wie weit es ist");
+  add("⚙ Settings with icons, and On / Off as a switch", "⚙ Ρυθμίσεις με εικονίδια, και Ναι / Όχι σαν διακόπτης", "⚙ Einstellungen mit Symbolen, Ein / Aus als Schalter");
   // ── 5.0 ──
   add("⚡ 5.0 – lighter and faster: the app starts quicker (the web players load only when they are needed), fewer things run in the background and the connection check before playing is quicker", "⚡ 5.0 – πιο ελαφριά και γρήγορη: ξεκινάει πιο γρήγορα (οι web players φορτώνουν μόνο όταν χρειάζονται), λιγότερα πράγματα τρέχουν στο παρασκήνιο και ο έλεγχος συνδέσεων πριν την αναπαραγωγή είναι πιο γρήγορος", "⚡ 5.0 – leichter und schneller: die App startet schneller (die Web-Player laden erst, wenn sie gebraucht werden), weniger läuft im Hintergrund und die Verbindungsprüfung vor dem Abspielen ist schneller");
   add("🎬 A new film or series on the home screen now opens exactly that title – not the first one of its category", "🎬 Μια νέα ταινία ή σειρά στην αρχική ανοίγει πλέον ακριβώς αυτόν τον τίτλο – όχι τον πρώτο της κατηγορίας", "🎬 Ein neuer Film oder eine Serie auf dem Startbildschirm öffnet jetzt genau diesen Titel – nicht den ersten der Kategorie");
   add("🗂 Manage on the TV with the remote: ⋯ on a row – ▲▼ move, to the top / bottom / a position, rename, lock, delete – and ↩ Undo", "🗂 Οργάνωση στην TV με το τηλεχειριστήριο: ⋯ σε μια γραμμή – μετακίνηση ▲▼, στην κορυφή / στο τέλος / σε θέση, μετονομασία, κλείδωμα, σβήσιμο – και ↩ Αναίρεση", "🗂 Verwalten auf dem Fernseher mit der Fernbedienung: ⋯ in einer Zeile – ▲▼ verschieben, ganz nach oben / unten / an eine Position, umbenennen, sperren, löschen – und ↩ Rückgängig");
   add("🎨 Tidier button bars and shorter Greek texts, so nothing is cut off", "🎨 Πιο τακτοποιημένες μπάρες κουμπιών και πιο σύντομα ελληνικά, για να μη κόβεται τίποτα", "🎨 Aufgeräumte Tastenleisten und kürzere Texte, damit nichts abgeschnitten wird");
   add("🧹 Removed what was rarely used: My teams, new-episode messages, screen saver, Google Cast, Zima subtitles and Radar", "🧹 Αφαιρέθηκαν όσα χρησιμοποιούνταν σπάνια: Οι ομάδες μου, μηνύματα νέων επεισοδίων, προφύλαξη οθόνης, Google Cast, υπότιτλοι Zima και Ραντάρ", "🧹 Entfernt, was selten genutzt wurde: Meine Teams, Meldungen neuer Folgen, Bildschirmschoner, Google Cast, Zima-Untertitel und Radar");
+  add('📂 Categories', '📂 Κατηγορίες', '📂 Kategorien');
+  add('Categories', 'Κατηγορίες', 'Kategorien');
   // ── general ──
   add('Cancel', 'Άκυρο', 'Abbrechen');
   add('OK', 'OK', 'OK');

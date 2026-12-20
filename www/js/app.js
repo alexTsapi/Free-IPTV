@@ -30,10 +30,15 @@
   var CHUNK = /Android|Tizen|Web0S|webOS/i.test(navigator.userAgent) ? 60 : 120, RECENT_LIMIT = 60, SEARCH_LIMIT = 1000;
   var BACK_KEYS = [8, 27, 10009, 461], CH_UP = [33, 427], CH_DOWN = [34, 428];
   // ⚠ raise this with every new APK (same as versionName in android/app/build.gradle) – shown top right
-  var APP_VERSION = '5.0';
+  var APP_VERSION = '5.1';
   var APP_AUTHOR = 'Alexandros Tsapournias';
   /** 📰 What's new – newest first. Every line is English and is translated through i18n.js */
   var CHANGES = [
+    { v: '5.1', d: '20.12.2026', items: [
+      '🎨 Calmer look: the cursor is a thin glowing ring in your colour instead of a filled block',
+      '🎬 Movies & series as one big poster grid – choose the category from «📂 … ▾» on top, OK on a poster opens its page over the whole screen',
+      '📺 Live TV: bigger channel cards with the logo, what is on and how much of it is over',
+      '⚙ Settings with icons, and On / Off as a switch'] },
     { v: '5.0', d: '20.12.2026', items: [
       '⚡ 5.0 – lighter and faster: the app starts quicker (the web players load only when they are needed), fewer things run in the background and the connection check before playing is quicker',
       '🎬 A new film or series on the home screen now opens exactly that title – not the first one of its category',
@@ -294,13 +299,19 @@
           if (dir === 'left' && !document.body.classList.contains('has-nav')) return;      // nothing on the left
         } else if (zc0 === 'items') {
           var all = vis('#items [data-f]'), row = rowOf(c, all);
-          if (dir === 'up' && row.indexOf(all[0]) >= 0) { this.focus($('b-search')); return; }
+          if (dir === 'up' && row.indexOf(all[0]) >= 0) { this.focus(gridOn() ? (c.getBoundingClientRect().left > $('b-filter').getBoundingClientRect().left - 40 && visible($('b-filter')) ? $('b-filter') : $('b-cat')) : $('b-search')); return; }
           if (dir === 'left' && row[0] === c) { var cc = $('cats').querySelector('.on[data-f]') || this.last['browse:cats'] || vis('#cats [data-f]')[0]; if (cc && visible(cc)) { this.focus(cc); return; } }
+        } else if (c.id === 'b-cat') {                                                     // 5.1 · 📂 category above the grid
+          if (dir === 'down') { var g2 = gridBack(); if (g2) { this.focus(g2); return; } }
+          if (dir === 'right') { this.focus($('b-filter')); return; }
+          if (dir === 'up') { this.focus($('b-search')); return; }
         } else if (c.id === 'b-search' || c.id === 'b-filter') {
           if (dir === 'down') { var g1 = gridBack() || $('cats').querySelector('.on[data-f]') || vis('#cats [data-f]')[0]; if (g1) { this.focus(g1); return; } }
           if (c.id === 'b-search' && dir === 'left' && visible($('b-filter'))) { this.focus($('b-filter')); return; }
           if (c.id === 'b-filter' && dir === 'right') { this.focus($('b-search')); return; }
           if (c.id === 'b-filter' && dir === 'up') { this.focus($('b-search')); return; }
+          if (c.id === 'b-filter' && dir === 'left' && gridOn()) { this.focus($('b-cat')); return; }
+          if (c.id === 'b-search' && dir === 'down' && gridOn()) { this.focus($('b-cat')); return; }
         } else if ($('p-detail').contains(c)) {
           var dl = vis('#p-detail [data-f]');
           if (dir === 'up' && rowOf(c, dl).indexOf(dl[0]) >= 0) return;                     // the top of the film page: stay
@@ -462,7 +473,7 @@
         clearTimeout(pvT);
         pvT = setTimeout(function () { if (Nav.cur === el && S.list[i] && S.pv !== S.list[i]) startPreview(S.list[i]); }, 1100);
       }
-      if (S.section !== 'live' && !S.edit && !isMobile()) {
+      if (S.section !== 'live' && !S.edit && !isMobile() && !gridOn()) {
         clearTimeout(infoT);
         infoT = setTimeout(function () { if (S.list[i] && S.selected !== S.list[i]) showInfo(S.list[i]); }, 350);
       }
@@ -2123,6 +2134,27 @@
     $('v-theme').textContent = { dark: T('🌑 Dark (default)'), oled: T('⚫ OLED black'), light: T('☀ Light') }[settings().theme || 'dark'];
     $('v-text').textContent = { s: T('Small'), m: T('Normal'), l: T('Large'), xl: T('Extra large') }[settings().textSize || 'm'];
     $('v-remauto').textContent = (settings().remoteAuto ? T('Accept automatically') : T('Ask first')) + (cryptoOK() ? '  ·  ' + T('code {0}', tvCode()) : '');
+    srowDecor();
+  }
+  // 5.1 · settings like a phone: the emoji of each row in a coloured square on the left, On / Off as a switch
+  var ICON_RE = null;
+  function srowDecor() {
+    if (ICON_RE === null) { try { ICON_RE = new RegExp('^((?:\\p{Extended_Pictographic}|\\p{Regional_Indicator})(?:\\uFE0F|\\u200D\\p{Extended_Pictographic}|\\p{Emoji_Modifier})*)\\s*', 'u'); } catch (e) { ICON_RE = false; } }
+    var on = T('On'), off = T('Off');
+    [].forEach.call($('s-settings').querySelectorAll('.srow'), function (r) {
+      var lab = r.querySelector('span[data-i18n]');
+      if (lab && ICON_RE) {
+        var m = ICON_RE.exec(lab.textContent);
+        if (m) {
+          var ic = r.querySelector('.sic');
+          if (!ic) { ic = document.createElement('span'); ic.className = 'sic'; r.insertBefore(ic, r.firstChild); }
+          ic.textContent = m[1];
+          lab.textContent = lab.textContent.slice(m[0].length);
+        }
+      }
+      var v = r.querySelector('.val');
+      if (v) { var t = v.textContent.trim(); v.classList.toggle('sw', t === on || t === off); v.classList.toggle('sw-on', t === on); }
+    });
   }
   function autoFormat() { return (android || Player.mode() === 'tizen') ? 'ts' : 'm3u8'; }
   function settingAction(a) {
@@ -2358,7 +2390,8 @@
     showScreen('browse', false);
     setMPane('cats');
     renderCats();
-    focusCurCat();
+    applyGrid();
+    if (gridOn()) gridPick(); else focusCurCat();
   }
 
   function setMPane(p) {
@@ -2400,7 +2433,48 @@
     }
     return null;
   }
-  function focusCurCat() { Nav.focus(catEl() || $('cats').firstChild); }
+  function focusCurCat() {
+    if (gridOn()) { Nav.focus($('items').querySelector('[data-f]') || $('b-cat')); return; }
+    Nav.focus(catEl() || $('cats').firstChild);
+  }
+  // ═════════ 5.1 · movies & series as one big poster grid: the category is chosen from «📂 … ▾» on top ═════════
+  function gridOn() { return S.screen === 'browse' && S.section !== 'live' && !S.edit && !classicUi() && !isMobile(); }
+  function applyGrid() { $('s-browse').classList.toggle('grid', gridOn()); gridLabel(); }
+  function catLabel(c) {
+    if (!c) return '';
+    if (c.g) return gname(c.g);
+    return { fav: T('⭐ Favorites'), wl: T('🔖 My list'), recent: T('🕘 Recently watched'), all: T('📋 All') }[c.v] || '';
+  }
+  function gridLabel() {
+    var b = $('b-cat'); if (!b) return;
+    var i = -1; S.catList.forEach(function (c, k) { if (S.cur && ((c.g && S.cur.g === c.g) || (!c.g && c.v === S.cur.v))) i = k; });
+    b.textContent = '📂 ' + (i >= 0 ? catLabel(S.catList[i]) : S.cur && S.cur.v === 'gsearch' ? T('Search') : T('Categories')) + '  ▾';
+  }
+  /** opening Movies / Series: the category from last time (or the first one) at once */
+  function gridPick() {
+    var want = (S.gridLast || {})[S.section], idx = -1;
+    S.catList.forEach(function (c, k) { if (idx < 0 && want && (c.g ? 'g:' + c.g.name : 'v:' + c.v) === want) idx = k; });
+    if (idx < 0) S.catList.forEach(function (c, k) { if (idx < 0 && c.g) idx = k; });
+    if (idx < 0) idx = 0;
+    clearTimeout(catT);
+    selectCat(idx);
+    Nav.focus($('items').querySelector('[data-f]') || $('b-cat'));
+  }
+  function catPick() {
+    var cur = -1;
+    var list = S.catList.map(function (c, k) {
+      if (S.cur && ((c.g && S.cur.g === c.g) || (!c.g && c.v === S.cur.v))) cur = k;
+      var n = c.g ? (c.g.lazy && !c.g.fetched ? '' : visibleCount(c.g)) : (c.v === 'all' ? allCount() : '');
+      return { label: (k === cur ? '✓ ' : '') + catLabel(c) + (n !== '' ? '  ·  ' + n : '') + (c.g && c.g.locked ? '  🔒' : ''), value: String(k) };
+    });
+    modal({ title: T('📂 Categories'), list: list, focus: Math.max(0, cur) }).then(function (v) {
+      if (v == null) { Nav.focus($('b-cat')); return; }
+      var c = S.catList[+v]; if (!c) return;
+      (S.gridLast || (S.gridLast = {}))[S.section] = c.g ? 'g:' + c.g.name : 'v:' + c.v;
+      selectCat(+v);
+      Nav.focus($('items').querySelector('[data-f]') || $('b-cat'));
+    });
+  }
 
   function selectCat(i) {
     var c = S.catList[i];
@@ -2409,6 +2483,7 @@
     [].forEach.call($('cats').children, function (el, j) { el.classList.toggle('sel', j === i); });
     if ($('b-search').value) $('b-search').value = '';
     renderItems();
+    gridLabel();
   }
 
   function currentChannels() {
@@ -2572,6 +2647,8 @@
     appendItems();
   }
 
+  /** 5.1 · a thin line: how much of the programme on now is over */
+  function lpbHtml(c) { var pc = progPct(nowProg(c)); return pc ? '<span class="lpb"><i style="width:' + pc + '%"></i></span>' : ''; }
   function itemHtml(c, i) {
     var fav = S.data.favorites.indexOf(c.key) >= 0;
     var cls = (c === S.playing ? ' playing' : '') + (c.hidden ? ' dim' : '');
@@ -2585,7 +2662,7 @@
     var epg = S.section === 'live' && !S.edit && epgOn() && (c.stream_id || XMLTV.data) ? epgHtml(c) : '';
     return '<div class="li' + cls + (epg ? ' has-epg' : '') + '" data-f data-zone="items" data-act="item" data-i="' + i + '">' + num +
       (c.logo ? '<img class="logo" data-src="' + esc(c.logo) + '" alt="">' : '') +
-      (epg ? '<span class="tx2"><span class="tx">' + esc(c.name) + '</span>' + epg + '</span>'
+      (epg ? '<span class="tx2"><span class="tx">' + esc(c.name) + '</span>' + epg + lpbHtml(c) + '</span>'
         : '<span class="tx">' + esc(c.name) + (c.hidden ? T(' · hidden') : '') + '</span>') +
       (fav ? '<span class="ct">⭐</span>' : '') + '</div>';
   }
@@ -2779,11 +2856,13 @@
       else if (S.playing === c && S.kind === 'live' && !android) goFull();
       else playLive(c);
     } else if (c.series_id && !c.url) {
+      if (gridOn()) $('s-browse').classList.add('full-detail');
       S.wantDetail = true; S.epIdx = 0;
       if (S.selected !== c) showInfo(c);                 // already loading / loaded: do not ask again
       setMPane('detail');
       var dt = detailTarget(); if (dt) Nav.focus(dt);
     } else {                                             // 🧭 3.5: OK on a film always opens its page (▶ Play, ⭐, 🎞, 💬, 🗣) – a second OK plays
+      if (gridOn()) $('s-browse').classList.add('full-detail');
       if (S.selected !== c) showInfo(c);
       setMPane('detail'); Nav.focus($('i-play'));
     }
@@ -4261,7 +4340,8 @@
     rebuild(); saveAll();
     renderCats();
     setMPane('cats');
-    focusCurCat();
+    applyGrid();
+    if (gridOn()) gridPick(); else focusCurCat();
     toast(S.edit ? T('Edit mode: press OK on a category or channel for options') : T('Changes saved'));
   }
 
@@ -4392,10 +4472,10 @@
           Nav.reset(to === 'items' ? (itemEl(S.selected) || $('items').querySelector('[data-f]')) : catEl());
           return;
         }
-        if (S.cur && S.cur.v === 'search') { $('b-search').value = ''; S.cur = null; renderCats(); focusCurCat(); return; }
+        if (S.cur && S.cur.v === 'search') { $('b-search').value = ''; S.cur = null; renderCats(); if (gridOn()) gridPick(); else focusCurCat(); return; }
         if (S.cur && S.cur.v === 'gsearch' && GS && z !== 'info' && z !== 'eps' && z !== 'seasons') { closePlayer(); showScreen('search', false); renderKb(); renderSearch(); return; }
         if (z === 'info' || z === 'eps' || z === 'seasons') { Nav.focus(itemEl(S.selected) || $('items').querySelector('[data-f]')); return; }
-        if (z === 'items') { focusCurCat(); return; }
+        if (z === 'items' && !gridOn()) { focusCurCat(); return; }
         if (S.edit) { toggleEdit(); return; }
         closePlayer();
         showScreen('home', Nav.last['home:tiles']);
@@ -4421,6 +4501,7 @@
     var arg = el.getAttribute('data-arg'), i = +el.getAttribute('data-i');
     switch (a) {
       case 'section': openSection(arg); break;
+      case 'catpick': catPick(); break;
       case 'playlists': guardKids(function () { showScreen('playlists'); }); break;
       case 'settings': guardKids(function () { showScreen('settings'); }); break;
       case 'reload': guardKids(reloadActive); break;
