@@ -137,7 +137,7 @@ jobs:
           path: dist/FreeIPTV-Player-Samsung.wgt
 
   windows:
-    name: Windows installer (Thea-Setup.exe)
+    name: Windows installer (Theatro-Setup.exe)
     needs: android
     runs-on: windows-latest
     steps:
@@ -150,15 +150,15 @@ jobs:
         run: |
           choco install vlc -y --no-progress
           if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
-      - name: Build Thea.exe
+      - name: Build Theatro.exe
         shell: pwsh
         run: |
           python -m pip install -r requirements_pc.txt pyinstaller pillow
-          python -m PyInstaller --noconfirm --clean --windowed --name Thea --icon installer\thea.ico --add-data "www;www" run_pc.py
+          python -m PyInstaller --noconfirm --clean --windowed --name Theatro --icon installer\thea.ico --add-data "www;www" run_pc.py
           $vlc = "$env:ProgramFiles\VideoLAN\VLC"
-          New-Item -ItemType Directory -Force dist\Thea\vlc | Out-Null
-          Copy-Item "$vlc\libvlc.dll","$vlc\libvlccore.dll" dist\Thea\vlc\
-          Copy-Item "$vlc\plugins" dist\Thea\vlc\plugins -Recurse
+          New-Item -ItemType Directory -Force dist\Theatro\vlc | Out-Null
+          Copy-Item "$vlc\libvlc.dll","$vlc\libvlccore.dll" dist\Theatro\vlc\
+          Copy-Item "$vlc\plugins" dist\Theatro\vlc\plugins -Recurse
       - name: Installer
         shell: pwsh
         run: |
@@ -166,8 +166,8 @@ jobs:
           Get-ChildItem dist
       - uses: actions/upload-artifact@v4
         with:
-          name: Thea-Windows
-          path: dist/Thea-Setup.exe
+          name: Theatro-Windows
+          path: dist/Theatro-Setup.exe
 
   linux:
     name: Linux package (.deb + .tar.gz)
@@ -184,10 +184,10 @@ jobs:
           ./build_linux.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: Thea-Linux
+          name: Theatro-Linux
           path: |
-            dist/thea_*_amd64.deb
-            dist/thea_*_linux_x64.tar.gz
+            dist/theatro_*_amd64.deb
+            dist/theatro_*_linux_x64.tar.gz
 
   release:
     name: Publish release (APK + LG + Samsung + Windows + Linux)
@@ -209,8 +209,8 @@ jobs:
             📺 Android TV / Fire TV / boxes / phones: install from the app (Settings → Check for a new version) or download **FreeIPTV-Player.apk** (works everywhere; the -arm32 / -arm64 ones are smaller).
             🟥 LG webOS: **FreeIPTV-Player-LG.ipk** – install with the LG Developer Mode app + webOS Dev Manager (or Homebrew Channel).
             🟦 Samsung Tizen: **FreeIPTV-Player-Samsung.wgt** – install with a Tizen installer on the PC (e.g. Jellyfin2Samsung → custom .wgt), which signs it for your TV.
-            🪟 Windows 10/11: **Thea-Setup.exe** – double-click and follow the steps (VLC is included).
-            🐧 Linux (Ubuntu/Debian): **thea_…_amd64.deb** – `sudo apt install ./thea_…_amd64.deb` (installs VLC too) · other distributions: the **.tar.gz**.
+            🪟 Windows 10/11: **Theatro-Setup.exe** – double-click and follow the steps (VLC is included).
+            🐧 Linux (Ubuntu/Debian): **theatro_…_amd64.deb** – `sudo apt install ./theatro_…_amd64.deb` (installs VLC too) · other distributions: the **.tar.gz**.
           files: |
             dist/FreeIPTV-Player.apk
             dist/FreeIPTV-Player-arm32.apk
@@ -218,9 +218,9 @@ jobs:
             dist/FreeIPTV-Player-x86_64.apk
             dist/FreeIPTV-Player-LG.ipk
             dist/FreeIPTV-Player-Samsung.wgt
-            dist/Thea-Setup.exe
-            dist/thea_*_amd64.deb
-            dist/thea_*_linux_x64.tar.gz
+            dist/Theatro-Setup.exe
+            dist/theatro_*_amd64.deb
+            dist/theatro_*_linux_x64.tar.gz
           fail_on_unmatched_files: false
           make_latest: true
           overwrite_files: true
