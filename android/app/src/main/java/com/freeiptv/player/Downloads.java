@@ -40,8 +40,8 @@ final class Downloads {
             if (ext.isEmpty() || ext.length() > 5) ext = "mp4";
             String name = safeName(o.optString("title", "video")) + "_" + Integer.toHexString(key.hashCode()) + "." + ext;
             DownloadManager.Request r = new DownloadManager.Request(Uri.parse(url));
-            r.setTitle(o.optString("title", "Thea"));
-            r.setDescription("Thea");
+            r.setTitle(o.optString("title", "Theatro"));
+            r.setDescription("Theatro");
             r.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
             r.setDestinationInExternalFilesDir(c, Environment.DIRECTORY_MOVIES, name);
             r.setAllowedOverMetered(true);

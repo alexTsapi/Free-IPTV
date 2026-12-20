@@ -646,13 +646,13 @@ body.theme-light .news .nv-h { color: #2f6fed; }
 .sync-l { margin: 0.4rem 0; }
 .sync-l.dim { color: #8d97ab; font-size: 0.9rem; }
 body.theme-light .sync-code { color: #2f6fed; }
-/* 2.3 · Thea logo */
+/* 2.3 · Theatro logo */
 .nv-logo img { width: 2.4rem; height: 2.4rem; border-radius: 0.6rem; display: block; margin: 0 auto; }
 .logo img { width: 1.3em; height: 1.3em; border-radius: 0.3em; vertical-align: -0.25em; margin-right: 0.15em; }
 .wz-brand { display: flex; align-items: center; justify-content: center; gap: 0.6rem; margin-bottom: 0.2rem; }
 .wz-brand img { width: 1.4em; height: 1.4em; border-radius: 0.32em; }
 .wz-tag { letter-spacing: 0.3em; font-size: 0.85rem; color: #8d97ab; text-transform: uppercase; margin-bottom: 0.8rem; }
-.about .ab-logo img { width: 5.5rem; height: 5.5rem; border-radius: 1.25rem; box-shadow: 0 0.6rem 1.8rem rgba(47,111,237,0.35); }
+.about .ab-logo img { width: 5.5rem; height: 5.5rem; border-radius: 1.25rem; box-shadow: 0 0.6rem 1.8rem rgba(232,107,75,0.35); }
 /* 2.4 · lighter drawing on TV sticks and boxes (Fire TV, Android boxes) */
 body.tv-lite .focus { box-shadow: none; }
 body.tv-lite #nav .nv.on .ni, body.tv-lite .hero .hlogo { filter: none; }

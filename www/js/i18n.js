@@ -1,4 +1,4 @@
-/* Thea – translations (English / Ελληνικά / Deutsch).
+/* Theatro – translations (English / Ελληνικά / Deutsch).
    Keys are the English texts. {0}, {1} … are placeholders. Missing translation → English is shown. */
 var I18N = (function () {
   'use strict';
@@ -6,6 +6,7 @@ var I18N = (function () {
   function add(en, el, de) { D.el[en] = el; D.de[en] = de; }
 
   // ── 5.1 ──
+  add('🎭 New name and icon: Thea is now called Theatro – after the ancient Greek theatre, the place you watch from. Your playlists, favourites and settings stay as they are', '🎭 Νέο όνομα και εικονίδιο: το Thea λέγεται πλέον Theatro – από το αρχαίο θέατρο, τον χώρο απ’ όπου βλέπεις. Οι λίστες, τα αγαπημένα και οι ρυθμίσεις σου μένουν ως έχουν', '🎭 Neuer Name und neues Symbol: Thea heißt jetzt Theatro – nach dem antiken griechischen Theater, dem Ort, von dem aus man zuschaut. Deine Playlists, Favoriten und Einstellungen bleiben, wie sie sind');
   add("🎨 Calmer look: the cursor is a thin glowing ring in your colour instead of a filled block", "🎨 Πιο ήρεμη εμφάνιση: ο κέρσορας είναι ένα λεπτό δαχτυλίδι που λάμπει στο χρώμα σου, όχι γεμάτο κουτί", "🎨 Ruhigeres Aussehen: der Cursor ist ein dünner leuchtender Ring in deiner Farbe statt eines gefüllten Blocks");
   add("🎬 Movies & series as one big poster grid – choose the category from «📂 … ▾» on top, OK on a poster opens its page over the whole screen", "🎬 Ταινίες και σειρές σε ένα μεγάλο πλέγμα με αφίσες – η κατηγορία από το «📂 … ▾» πάνω, OK σε αφίσα ανοίγει τη σελίδα της σε όλη την οθόνη", "🎬 Filme & Serien als großes Poster-Raster – die Kategorie oben über «📂 … ▾», OK auf einem Poster öffnet seine Seite über den ganzen Bildschirm");
   add("📺 Live TV: bigger channel cards with the logo, what is on and how much of it is over", "📺 Live TV: μεγαλύτερες κάρτες καναλιών με λογότυπο, τι παίζει και πόσο έχει προχωρήσει", "📺 Live TV: größere Senderkarten mit Logo, was läuft und wie weit es ist");
@@ -188,7 +189,7 @@ var I18N = (function () {
   add('♻ Playlists → ⋯ → Reset the organisation: back to the list exactly as the provider sends it', '♻ Λίστες → ⋯ → Επαναφορά οργάνωσης: η λίστα ξανά ακριβώς όπως τη στέλνει ο πάροχος', '♻ Listen → ⋯ → Organisation zurücksetzen: die Liste wieder genau so, wie der Anbieter sie schickt');
   add('↩ Undo from the phone for every change', '↩ Αναίρεση από το κινητό για κάθε αλλαγή', '↩ Rückgängig vom Handy für jede Änderung');
   add('🔧 Fixed: «📱 Organise from the phone» stayed at «The TV does not answer» with big playlists – the list now goes to the phone in small pieces', '🔧 Διορθώθηκε: η «📱 Οργάνωση από το κινητό» έμενε στο «Η TV δεν απαντάει» με μεγάλες λίστες – τώρα η λίστα πάει στο κινητό σε μικρά κομμάτια', '🔧 Behoben: «📱 Vom Handy organisieren» blieb bei großen Listen bei «Der Fernseher antwortet nicht» – die Liste geht jetzt in kleinen Stücken ans Handy');
-  add("🔧 Phone as remote, organise from the phone and sending a playlist from another network work again – from any network. Thea now has its own small relay (ntfy.sh stopped taking messages from web pages)", "🔧 Το κινητό ως τηλεχειριστήριο, η οργάνωση από το κινητό και η αποστολή λίστας από άλλο δίκτυο δουλεύουν ξανά – από οποιοδήποτε δίκτυο. Η Thea έχει πλέον δικό της μικρό «ταχυδρόμο» (το ntfy.sh σταμάτησε να δέχεται μηνύματα από ιστοσελίδες)", "🔧 Handy als Fernbedienung, Organisieren vom Handy und Senden einer Liste aus einem anderen Netz funktionieren wieder – aus jedem Netz. Thea hat jetzt einen eigenen kleinen Vermittler (ntfy.sh nimmt keine Nachrichten von Webseiten mehr an)");
+  add("🔧 Phone as remote, organise from the phone and sending a playlist from another network work again – from any network. Theatro now has its own small relay (ntfy.sh stopped taking messages from web pages)", "🔧 Το κινητό ως τηλεχειριστήριο, η οργάνωση από το κινητό και η αποστολή λίστας από άλλο δίκτυο δουλεύουν ξανά – από οποιοδήποτε δίκτυο. Η Theatro έχει πλέον δικό της μικρό «ταχυδρόμο» (το ntfy.sh σταμάτησε να δέχεται μηνύματα από ιστοσελίδες)", "🔧 Handy als Fernbedienung, Organisieren vom Handy und Senden einer Liste aus einem anderen Netz funktionieren wieder – aus jedem Netz. Theatro hat jetzt einen eigenen kleinen Vermittler (ntfy.sh nimmt keine Nachrichten von Webseiten mehr an)");
   add("⬆ To the top", "⬆ Στην κορυφή", "⬆ Ganz nach oben");
   add("⬇ To the bottom", "⬇ Στο τέλος", "⬇ Ganz nach unten");
   add("🔢 Move to position…", "🔢 Μετακίνηση σε θέση…", "🔢 An Position verschieben…");
@@ -361,7 +362,7 @@ var I18N = (function () {
   add('Maximum', 'Μέγιστο', 'Maximal');
   add('1. Phone on the same Wi-Fi', '1. Κινητό στο ίδιο Wi-Fi', '1. Handy im gleichen WLAN');
   add('3. On the phone: ⬇ Save backup, or ⬆ Restore a saved backup', '3. Στο κινητό: ⬇ Αποθήκευση αντιγράφου, ή ⬆ Επαναφορά αποθηκευμένου', '3. Am Handy: ⬇ Sicherung speichern oder ⬆ gespeicherte Sicherung zurückspielen');
-  add('Allow «Thea» to install apps (switch it on), then press Back and choose Install again.', 'Επίτρεψε στο «Thea» να εγκαθιστά εφαρμογές (άναψέ το), μετά πάτα Πίσω και ξαναδιάλεξε Εγκατάσταση.', 'Erlaube «Thea», Apps zu installieren (einschalten), dann Zurück drücken und erneut Installieren wählen.');
+  add('Allow «Theatro» to install apps (switch it on), then press Back and choose Install again.', 'Επίτρεψε στο «Theatro» να εγκαθιστά εφαρμογές (άναψέ το), μετά πάτα Πίσω και ξαναδιάλεξε Εγκατάσταση.', 'Erlaube «Theatro», Apps zu installieren (einschalten), dann Zurück drücken und erneut Installieren wählen.');
   add('Automatic', 'Αυτόματα', 'Automatisch');
   add('Automatic (as the stream sends it)', 'Αυτόματα (όπως το στέλνει η ροή)', 'Automatisch (wie vom Stream gesendet)');
   add('Backup from {0} with {1} playlist(s). Playlists with the same login are replaced, the others stay.', 'Αντίγραφο από {0} με {1} λίστα/ες. Οι λίστες με τα ίδια στοιχεία σύνδεσης αντικαθίστανται, οι υπόλοιπες μένουν.', 'Sicherung vom {0} mit {1} Playlist(s). Playlists mit denselben Zugangsdaten werden ersetzt, die anderen bleiben.');
@@ -381,7 +382,7 @@ var I18N = (function () {
   add('Saved: playlists, settings, favorites, order, hidden and locked categories/channels. ({0} KB)', 'Αποθηκεύονται: λίστες, ρυθμίσεις, αγαπημένα, σειρά, κρυμμένες και κλειδωμένες κατηγορίες/κανάλια. ({0} KB)', 'Gespeichert: Playlists, Einstellungen, Favoriten, Reihenfolge, ausgeblendete und gesperrte Kategorien/Sender. ({0} KB)');
   add('Saved: {0} categories allowed', 'Αποθηκεύτηκε: επιτρέπονται {0} κατηγορίες', 'Gespeichert: {0} Kategorien erlaubt');
   add('Stop after {0} minutes', 'Σταμάτημα μετά από {0} λεπτά', 'Nach {0} Minuten stoppen');
-  add('This is not a Thea backup file.', 'Αυτό δεν είναι αρχείο αντιγράφου του Thea.', 'Das ist keine Sicherungsdatei von Thea.');
+  add('This is not a Theatro backup file.', 'Αυτό δεν είναι αρχείο αντιγράφου του Theatro.', 'Das ist keine Sicherungsdatei von Theatro.');
   add('Today', 'Σήμερα', 'Heute');
   add('Updates are installed from the app on Android devices.', 'Οι αναβαθμίσεις εγκαθίστανται από την εφαρμογή στις συσκευές Android.', 'Updates werden auf Android-Geräten aus der App installiert.');
   add('Used by the built-in VLC player when the channel or film has this language.', 'Ισχύει για τον ενσωματωμένο VLC όταν το κανάλι ή η ταινία έχει αυτή τη γλώσσα.', 'Gilt für den eingebauten VLC-Player, wenn Sender oder Film diese Sprache haben.');
@@ -536,7 +537,7 @@ var I18N = (function () {
   add('{0} categories', '{0} κατηγορίες', '{0} Kategorien');
   add('Could not load: {0}', 'Δεν φόρτωσε: {0}', 'Konnte nicht laden: {0}');
   add('← Back', '← Πίσω', '← Zurück');
-  add('Close Thea?', 'Κλείσιμο του Thea;', 'Thea schließen?');
+  add('Close Theatro?', 'Κλείσιμο του Theatro;', 'Theatro schließen?');
   add('Welcome! Add your first playlist.', 'Καλώς ήρθες! Πρόσθεσε την πρώτη σου λίστα.', 'Willkommen! Füge deine erste Playlist hinzu.');
 
   // ── home ──
@@ -608,7 +609,7 @@ var I18N = (function () {
   add('Auto ({0})', 'Αυτόματα ({0})', 'Automatisch ({0})');
   add('code {0} · {1}', 'κωδικός {0} · {1}', 'Code {0} · {1}');
   add('Android app only', 'μόνο στην εφαρμογή Android', 'nur in der Android-App');
-  add('Thea 1.0 · device: {0} · player: {1}', 'Thea 1.0 · συσκευή: {0} · player: {1}', 'Thea 1.0 · Gerät: {0} · Player: {1}');
+  add('Theatro 1.0 · device: {0} · player: {1}', 'Theatro 1.0 · συσκευή: {0} · player: {1}', 'Theatro 1.0 · Gerät: {0} · Player: {1}');
   add('Free and open – no MAC address, no activation, no account. Your playlists stay on this device.',
     'Δωρεάν και ανοιχτό – χωρίς MAC, ενεργοποίηση ή λογαριασμό. Οι λίστες σου μένουν σε αυτή τη συσκευή.',
     'Kostenlos und offen – ohne MAC-Adresse, Aktivierung oder Konto. Deine Playlists bleiben auf diesem Gerät.');

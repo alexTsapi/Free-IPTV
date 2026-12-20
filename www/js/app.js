@@ -1,4 +1,4 @@
-/* Thea – user interface, remote-control navigation, playlists, browsing, player */
+/* Theatro – user interface, remote-control navigation, playlists, browsing, player */
 (function () {
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
@@ -30,10 +30,12 @@
   var CHUNK = /Android|Tizen|Web0S|webOS/i.test(navigator.userAgent) ? 60 : 120, RECENT_LIMIT = 60, SEARCH_LIMIT = 1000;
   var BACK_KEYS = [8, 27, 10009, 461], CH_UP = [33, 427], CH_DOWN = [34, 428];
   // ⚠ raise this with every new APK (same as versionName in android/app/build.gradle) – shown top right
-  var APP_VERSION = '5.1';
+  var APP_VERSION = '5.2';
   var APP_AUTHOR = 'Alexandros Tsapournias';
   /** 📰 What's new – newest first. Every line is English and is translated through i18n.js */
   var CHANGES = [
+    { v: '5.2', d: '20.12.2026', items: [
+      '🎭 New name and icon: Thea is now called Theatro – after the ancient Greek theatre, the place you watch from. Your playlists, favourites and settings stay as they are'] },
     { v: '5.1', d: '20.12.2026', items: [
       '🎨 Calmer look: the cursor is a thin glowing ring in your colour instead of a filled block',
       '🎬 Movies & series as one big poster grid – choose the category from «📂 … ▾» on top, OK on a poster opens its page over the whole screen',
@@ -50,7 +52,7 @@
       '📺 Manage on the TV can now do the same with the remote: ⋯ on a row (or the INFO key) – move with ▲▼, to the top / bottom / a position, rename, lock, delete – and ↩ Undo',
       '🖐 Phone remote: new Touchpad – swipe for the arrows, tap = OK, hold = menu, two fingers = back'] },
     { v: '4.5.5', d: '20.12.2026', items: [
-      '🔧 Phone as remote, organise from the phone and sending a playlist from another network work again – from any network. Thea now has its own small relay (ntfy.sh stopped taking messages from web pages)'] },
+      '🔧 Phone as remote, organise from the phone and sending a playlist from another network work again – from any network. Theatro now has its own small relay (ntfy.sh stopped taking messages from web pages)'] },
     { v: '4.5.3', d: '19.12.2026', items: [
       '🔧 Fixed: «📱 Organise from the phone» stayed at «The TV does not answer» with big playlists – the list now goes to the phone in small pieces'] },
     { v: '4.5.2', d: '19.12.2026', items: [
@@ -881,7 +883,7 @@
   function restoreBackup(json, share, auto) {
     var b;
     try { b = typeof json === 'string' ? JSON.parse(json) : json; if (b && b.data) b = typeof b.data === 'string' ? JSON.parse(b.data) : b.data; } catch (e) { b = null; }
-    if (!b || b.app !== 'FreeIPTV' || !b.playlists) { toast(T('This is not a Thea backup file.')); return; }
+    if (!b || b.app !== 'FreeIPTV' || !b.playlists) { toast(T('This is not a Theatro backup file.')); return; }
     var when = (b.created || '').slice(0, 10);
     (auto ? Promise.resolve(true) : share ? confirmBox(T('📥 Lists from {0}', b.from || T('another device')),
         T('{0} playlist(s) with their categories, order and favorites. Accept? Playlists with the same login are replaced, the others stay.', b.playlists.length), T('Accept'))
@@ -965,7 +967,7 @@
   // ───────────────────────── 🌍 lists from anywhere (other networks) ─────────────────────────
   // The phone page (GitHub Pages) or another device locks the data with AES-GCM and hands it to ntfy.sh, a free open
   // relay (no account). The key never leaves the QR code / the transfer code, so the relay only sees scrambled text.
-  // Thea's own relay (a small Cloudflare Worker, folder relay/): ntfy.sh stopped taking messages from web pages
+  // Theatro's own relay (a small Cloudflare Worker, folder relay/): ntfy.sh stopped taking messages from web pages
   // on 17.12.2026, so the phone pages could no longer reach the TV. Same kind of API: POST /topic, GET /topic/json, /topic/ws
   var RELAY = 'https://free-iptv.tsapournias-alex.workers.dev/', SEND_PAGE = 'https://alextsapi.github.io/Free-IPTV/send.html';
   if (window.FIPTV_RELAY) RELAY = window.FIPTV_RELAY;                       // tests only
@@ -2099,7 +2101,7 @@
     $('v-player').textContent = pl === 'exo' ? 'ExoPlayer' : 'VLC';
     LAN = lanInfo();
     $('v-code').textContent = LAN ? T('code {0} · {1}', LAN.key, LAN.url.replace(/^https?:\/\//, '')) : T('Android app only');
-    $('about').textContent = T('Thea 1.0 · device: {0} · player: {1}', Player.platform, Player.mode()).replace('1.0', 'v' + APP_VERSION) +
+    $('about').textContent = T('Theatro 1.0 · device: {0} · player: {1}', Player.platform, Player.mode()).replace('1.0', 'v' + APP_VERSION) +
       '\n' + T('Free and open – no MAC address, no activation, no account. Your playlists stay on this device.');
     var lg = settings().lang;
     $('v-lang').textContent = lg === 'auto' ? T('Auto (device language)') + ' – ' + I18N.names[I18N.lang()] : I18N.names[lg];
@@ -4486,7 +4488,7 @@
       case 'guide': guideLeave(); if (S.screen === 'browse') focusCurCat(); return;
       case 'search': GS = null; showScreen('home'); return;
       default:
-        confirmBox(T('Exit'), T('Close Thea?'), T('Exit')).then(function (ok) { if (ok) exitApp(); });
+        confirmBox(T('Exit'), T('Close Theatro?'), T('Exit')).then(function (ok) { if (ok) exitApp(); });
     }
   }
 
@@ -4729,7 +4731,7 @@
       else if (p >= 0) toast(T('⬇ Downloading the update… {0}%', p));
     },
     onUpdateError: function (msg) {
-      if (msg === 'permission') modal({ title: T('⬆ One more step'), text: T('Allow «Thea» to install apps (switch it on), then press Back and choose Install again.') });
+      if (msg === 'permission') modal({ title: T('⬆ One more step'), text: T('Allow «Theatro» to install apps (switch it on), then press Back and choose Install again.') });
       else modal({ title: T('⬆ Update failed'), text: String(msg || '') });
     },
     onSleep: function () {
@@ -4829,7 +4831,7 @@
   }
   function aboutBox() {
     modal({ title: 'ℹ️ ' + T('About'), wide: true,
-      html: '<div class="about"><div class="ab-logo"><img src="icon.png" alt=""></div><div class="ab-n">Thea</div><div class="ab-v">IPTV Player · ' + esc(T('Version {0}', APP_VERSION)) + '</div>' +
+      html: '<div class="about"><div class="ab-logo"><img src="icon.png" alt=""></div><div class="ab-n">Theatro</div><div class="ab-v">IPTV Player · ' + esc(T('Version {0}', APP_VERSION)) + '</div>' +
         '<div class="ab-by">' + esc(T('Made by {0}', APP_AUTHOR)) + '</div><div class="ab-t">' + esc(T('Free – no MAC, no activation, no account.')) + '</div></div>',
       buttons: [{ label: T('📰 What\'s new'), value: 'news', primary: true }, { label: T('OK'), value: null }] })
       .then(function (v) { if (v === 'news') whatsNew(null); });
@@ -5079,7 +5081,7 @@
     $('wz-dots').innerHTML = [0, 1, 2].map(function (i) { return '<i class="' + (i === st ? 'on' : '') + '"></i>'; }).join('');
     var opt = function (arg, ic, t, d, on) { return '<div class="wz-opt' + (on ? ' on' : '') + '" data-f data-zone="wz" data-act="wz" data-arg="' + arg + '"><div class="wi">' + ic + '</div><div class="wt">' + esc(t) + '</div>' + (d ? '<div class="wd">' + esc(d) + '</div>' : '') + '</div>'; };
     if (st === 0) {
-      b.push('<h1 class="wz-brand"><img src="icon.png" alt=""> Thea</h1><div class="wz-tag">IPTV Player</div><div class="wz-by">' + esc(T('Made by {0}', APP_AUTHOR)) + '</div><div class="wz-s">' + esc(T('Welcome! Free – no MAC, no activation, no account. Choose your language:')) + '</div><div class="wz-grid">');
+      b.push('<h1 class="wz-brand"><img src="icon.png" alt=""> Theatro</h1><div class="wz-tag">IPTV Player</div><div class="wz-by">' + esc(T('Made by {0}', APP_AUTHOR)) + '</div><div class="wz-s">' + esc(T('Welcome! Free – no MAC, no activation, no account. Choose your language:')) + '</div><div class="wz-grid">');
       b.push(opt('lang:el', '🇬🇷', 'Ελληνικά', '', I18N.lang() === 'el'), opt('lang:en', '🇬🇧', 'English', '', I18N.lang() === 'en'), opt('lang:de', '🇩🇪', 'Deutsch', '', I18N.lang() === 'de'));
       b.push('</div>');
     } else if (st === 1) {
@@ -5148,7 +5150,7 @@
       return { key: 'cw:' + x.pk, name: x.name, sub: x.ep ? 'S' + x.ep.season + ' · ' + x.ep.label : '', img: /^https?:/i.test(x.img || '') ? x.img : '',
         pos: x.pos || 0, dur: x.dur || 0, series: !!x.ep, t: x.t || 0 };
     });
-    try { AndroidApp.homeRows(JSON.stringify({ fav: fav, cw: cw, rowName: '⭐ ' + T('Favorites') + ' · Thea' })); } catch (e) { /* */ }
+    try { AndroidApp.homeRows(JSON.stringify({ fav: fav, cw: cw, rowName: '⭐ ' + T('Favorites') + ' · Theatro' })); } catch (e) { /* */ }
   }
   /** a card on the TV home screen was chosen */
   function openFromHome(k) {
@@ -5462,7 +5464,7 @@
   }
   function buildLog() {
     var L = [], add = function (k, v) { try { L.push(k + ': ' + (typeof v === 'function' ? v() : v)); } catch (e) { L.push(k + ': ?'); } };
-    L.push('===== Thea v' + APP_VERSION + ' – log =====');
+    L.push('===== Theatro v' + APP_VERSION + ' – log =====');
     add('Time', new Date().toString());
     add('Platform', platformName());
     add('Device', function () { return window.AndroidApp && AndroidApp.deviceInfo ? AndroidApp.deviceInfo() : '-'; });

@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="www/icon.png" width="110" alt="Thea logo">
+<img src="www/icon.png" width="110" alt="Theatro logo">
 
-# Thea – IPTV Player
+# Theatro TV – IPTV Player
 
 **A free, open-source IPTV player for TVs, boxes, phones and computers.**
 Bring your own Xtream Codes login or M3U playlist – no MAC address, no activation, no account, no ads.
@@ -18,12 +18,12 @@ Bring your own Xtream Codes login or M3U playlist – no MAC address, no activat
 </div>
 
 > [!IMPORTANT]
-> **Thea does not provide any channels, movies, series or playlists.** It only plays the playlist you add from your own provider.
+> **Theatro does not provide any channels, movies, series or playlists.** It only plays the playlist you add from your own provider.
 > Use it only with content you are legally allowed to watch.
 
 <div align="center">
 
-<img src="docs/screenshots/demo.gif" width="860" alt="Thea on a TV: home screen, live TV with preview, TV guide and series">
+<img src="docs/screenshots/demo.gif" width="860" alt="Theatro on a TV: home screen, live TV with preview, TV guide and series">
 
 **📺 Fire TV / Android TV:** install the free *Downloader* app and enter the code&nbsp;**`1634421`**
 
@@ -42,12 +42,12 @@ Bring your own Xtream Codes login or M3U playlist – no MAC address, no activat
 | <img src="docs/screenshots/series.jpg" alt="Series page with seasons and episodes"> | <img src="docs/screenshots/search.jpg" alt="Search with the remote keyboard"> |
 
 <p align="center">
-<img src="docs/screenshots/phone-home.jpg" width="260" alt="Thea on a phone – home">
+<img src="docs/screenshots/phone-home.jpg" width="260" alt="Theatro on a phone – home">
 &nbsp;&nbsp;
-<img src="docs/screenshots/phone-series.jpg" width="260" alt="Thea on a phone – series">
+<img src="docs/screenshots/phone-series.jpg" width="260" alt="Theatro on a phone – series">
 </p>
 
-<sub>The channels, films, posters and programmes in these pictures are made up for the demo – Thea comes with no content.</sub>
+<sub>The channels, films, posters and programmes in these pictures are made up for the demo – Theatro comes with no content.</sub>
 
 ---
 
@@ -57,7 +57,7 @@ Bring your own Xtream Codes login or M3U playlist – no MAC address, no activat
 - Categories, channel numbers, favourites ⭐ and recently watched, fast zapping (▲▼ / CH±, number keys, ⇄ previous channel)
 - Live preview next to the channel list before going full screen
 - **TV guide grid** (channels × hours) with now / next on every channel, 🔔 reminders and ⏪ **catch-up / timeshift** when the provider offers it
-- **Backup sources** – if a channel fails, Thea switches by itself to the same channel in another category (HD → SD …)
+- **Backup sources** – if a channel fails, Theatro switches by itself to the same channel in another category (HD → SD …)
 - 🕒 **TV guide time shift** per playlist, for guides sent in the wrong time zone
 - 🔌 **Connection check** – tells you when your account is already playing on another device, instead of a black screen
 - 🔁 Tries the other stream format (`.ts` ↔ `.m3u8`) by itself and remembers what worked
@@ -120,9 +120,9 @@ All files are on the [**latest release**](https://github.com/alexTsapi/Free-IPTV
 | Android TV, Google TV, Android boxes (Xiaomi, Nvidia Shield …) | `FreeIPTV-Player-arm64.apk` or `-arm32.apk` | Open the file, allow *install unknown apps* |
 | Amazon Fire TV / Fire TV Stick | `FreeIPTV-Player-arm32.apk` | **Downloader** app → code **`1634421`** (see below) |
 | Phones & tablets (Android) | `FreeIPTV-Player.apk` | Open the file, allow *install unknown apps* |
-| Windows 10 / 11 (64-bit) | `Thea-Setup.exe` | Double-click and follow the steps – VLC is included |
-| Linux – Ubuntu, Debian, Mint | `thea_<version>_amd64.deb` | `sudo apt install ./thea_<version>_amd64.deb` |
-| Linux – other distributions | `thea_<version>_linux_x64.tar.gz` | Unpack, install VLC, run `thea/thea` |
+| Windows 10 / 11 (64-bit) | `Theatro-Setup.exe` | Double-click and follow the steps – VLC is included |
+| Linux – Ubuntu, Debian, Mint | `theatro_<version>_amd64.deb` | `sudo apt install ./theatro_<version>_amd64.deb` |
+| Linux – other distributions | `theatro_<version>_linux_x64.tar.gz` | Unpack, install VLC, run `theatro/theatro` |
 | Samsung TV (Tizen) | `FreeIPTV-Player-Samsung.wgt` | Developer mode – see below |
 | LG TV (webOS) | `FreeIPTV-Player-LG.ipk` | Developer mode – see below |
 
@@ -155,7 +155,7 @@ These TVs only install apps from their stores or in developer mode.
 
 ## 🚀 Quick start
 
-1. Open Thea → **📋 Playlists → ➕ Add playlist**.
+1. Open Theatro → **📋 Playlists → ➕ Add playlist**.
 2. Enter your **Xtream Codes** server, user name and password – or an **M3U link** – with the remote, or scan the QR code and type it on your phone.
 3. Choose **📺 Live TV**, **🎬 Movies** or **📼 Series**.
 
@@ -192,10 +192,10 @@ One code base: the interface in `www/` is the same on every platform, each platf
 
 **Android** – open `android/` in Android Studio, copy `www/` to `android/app/src/main/assets/www`, then *Build → Build APK*. The APK is signed with a fixed key so updates install over the old version.
 
-**Windows** – the installer `Thea-Setup.exe` is built by GitHub Actions (PyInstaller + VLC + Inno Setup 6, see the `windows` job).
+**Windows** – the installer `Theatro-Setup.exe` is built by GitHub Actions (PyInstaller + VLC + Inno Setup 6, see the `windows` job).
 To run from source: install Python 3 (64-bit) and VLC 64-bit, then `pip install -r requirements_pc.txt` and `python run_pc.py`.
 
-**Linux** – `./build_linux.sh` → `dist/thea_<version>_amd64.deb` (needs Python 3 and `dpkg-deb`).
+**Linux** – `./build_linux.sh` → `dist/theatro_<version>_amd64.deb` (needs Python 3 and `dpkg-deb`).
 
 **Releases** – push to `main`; GitHub Actions builds the APKs, the Windows installer, the Linux packages, the LG and Samsung packages and publishes them.
 
@@ -208,7 +208,7 @@ New interface text goes through `T('…')` in English, with the Greek and German
 
 ## ⚖️ Disclaimer
 
-Thea is a media player. It does not host, provide, sell or link to any streams, playlists or copyrighted content, and it is not affiliated with any IPTV provider or TV channel.
+Theatro is a media player. It does not host, provide, sell or link to any streams, playlists or copyrighted content, and it is not affiliated with any IPTV provider or TV channel.
 Subtitles are fetched from public subtitle sites on the user's request. All trademarks belong to their owners.
 
 Made by **Alexandros Tsapournias**.
@@ -221,7 +221,7 @@ Made by **Alexandros Tsapournias**.
 Χωρίς MAC, χωρίς ενεργοποίηση, χωρίς λογαριασμό. Βάζεις τη δική σου λίστα (Xtream ή M3U) και βλέπεις.
 Η εφαρμογή **δεν περιέχει κανάλια ή ταινίες** – παίζει μόνο τη λίστα του δικού σου παρόχου.
 
-- **Λήψη:** από τα [Releases](https://github.com/alexTsapi/Free-IPTV/releases/latest) – APK για Android / Fire TV, `Thea-Setup.exe` για Windows, `.deb` για Linux.
+- **Λήψη:** από τα [Releases](https://github.com/alexTsapi/Free-IPTV/releases/latest) – APK για Android / Fire TV, `Theatro-Setup.exe` για Windows, `.deb` για Linux.
 - **Fire TV:** εφαρμογή *Downloader* → κωδικός **`1634421`**.
 - **Νέα στην 5.0:** ⚡ πιο ελαφριά και γρήγορη εκκίνηση, 🗂 οργάνωση με το τηλεχειριστήριο (μετακίνηση, θέση, αναίρεση), 📱 οργάνωση από το κινητό με το δάχτυλο, 🖐 touchpad στο κινητό-τηλεχειριστήριο, πιο σύντομα ελληνικά, διορθώσεις.
 - **Υπότιτλοι:** ψάχνει μαζί σε OpenSubtitles, Podnapisi, YIFY, GreekSubs και Subtitles.gr, στις γλώσσες που διαλέγεις στις Ρυθμίσεις.
@@ -234,7 +234,7 @@ Made by **Alexandros Tsapournias**.
 Keine MAC-Adresse, keine Aktivierung, kein Konto. Du fügst deine eigene Playlist hinzu (Xtream oder M3U).
 Die App enthält **keine Sender oder Filme** – sie spielt nur die Playlist deines eigenen Anbieters.
 
-- **Download:** in den [Releases](https://github.com/alexTsapi/Free-IPTV/releases/latest) – APK für Android / Fire TV, `Thea-Setup.exe` für Windows, `.deb` für Linux.
+- **Download:** in den [Releases](https://github.com/alexTsapi/Free-IPTV/releases/latest) – APK für Android / Fire TV, `Theatro-Setup.exe` für Windows, `.deb` für Linux.
 - **Fire TV:** App *Downloader* → Code **`1634421`**.
 - **Neu in 5.0:** ⚡ leichter und schneller beim Start, 🗂 Organisieren mit der Fernbedienung (verschieben, Position, rückgängig), 📱 Organisieren vom Handy mit dem Finger, 🖐 Touchpad in der Handy-Fernbedienung, Korrekturen.
 - **Untertitel:** gleichzeitig auf OpenSubtitles, Podnapisi, YIFY, GreekSubs und Subtitles.gr, in den Sprachen aus den Einstellungen.

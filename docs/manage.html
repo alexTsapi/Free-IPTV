@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#0b0d13">
-<title>Thea · Organise</title>
+<title>Theatro TV · Organise</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:#0b0d13;color:#e9ecf3;font-family:Inter,Roboto,"Segoe UI",Arial,sans-serif}
@@ -64,7 +64,7 @@ body.placing li.sel{opacity:.45}
 .fab.show{display:block}
 </style></head><body>
 <header>
- <div class="top"><button id="back" style="display:none">←</button><h1 id="ttl">Thea</h1><span class="dot" id="dot"></span></div>
+ <div class="top"><button id="back" style="display:none">←</button><h1 id="ttl">Theatro</h1><span class="dot" id="dot"></span></div>
  <div class="tabs" id="tabs"><button data-s="live" class="on" data-t="live">📺 Live</button><button data-s="movie" data-t="movie">🎬 Movies</button><button data-s="series" data-t="series">📼 Series</button></div>
  <div class="tools"><input id="q" type="search" autocomplete="off" data-tp="filter" placeholder="Filter, e.g. GR or sport"><button id="ctry">🌍</button><button id="selm">☑</button><button id="undo">↩</button></div>
  <div class="sub"><span id="info"></span><span class="sp"></span><span id="hint" data-t="hint">≡ drag to move</span></div>
@@ -153,7 +153,7 @@ function render(){
  $('info').textContent=tt(S.view?'chans':'cats',list.length,hid);
  $('hint').textContent=S.view&&S.view.lazy?'':tt('hint');
  $('tabs').style.display=S.view?'none':'flex';$('ctry').style.display=S.view?'none':'';
- $('back').style.display=S.view?'':'none';$('ttl').textContent=S.view?S.view.name:(S.pl||'Thea');
+ $('back').style.display=S.view?'':'none';$('ttl').textContent=S.view?S.view.name:(S.pl||'Theatro');
  $('selm').classList.toggle('on',S.selMode);
  var n=Object.keys(S.sel).length;$('bar').classList.toggle('show',S.selMode&&n>0);
 }
@@ -286,7 +286,7 @@ function onMsg(o){if(!o||!o.type||o.type==='hello'||o.type==='ops'||o.type==='ge
 var T0=Math.floor(Date.now()/1000)-10;
 function take(m){if(!m||m.event!=='message'||seen[m.id])return;seen[m.id]=1;
  Promise.resolve(m.message||'').then(function(t){var w=join(t);return w==null?null:unlock(w)}).then(function(o){if(o)onMsg(o)},function(){})}
-// live messages from the TV through Thea's relay (a WebSocket that sleeps while nothing happens)
+// live messages from the TV through Theatro's relay (a WebSocket that sleeps while nothing happens)
 function listen(){if(LOCAL)return;var ws;try{ws=new WebSocket(RELAY.replace(/^http/,'ws')+TOPIC+'/ws?since='+T0)}catch(e){setTimeout(listen,3000);return}
  var pg=null;ws.onopen=function(){pg=setInterval(function(){try{ws.send('ping')}catch(e){}},40000)};
  ws.onmessage=function(ev){if(ev.data==='pong')return;try{take(JSON.parse(ev.data))}catch(e){}};

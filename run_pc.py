@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Thea – PC version (Python)
+Theatro – PC version (Python)
 
 Runs the SAME app as the TVs (folder www/) in a desktop window, so every new
 feature (manage categories, languages, favorites …) is automatically here too.
@@ -34,7 +34,7 @@ from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import (QApplication, QFileDialog, QFrame, QHBoxLayout, QLabel, QMainWindow, QMenu,
                                QMessageBox, QPushButton, QSlider, QVBoxLayout, QWidget)
 
-# 💻 4.2 · the installed version (Windows installer) brings its own VLC in the folder «vlc» next to Thea.exe
+# 💻 4.2 · the installed version (Windows installer) brings its own VLC in the folder «vlc» next to Theatro.exe
 if getattr(sys, "frozen", False):
     _own_vlc = Path(sys.executable).resolve().parent / "vlc"
     if (_own_vlc / "libvlc.dll").exists():
@@ -54,7 +54,7 @@ except Exception as exc:          # VLC not installed (or 32-bit VLC with 64-bit
     vlc = None
     VLC_ERROR = str(exc)
 
-APP_NAME = "Thea"
+APP_NAME = "Theatro"
 BASE = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
 WWW = BASE / "www"
 DATA = Path.home() / ".freeiptv_pc"
