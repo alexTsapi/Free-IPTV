@@ -352,14 +352,16 @@ public class VlcPlayerActivity extends Activity {
         b.setText(text);
         b.setAllCaps(false);
         b.setTextColor(Color.WHITE);
-        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
-        b.setPadding(dp(14), dp(6), dp(14), dp(6));
+        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);            // 5.2 · a smaller, slimmer bar
+        b.setPadding(dp(12), 0, dp(12), 0);
+        b.setMinWidth(0); b.setMinimumWidth(0); b.setMinHeight(0); b.setMinimumHeight(0);
+        b.setIncludeFontPadding(false);
         GradientDrawable normal = new GradientDrawable();
-        normal.setColor(0x33FFFFFF);
-        normal.setCornerRadius(dp(23));                         // 4.4 · round "pill" buttons
+        normal.setColor(0x26FFFFFF);
+        normal.setCornerRadius(dp(17));                         // 4.4 · round "pill" buttons
         GradientDrawable focused = new GradientDrawable();
         focused.setColor(accent);
-        focused.setCornerRadius(dp(23));
+        focused.setCornerRadius(dp(17));
         focused.setStroke(dp(2), Color.WHITE);
         StateListDrawable sl = new StateListDrawable();
         sl.addState(new int[]{android.R.attr.state_focused}, focused);
@@ -368,8 +370,8 @@ public class VlcPlayerActivity extends Activity {
         b.setBackground(sl);
         b.setFocusable(true);
         b.setOnClickListener(v -> { l.onClick(v); showBar(); });
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, dp(46));
-        lp.setMargins(0, 0, dp(8), 0);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, dp(34));
+        lp.setMargins(0, 0, dp(6), 0);
         b.setLayoutParams(lp);
         return b;
     }
@@ -377,17 +379,18 @@ public class VlcPlayerActivity extends Activity {
     private LinearLayout buildBar() {
         LinearLayout v = new LinearLayout(this);
         v.setOrientation(LinearLayout.VERTICAL);
-        v.setBackgroundColor(0xE6101218);
-        v.setPadding(dp(24), dp(12), dp(24), dp(16));
+        // 5.2 · no heavy block any more: a soft shade that fades out upwards, the film stays visible
+        v.setBackground(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, new int[]{0xE0000000, 0x99000000, 0x00000000}));
+        v.setPadding(dp(28), dp(26), dp(28), dp(12));
 
         LinearLayout top = new LinearLayout(this);
         titleView = new TextView(this);
         titleView.setTextColor(Color.WHITE);
-        titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
+        titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
         titleView.setSingleLine(true);
         clockView = new TextView(this);
         clockView.setTextColor(0xFFCFD5E2);
-        clockView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+        clockView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         top.addView(titleView, new LinearLayout.LayoutParams(0, -2, 1));
         top.addView(clockView);
         v.addView(top);
@@ -410,14 +413,14 @@ public class VlcPlayerActivity extends Activity {
         });
         timeView = new TextView(this);
         timeView.setTextColor(0xFFCFD5E2);
-        timeView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        timeView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         seekRow.addView(seek, new LinearLayout.LayoutParams(0, -2, 1));
         seekRow.addView(timeView);
         seekRow.setVisibility(live ? View.GONE : View.VISIBLE);
         v.addView(seekRow);
 
         LinearLayout row = new LinearLayout(this);
-        row.setPadding(0, dp(8), 0, 0);
+        row.setPadding(0, dp(4), 0, 0);
         bPrev = button("⏮", x -> zap(-1));
         bPause = button("⏯", x -> togglePause());
         bNext = button("⏭", x -> zap(1));
@@ -444,7 +447,11 @@ public class VlcPlayerActivity extends Activity {
         row.addView(bInfo);
         row.addView(bDark);
         row.addView(bClose);
-        v.addView(row);
+        android.widget.HorizontalScrollView rowScroll = new android.widget.HorizontalScrollView(this);   // never cut off on a small screen
+        rowScroll.setHorizontalScrollBarEnabled(false);
+        rowScroll.setFillViewport(false);
+        rowScroll.addView(row);
+        v.addView(rowScroll);
         return v;
     }
 
@@ -490,6 +497,7 @@ public class VlcPlayerActivity extends Activity {
                 if (infoOn) infoView.setText(signalInfo());
                 if (!live) {
                     long tm = mp.getTime(), len = mp.getLength();
+                    if (now - lastPosSave > 10000) savePos();        // 5.2 · the TV switched off mid-film: the place is kept
                     if (len > 0 && !userSeeking) seek.setProgress((int) (1000 * Math.max(0, tm) / len));
                     timeView.setText("  " + fmt(tm) + " / " + fmt(len));
                 }
@@ -1566,6 +1574,28 @@ public class VlcPlayerActivity extends Activity {
         layout1.setLayoutParams(new FrameLayout.LayoutParams(-1, -1));
         try { mp.setVolume(100); } catch (Throwable ignored) { }
         soundPane = 0;
+    }
+
+    // ───────────── 5.2 · 💾 the place in the film, saved every 10 s and when the TV goes to sleep ─────────────
+    // (if Android ends the app while the TV is off, the result below never arrives – the app reads this at the next start)
+    private long lastPosSave = 0;
+    private void savePos() {
+        lastPosSave = System.currentTimeMillis();
+        try {
+            if (live || mp == null || index >= keys.size()) return;
+            String key = keys.get(index);
+            long tm = mp.getTime(), len = mp.getLength();
+            if (key == null || key.isEmpty() || tm <= 0) return;
+            JSONObject o = new JSONObject();
+            o.put("p", tm); o.put("d", len > 0 ? len : -1); o.put("e", endedAll);
+            getSharedPreferences("vod_pos", MODE_PRIVATE).edit().putString(key, o.toString()).commit();
+        } catch (Throwable ignored) { }
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        savePos();
     }
 
     // ───────────── finish: give the position back to the app ─────────────

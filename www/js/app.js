@@ -37,7 +37,8 @@
     { v: '5.2', d: '20.12.2026', items: [
       '🎭 New name and icon: Thea is now called Theatro – after the ancient Greek theatre, the place you watch from. Your playlists, favourites and settings stay as they are',
       '🪶 Fire TV and smaller Android boxes start with the light look by itself, phones, tablets and strong boxes with the new one – you can still change it in Settings → Look',
-      '🧹 Tidy category names: «GR |», «FHD», «VIP», ★ and the like are gone from the screen – Settings → Look, with your own words too'] },
+      '🧹 Tidy category names: «GR |», «FHD», «VIP», ★ and the like are gone from the screen – Settings → Look, with your own words too',
+      '▶ Android TV / Fire TV player: a smaller, lighter bar – and a film goes on where you stopped even when the TV was switched off'] },
     { v: '5.1', d: '20.12.2026', items: [
       '🎨 Calmer look: the cursor is a thin glowing ring in your colour instead of a filled block',
       '🎬 Movies & series as one big poster grid – choose the category from «📂 … ▾» on top, OK on a poster opens its page over the whole screen',
@@ -3072,6 +3073,21 @@
       img: c.logo || '', pos: old.pos || 0, dur: old.dur || 0, t: Date.now() });
     if (S.data.cw.length > CW_MAX) S.data.cw.length = CW_MAX;
   }
+  // 5.2 · 💾 the TV went off mid-film and Android closed the app: the player had saved the place itself – take it over
+  function nativePosSync() {
+    if (!S.data || !window.AndroidApp || !AndroidApp.takeVodPositions) return;
+    var m; try { m = JSON.parse(AndroidApp.takeVodPositions() || '{}'); } catch (e) { return; }
+    var ks = Object.keys(m || {}); if (!ks.length) return;
+    ks.forEach(function (k) { var o = m[k] || {}; vodPosTake(k, +o.p || 0, +o.d || -1, !!o.e); });
+    saveData();
+  }
+  function vodPosTake(key, pos, dur, ended) {
+    var p = S.data.positions;
+    if (!key) return;
+    if (ended || nearEnd(pos, dur)) markWatched(key);
+    if (pos > 60000 && (dur <= 0 || pos < dur - 120000)) p[key] = pos; else delete p[key];
+    cwPos(key, p[key] || 0, dur, ended || nearEnd(pos, dur));
+  }
   function cwPos(pk, pos, dur, done) {
     var i = cwFind(pk);
     if (i < 0) return;
@@ -3094,6 +3110,7 @@
     if (S.data.cw.length !== n) saveData();
   }
   function renderCW() {
+    nativePosSync();
     cwClean();
     var box = $('home-cw'), l = cwList().filter(function (x) { var e = S.by[x.key]; return !e || allowed(e); });
     document.body.classList.toggle('has-cw', l.length > 0);
@@ -3207,6 +3224,7 @@
   }
 
   function showInfo(c) {
+    nativePosSync();
     if (!c) return;
     S.selected = c; S.seasons = []; S.season = 0;
     var series = !!(c.series_id && !c.url);
@@ -3439,6 +3457,7 @@
 
   function playVod(c, ep, how) {
     if (!kidsGate()) return;
+    nativePosSync();
     var url = ep ? ep.url : c.url;
     if (!url) return;
     var pk = ep ? c.key + '|' + ep.id : c.key, start = S.data.positions[pk] || 0;
@@ -4785,7 +4804,7 @@
   window.app = {
     onBack: function () { back(); return 'ok'; },
     onHide: appHide,
-    onShow: function () { S.hiddenApp = false; setTimeout(oneListen, 500); return 'ok'; },
+    onShow: function () { S.hiddenApp = false; try { nativePosSync(); if (S.screen === 'home') renderCW(); } catch (e) { } setTimeout(oneListen, 500); return 'ok'; },
     onPhoneRestore: function (json) { restoreBackup(json); },
     onShare: function (json) { restoreBackup(json, true); },
     onNet: function (id, code, text) { var f = NET[id]; if (f) { delete NET[id]; f(code, text); } },
@@ -4836,6 +4855,7 @@
           setTimeout(function () { if (S.screen === 'browse' && !S.pv) startPreview(c); }, 500);
         }
       } else {
+        try { if (window.AndroidApp && AndroidApp.takeVodPositions) AndroidApp.takeVodPositions(); } catch (e) { }   // the result below is the newest place
         var p = S.data.positions;
         if (r.key && (r.ended || nearEnd(r.pos, r.dur))) markWatched(r.key);
         if (r.pos > 60000 && (r.dur <= 0 || r.pos < r.dur - 120000)) p[r.key] = r.pos; else delete p[r.key];

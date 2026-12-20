@@ -427,6 +427,20 @@ public class MainActivity extends Activity {
         public boolean hdmiDolby() { return DisplayHelper.hdmiDolby(MainActivity.this); }
 
         /** 🧾 for the help log: device, Android, system web view, memory */
+        /** 5.2 · places in films the player saved itself (the TV went off mid-film) – read once, then forgotten */
+        @JavascriptInterface
+        public String takeVodPositions() {
+            try {
+                android.content.SharedPreferences sp = getSharedPreferences("vod_pos", MODE_PRIVATE);
+                JSONObject all = new JSONObject();
+                for (java.util.Map.Entry<String, ?> e : sp.getAll().entrySet()) {
+                    try { all.put(e.getKey(), new JSONObject(String.valueOf(e.getValue()))); } catch (Exception ignored) { }
+                }
+                sp.edit().clear().commit();
+                return all.toString();
+            } catch (Throwable t) { return "{}"; }
+        }
+
         @JavascriptInterface
         public String deviceInfo() {
             StringBuilder b = new StringBuilder();
