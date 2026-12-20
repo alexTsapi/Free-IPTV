@@ -30,15 +30,16 @@
   var CHUNK = /Android|Tizen|Web0S|webOS/i.test(navigator.userAgent) ? 60 : 120, RECENT_LIMIT = 60, SEARCH_LIMIT = 1000;
   var BACK_KEYS = [8, 27, 10009, 461], CH_UP = [33, 427], CH_DOWN = [34, 428];
   // ⚠ raise this with every new APK (same as versionName in android/app/build.gradle) – shown top right
-  var APP_VERSION = '5.2';
+  var APP_VERSION = '5.2.1';
   var APP_AUTHOR = 'Alexandros Tsapournias';
   /** 📰 What's new – newest first. Every line is English and is translated through i18n.js */
   var CHANGES = [
-    { v: '5.2', d: '20.12.2026', items: [
-      '🎭 New name and icon: Thea is now called Theatro – after the ancient Greek theatre, the place you watch from. Your playlists, favourites and settings stay as they are',
+    { v: '5.2.1', d: '20.12.2026', items: [
       '🪶 Fire TV and smaller Android boxes start with the light look by itself, phones, tablets and strong boxes with the new one – you can still change it in Settings → Look',
       '🧹 Tidy category names: «GR |», «FHD», «VIP», ★ and the like are gone from the screen – Settings → Look, with your own words too',
       '▶ Android TV / Fire TV player: a smaller, lighter bar – and a film goes on where you stopped even when the TV was switched off'] },
+    { v: '5.2', d: '20.12.2026', items: [
+      '🎭 New name and icon: Thea is now called Theatro – after the ancient Greek theatre, the place you watch from. Your playlists, favourites and settings stay as they are'] },
     { v: '5.1', d: '20.12.2026', items: [
       '🎨 Calmer look: the cursor is a thin glowing ring in your colour instead of a filled block',
       '🎬 Movies & series as one big poster grid – choose the category from «📂 … ▾» on top, OK on a poster opens its page over the whole screen',
