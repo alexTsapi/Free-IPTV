@@ -30,10 +30,12 @@
   var CHUNK = /Android|Tizen|Web0S|webOS/i.test(navigator.userAgent) ? 60 : 120, RECENT_LIMIT = 60, SEARCH_LIMIT = 1000;
   var BACK_KEYS = [8, 27, 10009, 461], CH_UP = [33, 427], CH_DOWN = [34, 428];
   // ⚠ raise this with every new APK (same as versionName in android/app/build.gradle) – shown top right
-  var APP_VERSION = '5.3';
+  var APP_VERSION = '5.3.1';
   var APP_AUTHOR = 'Alexandros Tsapournias';
   /** 📰 What's new – newest first. Every line is English and is translated through i18n.js */
   var CHANGES = [
+    { v: '5.3.1', d: '23.12.2026', items: [
+      '💬 Subtitles: Subtitles.gr no longer answers, so it is not asked any more – the search finishes faster'] },
     { v: '5.3', d: '20.12.2026', items: [
       '⏻ Exit in the side menu (at the bottom): one OK closes Theatro completely – no more Back, Back, Back, and your provider sees no second open connection'] },
     { v: '5.2.1', d: '20.12.2026', items: [
@@ -3724,7 +3726,7 @@
   function onlineSubs() {
     var tg = subsTarget();
     if (!tg) return;
-    if (window.AndroidApp && AndroidApp.play) {          // the app's own player searches more sites (GreekSubs, Subtitles.gr, Podnapisi)
+    if (window.AndroidApp && AndroidApp.play) {          // the app's own player searches more sites (GreekSubs, Podnapisi, OpenSubtitles, YIFY)
       modal({ title: T('💬 Subtitles online'), text: T('Start the film or episode, open the bar, press «💬 Subtitles» and choose «🌐 Search subtitles on the internet». Each film and episode gets its own.') });
       return;
     }

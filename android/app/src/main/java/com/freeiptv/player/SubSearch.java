@@ -221,7 +221,7 @@ public final class SubSearch {
         List<Thread> th = new ArrayList<>();
         if (greek) {
             th.add(site("GreekSubs", st, gs, () -> greekSubs(query, year, season, episode)));
-            th.add(site("Subtitles.gr", st, sg, () -> subtitlesGr(query, year, season, episode)));
+            // 5.3.1 · Subtitles.gr (greek-subtitles.com) no longer answers – not asked any more
         }
         th.add(site("Podnapisi", st, pn, () -> podnapisi(query, year, season, episode, langs)));
         final List<Result> os = Collections.synchronizedList(new ArrayList<>());
@@ -233,7 +233,7 @@ public final class SubSearch {
         for (Thread t : th) try { t.join(Math.max(1, end - System.currentTimeMillis())); } catch (InterruptedException ignored) { }
         if (st != null) {                                               // still asking after 25 s = no answer
             List<String> nl = new ArrayList<>();
-            if (greek) { nl.add("GreekSubs"); nl.add("Subtitles.gr"); }
+            if (greek) nl.add("GreekSubs");
             nl.add("Podnapisi"); nl.add("OpenSubtitles");
             if (season == 0) nl.add("YIFY");
             String[] names = nl.toArray(new String[0]);

@@ -257,7 +257,7 @@ def fmt_ms(ms):
     return "%d:%02d:%02d" % (s // 3600, s % 3600 // 60, s % 60) if s >= 3600 else "%d:%02d" % (s // 60, s % 60)
 
 
-# ───────────── free subtitle search (no account / no key): GreekSubs.net, Subtitles.gr, Podnapisi.net ─────────────
+# ───────────── free subtitle search (no account / no key): GreekSubs.net, Podnapisi.net ─────────────
 def _sub_delays(new=None):
     """per film / episode subtitle shift, kept next to the program"""
     f = Path(tempfile.gettempdir()) / "freeiptv-subdelays.json"
@@ -473,7 +473,7 @@ class SubSearch:
                 pass
         jobs = [("pn", cls.podnapisi, title, year, season, episode, langs)]
         if "el" in (langs or "el"):
-            jobs += [("gs", cls.greeksubs, title, year, season, episode), ("sg", cls.subtitlesgr, title, year, season, episode)]
+            jobs += [("gs", cls.greeksubs, title, year, season, episode)]   # 5.3.1 · Subtitles.gr no longer answers
         th = [threading.Thread(target=run, args=j, daemon=True) for j in jobs]
         for t in th:
             t.start()
@@ -1125,7 +1125,7 @@ class PlayerWindow(QWidget):
                 pass
 
     def online_subtitles(self):
-        """GreekSubs, Subtitles.gr, Podnapisi: free, no key"""
+        """GreekSubs, Podnapisi: free, no key"""
         self._pause_for_subs()
         self.osd("⏸ " + self.L["searching"], 30000)
         q = self.subq
