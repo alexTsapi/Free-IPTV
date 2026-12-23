@@ -427,6 +427,23 @@ public class MainActivity extends Activity {
         public boolean hdmiDolby() { return DisplayHelper.hdmiDolby(MainActivity.this); }
 
         /** 🧾 for the help log: device, Android, system web view, memory */
+        /** 5.3.2 · Settings → Subtitles → OpenSubtitles.com: check the user's key (and login) – "ok:<downloads left>", "key", "login", "net", "nokey" */
+        @JavascriptInterface
+        public String oscTest(String key, String user, String pass, String ua) {
+            SubSearch.OSC_KEY = key == null ? "" : key;
+            SubSearch.OSC_USER = user == null ? "" : user;
+            SubSearch.OSC_PASS = pass == null ? "" : pass;
+            if (ua != null && !ua.isEmpty()) SubSearch.OSC_UA = ua;
+            return SubSearch.oscTest();
+        }
+
+        /** 5.3.3 · Settings → Subtitles: test a SubDL / SubSource key – "ok", "key", "net" */
+        @JavascriptInterface
+        public String keyTest(String site, String key) {
+            if ("subdl".equals(site)) SubSearch.SDL_KEY = key == null ? "" : key; else SubSearch.SSRC_KEY = key == null ? "" : key;
+            return SubSearch.keyTest(site);
+        }
+
         /** 5.2 · places in films the player saved itself (the TV went off mid-film) – read once, then forgotten */
         @JavascriptInterface
         public String takeVodPositions() {

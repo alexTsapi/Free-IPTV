@@ -198,6 +198,14 @@ public class VlcPlayerActivity extends Activity {
             cacheMs = p.optInt("cacheMs", 0);
             introSec = p.optInt("introSec", 0);
             autoSubLang = p.optString("autoSubs", "");
+            JSONObject osc = p.optJSONObject("osc");                        // 5.3.2 · the user's own OpenSubtitles.com key (Settings → Subtitles)
+            SubSearch.OSC_KEY = osc == null ? "" : osc.optString("k", "");
+            SubSearch.OSC_USER = osc == null ? "" : osc.optString("u", "");
+            SubSearch.OSC_PASS = osc == null ? "" : osc.optString("p", "");
+            if (osc != null && !osc.optString("ua", "").isEmpty()) SubSearch.OSC_UA = osc.optString("ua");
+            JSONObject sk = p.optJSONObject("subKeys");                      // 5.3.3 · SubDL / SubSource keys
+            SubSearch.SDL_KEY = sk == null ? "" : sk.optString("subdl", "");
+            SubSearch.SSRC_KEY = sk == null ? "" : sk.optString("subsource", "");
             String u0 = p.optString("ua", "").trim();            // 🕵 4.2 · the playlist's own User-Agent
             if (!u0.isEmpty()) ua = u0;
             dubbed = p.optBoolean("dubbed");

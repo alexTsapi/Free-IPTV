@@ -30,10 +30,14 @@
   var CHUNK = /Android|Tizen|Web0S|webOS/i.test(navigator.userAgent) ? 60 : 120, RECENT_LIMIT = 60, SEARCH_LIMIT = 1000;
   var BACK_KEYS = [8, 27, 10009, 461], CH_UP = [33, 427], CH_DOWN = [34, 428];
   // ⚠ raise this with every new APK (same as versionName in android/app/build.gradle) – shown top right
-  var APP_VERSION = '5.3.1';
+  var APP_VERSION = '5.3.3';
   var APP_AUTHOR = 'Alexandros Tsapournias';
   /** 📰 What's new – newest first. Every line is English and is translated through i18n.js */
   var CHANGES = [
+    { v: '5.3.3', d: '24.12.2026', items: [
+      '🔑 Subtitles: SubDL and SubSource too, each with your own free key – Settings → Subtitles → «🔑 Subtitle sites with your own key», with the steps and a QR code'] },
+    { v: '5.3.2', d: '24.12.2026', items: [
+      '🔑 Subtitles: optional OpenSubtitles.com with your own free key – Settings → Subtitles, with the steps and a QR code. Boxes on the TV can now be filled from the phone remote'] },
     { v: '5.3.1', d: '23.12.2026', items: [
       '💬 Subtitles: Subtitles.gr no longer answers, so it is not asked any more – the search finishes faster'] },
     { v: '5.3', d: '20.12.2026', items: [
@@ -1186,6 +1190,10 @@
       var reps = Math.max(1, Math.min(12, o.n | 0 || 1));
       for (var ri = 0; ri < reps; ri++) (function (ri) { setTimeout(function () { rcKey(o.k); }, ri * 90); })(ri);
     }
+    else if (o.type === 'text' && typeof o.q === 'string' && modalOpen() && $('m-input') && !$('m-input').classList.contains('hidden')) {
+      $('m-input').value = o.q.slice(0, 200); Nav.focus($('m-input'));   // 5.3.2 · a box is open on the TV (API key, name …): the phone's text goes in there
+      toast(T('📱 Text from the phone – press OK'));
+    }
     else if (o.type === 'text' && typeof o.q === 'string') {
       if (S.nativeOn && window.AndroidApp && AndroidApp.stopPlayer) AndroidApp.stopPlayer();
       if (S.full) exitFull();
@@ -2189,6 +2197,8 @@
       try { ok = AndroidApp.hdmiDolby(); } catch (e) { /* */ }
       $('v-pass').textContent = pt === 'on' ? T('On') : pt === 'off' ? T('Off') : T('Auto') + ' · ' + (ok ? T('✔ your TV / soundbar takes Dolby') : T('TV does not report Dolby → normal sound'));
     }
+    if ($('v-osc')) { var kn = keyedSites(); $('v-osc').textContent = kn.length ? kn.join(', ') : T('Off'); }
+    if ($('row-osc')) $('row-osc').classList.toggle('hidden', !(window.AndroidApp && AndroidApp.oscTest));
     $('v-sublangs').textContent = subSearchLangs() ? subSearchLangs().map(langName).join(', ') : T('Automatic') + ' – ' + langsForSubs().split(',').map(langName).join(', ');
     $('v-autosubs').textContent = autoSubLang() ? T('On') + ' – ' + langName(autoSubLang()) : T('Off');
     if ($('v-keys')) $('v-keys').textContent = keysText();
@@ -3422,6 +3432,10 @@
     o.lang = I18N.lang(); o.player = settings().player;
     o.audioLang = settings().audioLang || ''; o.subLang = settings().subLang || '';
     o.autoSubs = autoSubLang();
+    var oc = settings().osc;                             // 5.3.2 · the user's own OpenSubtitles.com key, if any
+    if (oc && oc.k) o.osc = { k: oc.k, u: oc.u || '', p: oc.p || '', ua: 'Theatro v' + APP_VERSION };
+    var sk = settings().subKeys;                         // 5.3.3 · SubDL / SubSource
+    if (sk && (sk.subdl || sk.subsource)) o.subKeys = { subdl: sk.subdl || '', subsource: sk.subsource || '' };
     o.afr = settings().afr2 || 'off';                     // 🎞 the TV follows the frame rate (opt-in since 2.9)
     o.passthrough = settings().pass2 || 'off';
     o.accent = ACCENTS[accentOf()][0];
@@ -3721,6 +3735,114 @@
       settings().subSearch = cur.length ? cur : null; if (!cur.length) delete settings().subSearch;
       saveMeta(); renderSettings();
       subLangsMenu();
+    });
+  }
+  // ═════════════════════════ 🔑 5.3.2 · OpenSubtitles.com with the user's own free key (optional) ═════════════════════════
+  var OSC_URL = 'https://www.opensubtitles.com/en/consumers';
+  function keyedSites() {
+    var n = [], sk = settings().subKeys || {}, oc = settings().osc;
+    if (oc && oc.k) n.push('OpenSubtitles.com');
+    if (sk.subdl) n.push('SubDL');
+    if (sk.subsource) n.push('SubSource');
+    return n;
+  }
+  /** 5.3.3 · the three big subtitle sites that need the user's own free key */
+  function keysMenu() {
+    var sk = settings().subKeys || {}, oc = settings().osc || {};
+    var st = function (on) { return on ? '✅ ' + T('On') : T('Off'); };
+    modal({ title: T('🔑 Subtitle sites with your own key'), text: T('These big sites (the ones Kodi, Jellyfin and Stremio use) give subtitles only with a free key of your own. Each takes a couple of minutes, best on the phone or the PC. Without keys Theatro still searches OpenSubtitles.org, Podnapisi, GreekSubs and YIFY.'),
+      list: [{ label: 'OpenSubtitles.com – ' + st(!!oc.k), value: 'osc' }, { label: 'SubDL – ' + st(!!sk.subdl), value: 'subdl' },
+        { label: 'SubSource – ' + st(!!sk.subsource), value: 'subsource' }, { label: '✔ ' + T('Done'), value: 'done' }] }).then(function (v) {
+      if (v === 'osc') oscMenu(); else if (v === 'subdl' || v === 'subsource') siteKeyMenu(v);
+    });
+  }
+  var KEY_SITES = {
+    subdl: { name: 'SubDL', url: 'https://subdl.com/panel/api', limit: ('Free key: 2,000 searches a day.'), steps: [
+      ('1. Open subdl.com (or scan the QR) → «Login» → create a free account with e-mail and password and confirm the e-mail.'),
+      ('2. Signed in: open the «API» page of your panel – the QR goes straight there (subdl.com/panel/api).'),
+      ('3. Copy the API key shown there.')] },
+    subsource: { name: 'SubSource', url: 'https://subsource.net/dashboard/api', limit: ('Free key: 7,200 searches a day.'), steps: [
+      ('1. Open subsource.net (or scan the QR) → create a free account and confirm the e-mail.'),
+      ('2. Signed in: in your dashboard open the «API» tab – the QR goes straight there (subsource.net/dashboard/api).'),
+      ('3. Create the API key and copy it.')] }
+  };
+  function siteKeyMenu(id) {
+    var d = KEY_SITES[id], sk = settings().subKeys || {}, k = sk[id] || '';
+    var qr = '';
+    try { var q = qrcode(0, 'M'); q.addData(d.url); q.make(); qr = q.createSvgTag({ cellSize: 4, margin: 1, scalable: true }); } catch (e) { }
+    var steps = [T('Optional: more subtitles from {0}. Free, about 2 minutes. Easiest on the phone or the PC:', d.name)].concat(d.steps.map(function (x) { return T(x); })).concat([
+      T('4. Here: «🔑 API key» → type it in. Tip: with the phone as remote (Settings → General → 📱) you type on the phone and the text goes into the open box.'),
+      T('5. «✔ Test».') + ' ' + T(d.limit)]);
+    var html = '<div style="display:flex;gap:18px;align-items:flex-start"><div style="flex:1;line-height:1.45">' + steps.map(function (t) { return '<p style="margin:0 0 6px">' + esc(t) + '</p>'; }).join('') +
+      '<p style="margin:8px 0 0;opacity:.75">' + esc(T('Your key stays only on this device.')) + '</p></div>' +
+      (qr ? '<div style="width:150px;flex:none;background:#fff;padding:6px;border-radius:8px">' + qr + '<div style="color:#222;font-size:12px;text-align:center">' + esc(d.url.replace(/^https:\/\//, '').split('/')[0]) + '</div></div>' : '') + '</div>';
+    modal({ title: '🔑 ' + d.name + ' (' + T('optional') + ')', html: html, wide: true, list: [
+      { label: '🔑 ' + T('API key') + ': ' + (k ? k.slice(0, 4) + '••••' + k.slice(-3) : T('not set')), value: 'k' },
+      { label: '✔ ' + T('Test'), value: 'test' }, { label: '🗑 ' + T('Remove'), value: 'del' }, { label: '✔ ' + T('Done'), value: 'done' }] }).then(function (v) {
+      if (!v || v === 'done') return keysMenu();
+      var c = settings().subKeys || {};
+      if (v === 'k') return askText('🔑 ' + T('API key') + ' – ' + d.name, c[id] || '').then(function (x) {
+        if (x != null) { c[id] = x.replace(/\s+/g, ''); settings().subKeys = c; saveMeta(); renderSettings(); }
+        siteKeyMenu(id);
+      });
+      if (v === 'del') { delete c[id]; settings().subKeys = c; saveMeta(); renderSettings(); toast(T('Removed')); return siteKeyMenu(id); }
+      if (v === 'test') {
+        if (!c[id]) { toast(T('Enter the API key first')); return siteKeyMenu(id); }
+        modal({ title: T('✔ Test'), text: T('Asking {0}…', d.name) });
+        setTimeout(function () {
+          var r = 'net';
+          try { r = String(AndroidApp.keyTest(id, c[id])); } catch (e) { }
+          var msg = r === 'ok' ? T('✅ It works.') : r === 'key' ? T('❌ The API key is not accepted – check it letter by letter (copy it again from the site).')
+            : T('⚠ {0} did not answer – check the internet and try again.', d.name);
+          modal({ title: T('✔ Test'), text: msg, buttons: [{ label: T('OK'), value: 1 }] }).then(function () { siteKeyMenu(id); });
+        }, 80);
+      }
+    });
+  }
+  function oscMenu() {
+    var oc = settings().osc || {};
+    var qr = '';
+    try { var q = qrcode(0, 'M'); q.addData(OSC_URL); q.make(); qr = q.createSvgTag({ cellSize: 4, margin: 1, scalable: true }); } catch (e) { }
+    var steps = [T('Optional: more subtitles from OpenSubtitles.com – the site Kodi and Jellyfin use. Free, about 2 minutes. Easiest on the phone or the PC:'),
+      T('1. Open opensubtitles.com (or scan the QR) → «Sign up» → e-mail and password → confirm the e-mail they send you.'),
+      T('2. Signed in: tap your picture at the top right → «API consumers» → «New consumer».'),
+      T('3. Name: Theatro – leave the rest as it is – save.'),
+      T('4. A long code appears: that is your API key. Copy it.'),
+      T('5. Here: «🔑 API key» → type it in. Tip: with the phone as remote (Settings → General → 📱) you type on the phone and the text goes into the open box.'),
+      T('6. Also enter your user name and password – then the downloads count on your free account (it has a daily limit).'),
+      T('7. «✔ Test». Theatro tries the free sites first and uses OpenSubtitles.com only for the subtitle you choose, or when nothing else was found.')];
+    var html = '<div class="osc-help" style="display:flex;gap:18px;align-items:flex-start"><div style="flex:1;line-height:1.45">' + steps.map(function (t) { return '<p style="margin:0 0 6px">' + esc(t) + '</p>'; }).join('') +
+      '<p style="margin:8px 0 0;opacity:.75">' + esc(T('Your key, name and password stay only on this device.')) + '</p></div>' +
+      (qr ? '<div style="width:150px;flex:none;background:#fff;padding:6px;border-radius:8px">' + qr + '<div style="color:#222;font-size:12px;text-align:center">opensubtitles.com</div></div>' : '') + '</div>';
+    var mask = function (k) { return k ? k.slice(0, 4) + '••••' + k.slice(-3) : T('not set'); };
+    modal({ title: T('🔑 OpenSubtitles.com (optional)'), html: html, wide: true, list: [
+      { label: '🔑 ' + T('API key') + ': ' + mask(oc.k), value: 'k' },
+      { label: '👤 ' + T('User name') + ': ' + (oc.u || T('not set')), value: 'u' },
+      { label: '🔒 ' + T('Password') + ': ' + (oc.p ? '••••••' : T('not set')), value: 'p' },
+      { label: '✔ ' + T('Test'), value: 'test' },
+      { label: '🗑 ' + T('Remove'), value: 'del' },
+      { label: '✔ ' + T('Done'), value: 'done' }] }).then(function (v) {
+      if (!v || v === 'done') return keysMenu();
+      var c = settings().osc || {};
+      var save = function () { settings().osc = c; saveMeta(); renderSettings(); oscMenu(); };
+      if (v === 'k') return askText(T('🔑 API key from opensubtitles.com'), c.k || '').then(function (x) { if (x == null) return oscMenu(); c.k = x.replace(/\s+/g, ''); save(); });
+      if (v === 'u') return askText(T('👤 OpenSubtitles.com user name'), c.u || '').then(function (x) { if (x == null) return oscMenu(); c.u = x; save(); });
+      if (v === 'p') return askText(T('🔒 OpenSubtitles.com password'), '', 'password').then(function (x) { if (x == null) return oscMenu(); c.p = x; save(); });
+      if (v === 'del') return confirmBox(T('🗑 Remove'), T('Remove the OpenSubtitles.com key, name and password from this device?'), T('Remove')).then(function (ok) { if (ok) { delete settings().osc; saveMeta(); renderSettings(); toast(T('Removed')); } else oscMenu(); });
+      if (v === 'test') {
+        if (!c.k) { toast(T('Enter the API key first')); return oscMenu(); }
+        modal({ title: T('✔ Test'), text: T('Asking OpenSubtitles.com…') });
+        setTimeout(function () {
+          var r = 'net';
+          try { r = String(AndroidApp.oscTest(c.k, c.u || '', c.p || '', 'Theatro v' + APP_VERSION)); } catch (e) { }
+          var msg = r.indexOf('ok:') === 0 ? T('✅ It works.') + (r.length > 3 && r.slice(3) !== '-1' ? ' ' + T('Downloads left today: {0}', r.slice(3)) : (c.u ? '' : ' ' + T('Tip: add your user name and password too.')))
+            : r === 'key' ? T('❌ The API key is not accepted – check it letter by letter (copy it again from «API consumers»).')
+            : r === 'login' ? T('❌ The key works, but the user name or password is wrong.')
+            : r === 'nokey' ? T('Enter the API key first')
+            : T('⚠ OpenSubtitles.com did not answer – check the internet and try again.');
+          modal({ title: T('✔ Test'), text: msg, buttons: [{ label: T('OK'), value: 1 }] }).then(function () { oscMenu(); });
+        }, 80);
+      }
     });
   }
   function onlineSubs() {
@@ -4666,6 +4788,7 @@
       case 'set-rc': rcMenu(); break;
       case 'set-conn': settings().connCheck = settings().connCheck === 'off' ? 'on' : 'off'; saveMeta(); renderSettings(); break;
       case 'set-sublangs': subLangsMenu(); break;
+      case 'set-osc': keysMenu(); break;
       case 'set-autosubs': settings().autoSubs = settings().autoSubs === 'off' ? 'on' : 'off'; saveMeta(); renderSettings();
         if (settings().autoSubs !== 'off' && settings().subLang === 'off') toast(T('Choose the subtitle language in «💬 Preferred subtitles»')); break;
       case 'set-text': lookMenu('text'); break;

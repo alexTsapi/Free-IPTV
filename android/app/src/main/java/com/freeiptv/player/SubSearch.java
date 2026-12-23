@@ -42,6 +42,17 @@ public final class SubSearch {
     static String OS = "https://rest.opensubtitles.org/search/";       // 3.7 · OpenSubtitles (the biggest, many Greek ones), no account
     static String YS = "https://yts-subs.com/";                        // 3.7 · YIFY subtitles (films), no account
     static String YS_DL = "https://subtitles.yts-subs.com/subtitles/";
+    // 5.3.2 · 🔑 OpenSubtitles.com (the new site Kodi and Jellyfin use) – only when the user entered their own free API key in Settings
+    static volatile String OSC_KEY = "", OSC_USER = "", OSC_PASS = "", OSC_UA = "Theatro v5.3.2";
+    static String OSC = "https://api.opensubtitles.com/api/v1/";
+    private static volatile String oscToken = null, oscBase = null;
+    static boolean oscOn() { return OSC_KEY != null && OSC_KEY.trim().length() >= 16; }
+    // 5.3.3 · 🔑 SubDL and SubSource – also only with the user's own free key
+    static volatile String SDL_KEY = "", SSRC_KEY = "";
+    static String SDL = "https://api.subdl.com/api/v1/subtitles", SDL_DL = "https://dl.subdl.com";
+    static String SSRC = "https://api.subsource.net/api/v1/";
+    static boolean sdlOn() { return SDL_KEY != null && SDL_KEY.trim().length() >= 8; }
+    static boolean ssrcOn() { return SSRC_KEY != null && SSRC_KEY.trim().length() >= 8; }
 
     private SubSearch() { }
 
@@ -131,7 +142,17 @@ public final class SubSearch {
             } catch (Throwable ignored) { }
             j.searched = true;
             List<Result> top;
-            synchronized (j.results) { top = new ArrayList<>(j.results.subList(0, Math.min(6, j.results.size()))); }
+            synchronized (j.results) {
+                // 5.3.2 · OpenSubtitles.com counts every download against the user's daily limit: the automatic pick
+                // tries the free sites first and takes at most one OpenSubtitles.com file, only when nothing else was found
+                top = new ArrayList<>();
+                Result firstOsc = null;
+                for (Result r : j.results) {
+                    if ("OpenSubtitles.com".equals(r.source)) { if (firstOsc == null) firstOsc = r; continue; }
+                    if (top.size() < 6) top.add(r);
+                }
+                if (top.isEmpty() && firstOsc != null) top.add(firstOsc);
+            }
             if (top.isEmpty()) { j.steps.say("none", "", 0); j.done = true; return; }
             j.steps.say("dl", "", top.size());
             java.util.concurrent.CountDownLatch left = new java.util.concurrent.CountDownLatch(top.size());
@@ -228,6 +249,14 @@ public final class SubSearch {
         final List<Result> ys = Collections.synchronizedList(new ArrayList<>());
         th.add(site("OpenSubtitles", st, os, () -> openSubtitles(query, year, season, episode, langs)));
         if (season == 0) th.add(site("YIFY", st, ys, () -> yify(query, year, langs)));
+        final List<Result> oc = Collections.synchronizedList(new ArrayList<>());
+        final boolean withOsc = oscOn();
+        if (withOsc) th.add(site("OpenSubtitles.com", st, oc, () -> openSubtitlesCom(query, year, season, episode, langs)));
+        final List<Result> sd = Collections.synchronizedList(new ArrayList<>());
+        final List<Result> sr = Collections.synchronizedList(new ArrayList<>());
+        final boolean withSdl = sdlOn(), withSsrc = ssrcOn();
+        if (withSdl) th.add(site("SubDL", st, sd, () -> subdl(query, year, season, episode, langs)));
+        if (withSsrc) th.add(site("SubSource", st, sr, () -> subsource(query, year, season, episode, langs)));
         for (Thread t : th) t.start();
         long end = System.currentTimeMillis() + 25000;                  // a slow site does not hold up the others
         for (Thread t : th) try { t.join(Math.max(1, end - System.currentTimeMillis())); } catch (InterruptedException ignored) { }
@@ -236,11 +265,14 @@ public final class SubSearch {
             if (greek) nl.add("GreekSubs");
             nl.add("Podnapisi"); nl.add("OpenSubtitles");
             if (season == 0) nl.add("YIFY");
+            if (withOsc) nl.add("OpenSubtitles.com");
+            if (withSdl) nl.add("SubDL");
+            if (withSsrc) nl.add("SubSource");
             String[] names = nl.toArray(new String[0]);
             for (int i = 0; i < th.size(); i++) if (th.get(i).isAlive()) st.say("site", names[i], -1);
         }
         List<Result> out = new ArrayList<>();
-        for (List<Result> l : new List[]{gs, sg, os, pn, ys}) {
+        for (List<Result> l : new List[]{gs, sg, oc, sd, sr, os, pn, ys}) {
             List<Result> copy;
             synchronized (l) { copy = new ArrayList<>(l); }
             Collections.sort(copy, (x, y) -> y.downloads - x.downloads);
@@ -518,6 +550,245 @@ public final class SubSearch {
         return out;
     }
 
+    // ─────────────────────────── 5.3.2 · OpenSubtitles.com (official API, the user's own free key) ───────────────────────────
+    static List<Result> openSubtitlesCom(String title, String year, int season, int episode, String langs) throws Exception {
+        List<String> ls = new ArrayList<>();
+        for (String l : (langs == null ? "el,en" : langs).split(",")) { String x = l.trim().toLowerCase(Locale.ROOT); if (x.length() == 2 && !ls.contains(x)) ls.add(x); }
+        if (ls.isEmpty()) return new ArrayList<>();
+        Collections.sort(ls);                                           // the API wants them sorted (better caching)
+        StringBuilder q = new StringBuilder("subtitles?languages=").append(android.text.TextUtils.join(",", ls))
+                .append("&query=").append(URLEncoder.encode(title.toLowerCase(Locale.ROOT), "UTF-8").replace("+", "%20"));
+        if (season > 0) q.append("&episode_number=").append(episode).append("&season_number=").append(season).append("&type=episode");
+        else { q.append("&type=movie"); if (!year.isEmpty()) q.append("&year=").append(year); }
+        org.json.JSONObject res = new org.json.JSONObject(text(osc("GET", OSC + q, null, false)));
+        org.json.JSONArray a = res.optJSONArray("data");
+        List<Result> out = new ArrayList<>();
+        if (a == null) return out;
+        Set<String> seen = new HashSet<>();
+        for (int i = 0; i < a.length() && out.size() < 40; i++) {
+            org.json.JSONObject at = a.getJSONObject(i).optJSONObject("attributes");
+            if (at == null) continue;
+            org.json.JSONObject fd = at.optJSONObject("feature_details");
+            String name = fd == null ? "" : fd.optString(season > 0 ? "parent_title" : "title", fd.optString("title", ""));
+            if (!name.isEmpty() && titleScore(title, name) < 50 && (fd == null || titleScore(title, fd.optString("movie_name", "")) < 50)) continue;
+            org.json.JSONArray files = at.optJSONArray("files");
+            if (files == null || files.length() == 0) continue;
+            String fid = files.getJSONObject(0).optString("file_id", "");
+            if (fid.isEmpty() || !seen.add(fid)) continue;
+            Result x = new Result();
+            x.source = "OpenSubtitles.com";
+            x.lang = at.optString("language", "");
+            String rel = at.optString("release", "").trim();
+            x.label = rel.isEmpty() ? files.getJSONObject(0).optString("file_name", name) : rel;
+            x.downloads = at.optInt("download_count", 0);
+            x.a = fid;
+            out.add(x);
+        }
+        return out;
+    }
+
+    /** the file itself: POST /download → a short-lived link → the .srt (with the user's login: their daily limit, else the key's) */
+    static byte[] openSubtitlesComFile(String fileId) throws Exception {
+        String body = "{\"file_id\":" + Long.parseLong(fileId.trim()) + "}";
+        org.json.JSONObject o = new org.json.JSONObject(text(osc("POST", (oscBase != null ? oscBase : OSC) + "download", body, true)));
+        String link = o.optString("link", "");
+        if (link.isEmpty()) throw new Exception(o.optString("message", "no link"));
+        return http("GET", link, null, null, null);
+    }
+
+    /** login once per app run when the user also gave name + password (more downloads per day) */
+    private static String oscLogin() {
+        if (oscToken != null) return oscToken;
+        if (OSC_USER == null || OSC_USER.isEmpty() || OSC_PASS == null || OSC_PASS.isEmpty()) return null;
+        try {
+            org.json.JSONObject b = new org.json.JSONObject();
+            b.put("username", OSC_USER); b.put("password", OSC_PASS);
+            org.json.JSONObject r = new org.json.JSONObject(text(osc("POST", OSC + "login", b.toString(), false)));
+            oscToken = r.optString("token", null);
+            String base = r.optString("base_url", "");
+            if (!base.isEmpty()) oscBase = "https://" + base.replaceAll("^https?://", "").replaceAll("/+$", "") + "/api/v1/";
+        } catch (Exception ignored) { }
+        return oscToken;
+    }
+
+    /** 5.3.2 · test from Settings: true = the key works (and the login, if given) – the text says what is wrong */
+    public static String oscTest() {
+        try {
+            if (!oscOn()) return "nokey";
+            oscToken = null; oscBase = null;
+            osc("GET", OSC + "infos/formats", null, false);
+            if (OSC_USER != null && !OSC_USER.isEmpty()) {
+                if (oscLogin() == null) return "login";
+                org.json.JSONObject u = new org.json.JSONObject(text(osc("GET", (oscBase != null ? oscBase : OSC) + "infos/user", null, true)));
+                org.json.JSONObject d = u.optJSONObject("data");
+                return "ok:" + (d == null ? "" : d.optInt("remaining_downloads", -1));
+            }
+            return "ok:";
+        } catch (Exception e) {
+            String m = String.valueOf(e.getMessage());
+            return m.contains("401") || m.contains("403") ? "key" : "net";
+        }
+    }
+
+    private static byte[] osc(String method, String url, String body, boolean auth) throws Exception {
+        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+        c.setConnectTimeout(15000);
+        c.setReadTimeout(25000);
+        c.setRequestProperty("Api-Key", OSC_KEY.trim());
+        c.setRequestProperty("User-Agent", OSC_UA);
+        c.setRequestProperty("Accept", "application/json");
+        if (auth) { String t = oscLogin(); if (t != null) c.setRequestProperty("Authorization", "Bearer " + t); }
+        if (body != null) {
+            c.setRequestMethod(method);
+            c.setDoOutput(true);
+            c.setRequestProperty("Content-Type", "application/json");
+            try (OutputStream o = c.getOutputStream()) { o.write(body.getBytes(StandardCharsets.UTF_8)); }
+        }
+        int code = c.getResponseCode();
+        if (code != 200) {
+            String msg = "";
+            try (InputStream e = c.getErrorStream()) { if (e != null) msg = text(readAll(e, 64 * 1024)); } catch (Exception ignored) { }
+            throw new Exception("HTTP " + code + " " + msg);
+        }
+        try (InputStream in = c.getInputStream()) { return readAll(in, 8 * 1024 * 1024); }
+    }
+
+    // ─────────────────────────── 5.3.3 · SubDL (free key: subdl.com → Panel → API) ───────────────────────────
+    static List<Result> subdl(String title, String year, int season, int episode, String langs) throws Exception {
+        List<Result> out = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+        for (String l : (langs == null ? "el,en" : langs).split(",")) {          // one ask per language: then each result knows its language
+            String two = l.trim().toLowerCase(Locale.ROOT);
+            if (two.length() != 2) continue;
+            StringBuilder q = new StringBuilder(SDL).append("?api_key=").append(URLEncoder.encode(SDL_KEY.trim(), "UTF-8"))
+                    .append("&film_name=").append(URLEncoder.encode(title, "UTF-8").replace("+", "%20"))
+                    .append("&languages=").append(two.toUpperCase(Locale.ROOT)).append("&subs_per_page=30&client=other");
+            if (season > 0) q.append("&type=tv&season_number=").append(season).append("&episode_number=").append(episode);
+            else { q.append("&type=movie"); if (!year.isEmpty()) q.append("&year=").append(year); }
+            org.json.JSONObject o = new org.json.JSONObject(text(http("GET", q.toString(), null, null, null)));
+            if (!o.optBoolean("status", false)) {
+                String err = o.optString("error", o.optString("message", ""));
+                if (err.toLowerCase(Locale.ROOT).contains("key")) throw new Exception("key: " + err);
+                continue;                                                    // «can't find movie or tv» = nothing in this language
+            }
+            org.json.JSONArray res = o.optJSONArray("results");
+            if (res != null && res.length() > 0) {
+                org.json.JSONObject r0 = res.optJSONObject(0);
+                if (r0 != null && titleScore(title, r0.optString("name", "")) < 50) continue;   // another film with a similar name
+            }
+            org.json.JSONArray a = o.optJSONArray("subtitles");
+            if (a == null) continue;
+            for (int i = 0; i < a.length() && out.size() < 40; i++) {
+                org.json.JSONObject x0 = a.optJSONObject(i);
+                if (x0 == null) continue;
+                String url = x0.optString("url", "");
+                if (url.isEmpty() || !seen.add(url)) continue;
+                Result x = new Result();
+                x.source = "SubDL";
+                x.lang = two;
+                String rel = x0.optString("release_name", "").trim();
+                x.label = rel.isEmpty() ? x0.optString("name", title) : rel;
+                x.downloads = 30 - Math.min(29, i);                               // the site lists the best first
+                x.a = url;
+                out.add(x);
+            }
+        }
+        return out;
+    }
+
+    // ─────────────────────────── 5.3.3 · SubSource (free key: subsource.net → Dashboard → API) ───────────────────────────
+    private static final String[][] SSRC_LANG = {{"el", "greek"}, {"en", "english"}, {"de", "german"}, {"fr", "french"}, {"it", "italian"}, {"es", "spanish"},
+            {"tr", "turkish"}, {"ro", "romanian"}, {"pl", "polish"}, {"pt", "portuguese"}, {"nl", "dutch"}, {"ru", "russian"}, {"bg", "bulgarian"},
+            {"sr", "serbian"}, {"hr", "croatian"}, {"ar", "arabic"}, {"sq", "albanian"}, {"hu", "hungarian"}, {"cs", "czech"}};
+
+    static List<Result> subsource(String title, String year, int season, int episode, String langs) throws Exception {
+        List<Result> out = new ArrayList<>();
+        // 1) which film / which season (series are listed one season at a time)
+        org.json.JSONObject s0 = new org.json.JSONObject(text(ssrc(SSRC + "movies/search?searchType=text&q=" + URLEncoder.encode(title, "UTF-8").replace("+", "%20"))));
+        org.json.JSONArray ms = s0.optJSONArray("data");
+        if (ms == null) ms = s0.optJSONArray("results");
+        if (ms == null) return out;
+        String movieId = null; int best = -1;
+        for (int i = 0; i < ms.length(); i++) {
+            org.json.JSONObject m = ms.optJSONObject(i);
+            if (m == null) continue;
+            String name = m.optString("title", m.optString("name", ""));
+            int sc = titleScore(title, name);
+            if (sc < 50) continue;
+            String type = m.optString("type", "").toLowerCase(Locale.ROOT);
+            boolean isSeries = type.contains("tv") || type.contains("series");
+            if ((season > 0) != isSeries && !type.isEmpty()) continue;
+            if (season > 0 && m.has("season") && m.optInt("season", season) != season) continue;
+            String y = m.optString("releaseYear", m.optString("year", ""));
+            if (season == 0 && !year.isEmpty() && !y.isEmpty() && Math.abs(num(y) - num(year)) > 1) continue;
+            if (sc > best) { best = sc; movieId = m.optString("movieId", m.optString("id", "")); }
+        }
+        if (movieId == null || movieId.isEmpty()) return out;
+        // 2) the subtitles, one language at a time
+        Pattern ep = Pattern.compile(String.format(Locale.US, "S%02dE%02d(?!\\d)", season, episode), Pattern.CASE_INSENSITIVE);
+        Set<String> seen = new HashSet<>();
+        for (String l : (langs == null ? "el,en" : langs).split(",")) {
+            String two = l.trim().toLowerCase(Locale.ROOT), slug = null;
+            for (String[] x : SSRC_LANG) if (x[0].equals(two)) slug = x[1];
+            if (slug == null) continue;
+            org.json.JSONObject r = new org.json.JSONObject(text(ssrc(SSRC + "subtitles?movieId=" + URLEncoder.encode(movieId, "UTF-8") + "&language=" + slug + "&page=1&limit=50")));
+            org.json.JSONArray a = r.optJSONArray("data");
+            if (a == null) a = r.optJSONArray("subtitles");
+            if (a == null) continue;
+            for (int i = 0; i < a.length() && out.size() < 40; i++) {
+                org.json.JSONObject x0 = a.optJSONObject(i);
+                if (x0 == null) continue;
+                String lg = x0.optString("language", slug).toLowerCase(Locale.ROOT);
+                if (!lg.isEmpty() && !lg.equals(slug)) continue;
+                String id = x0.optString("subtitleId", x0.optString("id", ""));
+                if (id.isEmpty() || !seen.add(id)) continue;
+                String rel;
+                org.json.JSONArray ra = x0.optJSONArray("releaseInfo");
+                if (ra != null && ra.length() > 0) rel = ra.optString(0);
+                else rel = x0.optString("releaseInfo", x0.optString("release_name", x0.optString("name", title)));
+                if (season > 0 && !ep.matcher(rel).find() && !rel.toLowerCase(Locale.ROOT).contains("season")) continue;   // another episode
+                Result x = new Result();
+                x.source = "SubSource";
+                x.lang = two;
+                x.label = rel.trim().isEmpty() ? title : rel.trim();
+                x.downloads = x0.optInt("downloads", x0.optInt("downloadCount", 0));
+                x.a = id;
+                out.add(x);
+            }
+        }
+        return out;
+    }
+
+    private static byte[] ssrc(String url) throws Exception {
+        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+        c.setConnectTimeout(15000);
+        c.setReadTimeout(25000);
+        c.setRequestProperty("X-API-Key", SSRC_KEY.trim());
+        c.setRequestProperty("User-Agent", OSC_UA);
+        c.setRequestProperty("Accept", "application/json");
+        int code = c.getResponseCode();
+        if (code != 200) throw new Exception("HTTP " + code);
+        try (InputStream in = c.getInputStream()) { return readAll(in, 8 * 1024 * 1024); }
+    }
+
+    /** 5.3.3 · Settings test for SubDL / SubSource: "ok", "key" (not accepted) or "net" */
+    public static String keyTest(String site) {
+        try {
+            if ("subdl".equals(site)) {
+                if (!sdlOn()) return "nokey";
+                org.json.JSONObject o = new org.json.JSONObject(text(http("GET", SDL + "?api_key=" + URLEncoder.encode(SDL_KEY.trim(), "UTF-8") + "&film_name=Inception&type=movie&languages=EN&subs_per_page=1", null, null, null)));
+                if (o.optBoolean("status", false)) return "ok";
+                return o.optString("error", o.optString("message", "")).toLowerCase(Locale.ROOT).contains("key") ? "key" : "ok";
+            }
+            if (!ssrcOn()) return "nokey";
+            ssrc(SSRC + "movies/search?searchType=text&q=Inception");
+            return "ok";
+        } catch (Exception e) {
+            String m = String.valueOf(e.getMessage());
+            return m.contains("401") || m.contains("403") ? "key" : "net";
+        }
+    }
+
     // ─────────────────────────── download → subtitle bytes ───────────────────────────
     public static byte[] download(Result r, int season, int episode) throws Exception {
         byte[] data;
@@ -543,6 +814,12 @@ public final class SubSearch {
                 data = http("POST", dll, body, dll, jar);
             }
           }
+        } else if ("SubDL".equals(r.source)) {
+            data = http("GET", SDL_DL + (r.a.startsWith("/") ? "" : "/") + r.a, null, null, null);   // a .zip
+        } else if ("SubSource".equals(r.source)) {
+            data = ssrc(SSRC + "subtitles/" + URLEncoder.encode(r.a, "UTF-8") + "/download");        // .zip or the bare file
+        } else if ("OpenSubtitles.com".equals(r.source)) {
+            data = openSubtitlesComFile(r.a);
         } else if ("OpenSubtitles".equals(r.source)) {
             data = http("GET", r.a, null, null, null);                 // a .gz with the .srt
         } else if ("YIFY".equals(r.source)) {
