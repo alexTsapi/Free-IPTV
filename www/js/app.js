@@ -30,10 +30,12 @@
   var CHUNK = /Android|Tizen|Web0S|webOS/i.test(navigator.userAgent) ? 60 : 120, RECENT_LIMIT = 60, SEARCH_LIMIT = 1000;
   var BACK_KEYS = [8, 27, 10009, 461], CH_UP = [33, 427], CH_DOWN = [34, 428];
   // ⚠ raise this with every new APK (same as versionName in android/app/build.gradle) – shown top right
-  var APP_VERSION = '5.5';
+  var APP_VERSION = '5.5.1';
   var APP_AUTHOR = 'Alexandros Tsapournias';
   /** 📰 What's new – newest first. Every line is English and is translated through i18n.js */
   var CHANGES = [
+    { v: '5.5.1', d: '24.12.2026', items: [
+      '🎭 Genre categories show only titles from the categories you have open – hidden, deleted or locked categories (and titles you hid) stay out'] },
     { v: '5.5', d: '24.12.2026', items: [
       '🎭 Genre categories in Movies and Series – Comedy, Action, Drama, Horror, Animation & kids … – all titles of the provider of that genre in one place, the newest year first'] },
     { v: '5.4', d: '24.12.2026', items: [
@@ -2543,21 +2545,38 @@
   }
   /** all titles of this section that the user may see: the loaded categories + (Xtream) the provider's whole list */
   function genrePool() {
-    var out = [], seen = {};
+    var out = [], seen = {}, cur = {}, rc = {};
+    // only categories that are open now: the group is looked up again by its name, so a category hidden, deleted or
+    // locked after the provider's list was loaded never comes back through a genre
+    secGroups().forEach(function (g) { cur[g.orig_name] = g; });
+    ((S.data.removed && S.data.removed.channels) || []).forEach(function (x) { rc[x] = 1; });
+    var open = function (g) { return g && !g.hidden && kidsOK(g) && !(g.locked && !S.unlocked); };
     var add = function (c, g) {
-      if (!c || c.hidden || !g || g.hidden || !kidsOK(g) || (g.locked && !S.unlocked) || seen[c.key]) return;
-      seen[c.key] = 1; out.push([c, g]);
+      if (!c || seen[c.key]) return;
+      seen[c.key] = 1;
+      if (c.hidden || rc[c.key] || (g.hiddenKeys && g.hiddenKeys[c.key])) return;      // titles you hid one by one
+      out.push([c, g]);
     };
-    secGroups().forEach(function (g) { g.channels.forEach(function (c) { add(c, g); }); });
-    if (SQ.idx && SQ.idxFor === S.meta.active) SQ.idx.forEach(function (x) { if (x[2].section === S.section) add(x[1], x[2]); });
+    secGroups().forEach(function (g) { if (open(g)) g.channels.forEach(function (c) { add(c, g); }); });
+    if (SQ.idx && SQ.idxFor === S.meta.active) SQ.idx.forEach(function (x) {
+      var g = cur[x[2].orig_name];
+      if (g && g.section === S.section && open(g)) add(x[1], g);
+    });
     return out;
+  }
+  /** changes when a category is hidden / shown / locked / deleted – then the genres are counted again */
+  function genreSig() {
+    var h = 0, t = secGroups().map(function (g) { return (g.hidden ? 'h' : '') + (g.locked ? 'l' : '') + g.orig_name; }).join('|') +
+      '|' + (((S.data.removed && S.data.removed.channels) || []).length);
+    for (var i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0;
+    return h;
   }
   function genreNeedsIndex() {
     var src = source();
-    return !!(src && src.type === 'xtream' && secGroups().some(function (g) { return g.lazy; }) && !(SQ.idx && SQ.idxFor === S.meta.active));
+    return !!(src && src.type === 'xtream' && secGroups().some(function (g) { return g.lazy && !g.hidden; }) && !(SQ.idx && SQ.idxFor === S.meta.active));
   }
   function genreList(id) {
-    var key = S.meta.active + '|' + S.section + '|' + (SQ.idx ? SQ.idx.length : 0) + '|' + (S.unlocked ? 1 : 0) + '|' + S.data.groups.length;
+    var key = S.meta.active + '|' + S.section + '|' + (SQ.idx ? SQ.idx.length : 0) + '|' + (S.unlocked ? 1 : 0) + '|' + genreSig() + '|' + curProfile().id;
     if (GEN.for !== key) {                                   // all genres in one pass over the list, kept until the list changes
       GEN.for = key; GEN.cache = {};
       var lists = {}, dups = {}, catHits = {};
