@@ -21,8 +21,8 @@
 
     <application
         android:label="Theatro"
-        android:icon="@mipmap/ic_launcher"
-        android:banner="@drawable/banner"
+        android:icon="@mipmap/ic_theatro"
+        android:banner="@drawable/banner_theatro"
         android:usesCleartextTraffic="true"
         android:hardwareAccelerated="true"
         android:largeHeap="true"

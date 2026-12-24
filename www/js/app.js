@@ -30,10 +30,13 @@
   var CHUNK = /Android|Tizen|Web0S|webOS/i.test(navigator.userAgent) ? 60 : 120, RECENT_LIMIT = 60, SEARCH_LIMIT = 1000;
   var BACK_KEYS = [8, 27, 10009, 461], CH_UP = [33, 427], CH_DOWN = [34, 428];
   // ⚠ raise this with every new APK (same as versionName in android/app/build.gradle) – shown top right
-  var APP_VERSION = '5.3.3';
+  var APP_VERSION = '5.3.4';
   var APP_AUTHOR = 'Alexandros Tsapournias';
   /** 📰 What's new – newest first. Every line is English and is translated through i18n.js */
   var CHANGES = [
+    { v: '5.3.4', d: '24.12.2026', items: [
+      '🎯 Subtitles match the video: the same quality (4K / 1080p / 720p), the same frame rate and the same copy (BluRay / WEB-DL) are chosen first – in every language',
+      '🖼️ The new Theatro icon now shows on the Fire TV / Android TV home screen after the update too (if not at once: restart the Fire TV once)'] },
     { v: '5.3.3', d: '24.12.2026', items: [
       '🔑 Subtitles: SubDL and SubSource too, each with your own free key – Settings → Subtitles → «🔑 Subtitle sites with your own key», with the steps and a QR code'] },
     { v: '5.3.2', d: '24.12.2026', items: [

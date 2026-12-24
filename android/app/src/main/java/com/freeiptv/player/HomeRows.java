@@ -96,7 +96,7 @@ public final class HomeRows {
             ch = ContentUris.parseId(u);
             sp.edit().putLong("channel", ch).apply();
             try (OutputStream os = cr.openOutputStream(TvContract.buildChannelLogoUri(ch))) {     // the app icon beside the row
-                Bitmap b = BitmapFactory.decodeResource(c.getResources(), R.mipmap.ic_launcher);
+                Bitmap b = BitmapFactory.decodeResource(c.getResources(), R.mipmap.ic_theatro);
                 if (os != null && b != null) b.compress(Bitmap.CompressFormat.PNG, 100, os);
             } catch (Throwable ignored) { }
             try { TvContract.requestChannelBrowsable(c, ch); } catch (Throwable ignored) { }
@@ -174,13 +174,13 @@ public final class HomeRows {
                 JSONObject f = all.getJSONObject(i);
                 String img = f.optString("img", f.optString("logo"));
                 Bitmap bmp = img.isEmpty() ? null : download(img);
-                if (bmp == null) bmp = BitmapFactory.decodeResource(c.getResources(), R.drawable.banner);
+                if (bmp == null) bmp = BitmapFactory.decodeResource(c.getResources(), R.drawable.banner_theatro);
                 ContentRecommendation.Builder b = new ContentRecommendation.Builder()
                         .setIdTag("fiptv" + i)
                         .setTitle(f.optString("name"))
                         .setText(f.optString("now", f.optString("sub", "Theatro")))
                         .setContentImage(bmp)
-                        .setBadgeIcon(R.mipmap.ic_launcher)
+                        .setBadgeIcon(R.mipmap.ic_theatro)
                         .setContentIntentData(ContentRecommendation.INTENT_TYPE_ACTIVITY, openIntent(c, f.optString("key")), 7100 + i, null);
                 if (f.optLong("dur") > 0) b.setProgress((int) (f.optLong("dur") / 1000), (int) (f.optLong("pos") / 1000));
                 Notification n = b.build().getNotificationObject(c);

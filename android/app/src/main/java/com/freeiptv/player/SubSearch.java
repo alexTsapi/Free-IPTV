@@ -31,6 +31,7 @@ public final class SubSearch {
     public static final class Result {
         public String source, label, lang;
         public int downloads;
+        public double fps;                               // 5.3.4 · frame rate the subtitle was made for, when the site says it
         String a = "", b = "", c = "", d = "";          // what the download step needs
     }
 
@@ -128,6 +129,44 @@ public final class SubSearch {
     }
 
     /** starts (once) the search + download of the best candidates; returns at once */
+    // ─────────────── 5.3.4 · 🎯 the video's quality, known before the download (from the name: «4K», «FHD», «WEB-DL» …) ───────────────
+    static volatile String HINT_RES = "", HINT_SRC = "";
+    static volatile double HINT_FPS = 0;
+    public static void hint(String streamName) {
+        String n = streamName == null ? "" : streamName;
+        String r = resTag(n);
+        if (r.isEmpty()) {
+            if (Pattern.compile("(?i)\\b(fhd|full ?hd)\\b").matcher(n).find()) r = "1080p";
+            else if (Pattern.compile("(?i)\\bhd\\b").matcher(n).find()) r = "720p";
+        }
+        HINT_RES = r;
+        HINT_SRC = srcTag(n);
+    }
+    /** BluRay / WEB-DL / WEBRip / HDTV / DVD … – the kind of copy a subtitle (or a video) was made from */
+    public static String srcTag(String label) {
+        String l = label == null ? "" : label.toLowerCase(Locale.ROOT);
+        if (l.matches("(?s).*\\b(blu-?ray|bdrip|brrip|bdremux|remux)\\b.*")) return "bluray";
+        if (l.matches("(?s).*\\bweb[-. ]?dl\\b.*")) return "webdl";
+        if (l.matches("(?s).*\\bweb[-. ]?rip\\b.*")) return "webrip";
+        if (l.matches("(?s).*\\b(hdtv|pdtv)\\b.*")) return "hdtv";
+        if (l.matches("(?s).*\\b(dvdrip|dvd)\\b.*")) return "dvd";
+        if (l.matches("(?s).*\\bweb\\b.*")) return "webdl";
+        return "";
+    }
+    /** before any download: the results that match the video's quality and frame rate go first */
+    static int preScore(Result r, String res, String src, double fps) {
+        int s = 0;
+        String t = resTag(r.label);
+        if (!res.isEmpty() && t.equals(res)) s += 30; else if (!res.isEmpty() && !t.isEmpty()) s -= 10;
+        String k = srcTag(r.label);
+        if (!src.isEmpty() && k.equals(src)) s += 15;
+        if (fps > 0 && r.fps > 0) s += Math.abs(fps - r.fps) < 0.05 ? 25 : -10;
+        return s + Math.min(10, (int) Math.round(Math.log10(Math.max(1, r.downloads)) * 3));
+    }
+    static double dbl(String s) {
+        try { double d = Double.parseDouble(s == null ? "" : s.trim().replace(',', '.')); return d > 5 && d < 121 ? d : 0; } catch (Exception e) { return 0; }
+    }
+
     public static Job prefetch(List<String> titles, String year, int season, int episode, String lang) {
         String k = jobKey(titles.isEmpty() ? "" : titles.get(0), season, episode, lang);
         Job old = JOBS.get(k);
@@ -147,9 +186,12 @@ public final class SubSearch {
                 // tries the free sites first and takes at most one OpenSubtitles.com file, only when nothing else was found
                 top = new ArrayList<>();
                 Result firstOsc = null;
-                for (Result r : j.results) {
+                final String hr = HINT_RES, hs = HINT_SRC; final double hf = HINT_FPS;
+                List<Result> ranked = new ArrayList<>(j.results);
+                Collections.sort(ranked, (x, y) -> preScore(y, hr, hs, hf) - preScore(x, hr, hs, hf));   // 5.3.4 · same quality first
+                for (Result r : ranked) {
                     if ("OpenSubtitles.com".equals(r.source)) { if (firstOsc == null) firstOsc = r; continue; }
-                    if (top.size() < 6) top.add(r);
+                    if (top.size() < 10) top.add(r);
                 }
                 if (top.isEmpty() && firstOsc != null) top.add(firstOsc);
             }
@@ -506,6 +548,7 @@ public final class SubSearch {
             String rel = o.optString("MovieReleaseName", "").trim();
             x.label = rel.isEmpty() ? o.optString("SubFileName", name) : rel;
             x.downloads = num(o.optString("SubDownloadsCnt", "0"));
+            x.fps = dbl(o.optString("MovieFPS", ""));
             x.a = link;
             out.add(x);
         }
@@ -581,6 +624,7 @@ public final class SubSearch {
             String rel = at.optString("release", "").trim();
             x.label = rel.isEmpty() ? files.getJSONObject(0).optString("file_name", name) : rel;
             x.downloads = at.optInt("download_count", 0);
+            x.fps = dbl(at.optString("fps", ""));
             x.a = fid;
             out.add(x);
         }
@@ -689,6 +733,7 @@ public final class SubSearch {
                 String rel = x0.optString("release_name", "").trim();
                 x.label = rel.isEmpty() ? x0.optString("name", title) : rel;
                 x.downloads = 30 - Math.min(29, i);                               // the site lists the best first
+                x.fps = dbl(x0.optString("fps", ""));
                 x.a = url;
                 out.add(x);
             }
@@ -939,6 +984,20 @@ public final class SubSearch {
      * (the end credits) – that is what tells the right release apart, together with 720p / 1080p in its name.
      */
     public static int fitScore(String srt, String label, long videoMs, String videoRes, int downloads) {
+        return fitScore(srt, label, videoMs, videoRes, downloads, 0, 0, "");
+    }
+
+    /** 5.3.4 · also the frame rate (23.976 / 25 …) and the kind of copy (BluRay / WEB-DL …) of the video */
+    public static int fitScore(String srt, String label, long videoMs, String videoRes, int downloads, double subFps, double videoFps, String videoSrc) {
+        int score = fitScore0(srt, label, videoMs, videoRes, downloads);
+        if (score <= -1000) return score;
+        if (subFps > 0 && videoFps > 0) score += Math.abs(subFps - videoFps) < 0.05 ? 20 : -8;
+        String k = srcTag(label);
+        if (videoSrc != null && !videoSrc.isEmpty() && k.equals(videoSrc)) score += 10;
+        return score;
+    }
+
+    private static int fitScore0(String srt, String label, long videoMs, String videoRes, int downloads) {
         int score = 0;
         long last = lastCueMs(srt);
         if (last <= 0) return -1000;
@@ -949,8 +1008,8 @@ public final class SubSearch {
             else score += gap > 0 ? 25 : 5;                                     // ends far too early / too late: another cut
         }
         String tag = resTag(label);
-        if (!videoRes.isEmpty() && tag.equals(videoRes)) score += 15;
-        else if (!tag.isEmpty() && !videoRes.isEmpty()) score -= 5;
+        if (!videoRes.isEmpty() && tag.equals(videoRes)) score += 25;                 // 5.3.4 · same quality counts more
+        else if (!tag.isEmpty() && !videoRes.isEmpty()) score -= 8;
         score += Math.min(10, (int) Math.round(Math.log10(Math.max(1, downloads)) * 3));
         return score;
     }

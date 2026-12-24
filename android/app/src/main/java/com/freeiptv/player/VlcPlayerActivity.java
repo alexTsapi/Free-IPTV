@@ -316,6 +316,8 @@ public class VlcPlayerActivity extends Activity {
             List<String> nm = new ArrayList<>();
             nm.add(subQ);
             nm.addAll(subAlts);
+            SubSearch.hint(title());                                 // 5.3.4 · «4K / FHD / WEB-DL» in the name → those subtitles first
+            SubSearch.HINT_FPS = 0;
             SubSearch.prefetch(nm, subYear, subSeason, subEpisode, autoSubLang);
         }
     }
@@ -695,6 +697,13 @@ public class VlcPlayerActivity extends Activity {
         return false;
     }
 
+    /** 5.3.4 · the video's frame rate (23.976, 25 …), read through reflection like the rest */
+    private double videoFps() {
+        Object tr = call(mp, "getCurrentVideoTrack");
+        double n = num(field(tr, "frameRateNum")), d = num(field(tr, "frameRateDen"));
+        return n > 0 && d > 0 ? Math.round(n / d * 1000) / 1000.0 : 0;
+    }
+
     private String videoRes() {
         int h = (int) num(field(call(mp, "getCurrentVideoTrack"), "height"));
         return h >= 1800 ? "2160p" : h >= 900 ? "1080p" : h >= 650 ? "720p" : h >= 500 ? "576p" : h > 0 ? "480p" : "";
@@ -733,10 +742,13 @@ public class VlcPlayerActivity extends Activity {
                 while (!finished && System.currentTimeMillis() - t0 < 45000) {
                     long len = mp != null ? mp.getLength() : 0;
                     String res = videoRes();
+                    double vfps = videoFps();
+                    if (vfps > 0) SubSearch.HINT_FPS = vfps;
+                    String vsrc = SubSearch.srcTag(title());
                     if (len <= 0 && System.currentTimeMillis() - t0 < 12000) { Thread.sleep(300); continue; }   // length known after a few s
                     for (java.util.Map.Entry<SubSearch.Result, String> e : job.texts.entrySet()) {
                         if (!scored.add(e.getKey())) continue;
-                        int sc = SubSearch.fitScore(e.getValue(), e.getKey().label, len, res, e.getKey().downloads);
+                        int sc = SubSearch.fitScore(e.getValue(), e.getKey().label, len, res, e.getKey().downloads, e.getKey().fps, vfps, vsrc);
                         if (sc > bestScore) { bestScore = sc; best = e.getValue(); bestLabel = e.getKey().label; }
                     }
                     // a subtitle that fits the length is put on at once; otherwise the best one when all are in
