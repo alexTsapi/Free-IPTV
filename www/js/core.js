@@ -475,7 +475,15 @@ var Core = (function () {
     });
   }
 
-  function loadSource(src, progress) {
+  function loadSource(src, progress, fileText) {
+    if (src.type === 'm3ufile') {                       // 📁 5.6 · a playlist from a file: the text is kept on the device
+      progress(tr('Reading the playlist…'));
+      var tp = fileText != null ? Promise.resolve(fileText) : store.get('m3uf_' + src.fid);
+      return tp.then(function (t) {
+        if (!t) throw new Error(tr('The file of this playlist is not on this device – choose the file again.'));
+        return parseM3UAsync(checkM3U(t)).then(function (g) { return { groups: g, msg: tr('Playlist loaded'), tvg: g.tvgUrl || '' }; });
+      });
+    }
     if (src.type === 'xtream') {
       return xtreamLoad(src, progress).catch(function (apiErr) {
         if (apiErr.auth) throw apiErr;
@@ -576,6 +584,7 @@ var Core = (function () {
   function describeSource(src) {
     if (!src) return '';
     var host = function (u) { var m = /^https?:\/\/([^\/:?#]+)/i.exec(u || ''); return m ? m[1] : u; };
+    if (src.type === 'm3ufile') return '📁 ' + (src.name || 'M3U');
     return src.type === 'xtream' ? 'Xtream · ' + src.user + ' @ ' + host(src.server) : 'M3U · ' + host(src.location);
   }
 

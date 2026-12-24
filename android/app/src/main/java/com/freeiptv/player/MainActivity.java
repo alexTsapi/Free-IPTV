@@ -13,6 +13,7 @@ import android.view.View;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
 import android.webkit.JavascriptInterface;
+import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -41,6 +42,8 @@ public class MainActivity extends Activity {
     static String payload() { return PAYLOAD; }
 
     private static final int REQ_PLAY = 1;
+    private static final int REQ_FILE = 7;                 // 📁 5.6 · an M3U file from the device
+    private ValueCallback<Uri[]> fileCb;
     private WebView web;
     private LocalServer localServer;
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -71,7 +74,28 @@ public class MainActivity extends Activity {
         s.setLoadWithOverviewMode(true);
 
         web.setWebViewClient(new WebViewClient());
-        web.setWebChromeClient(new WebChromeClient());
+        web.setWebChromeClient(new WebChromeClient() {
+            // 📁 5.6 · <input type="file"> → the system's file picker (phones, tablets, boxes with a file manager)
+            @Override
+            public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
+                if (fileCb != null) { try { fileCb.onReceiveValue(null); } catch (Exception ignored) { } }
+                Intent i = new Intent(Intent.ACTION_GET_CONTENT);
+                i.addCategory(Intent.CATEGORY_OPENABLE);
+                i.setType("*/*");
+                if (i.resolveActivity(getPackageManager()) == null) {          // Fire TV & many TVs: no file picker at all
+                    fileCb = null;
+                    web.evaluateJavascript("window.app && app.noFilePicker && app.noFilePicker()", null);
+                    return false;
+                }
+                fileCb = cb;
+                try { startActivityForResult(i, REQ_FILE); return true; }
+                catch (Exception e) {
+                    fileCb = null;
+                    web.evaluateJavascript("window.app && app.noFilePicker && app.noFilePicker()", null);
+                    return false;
+                }
+            }
+        });
         web.addJavascriptInterface(new Bridge(), "AndroidApp");
         web.setBackgroundColor(0xFF0E1016);
         web.setFocusable(true);
@@ -253,6 +277,15 @@ public class MainActivity extends Activity {
     @SuppressWarnings("deprecation")
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQ_FILE) {
+            if (fileCb != null) {
+                Uri u = (resultCode == RESULT_OK && data != null) ? data.getData() : null;
+                fileCb.onReceiveValue(u != null ? new Uri[]{ u } : null);
+                fileCb = null;
+            }
+            web.requestFocus();
+            return;
+        }
         if (requestCode == REQ_PLAY) playerOpen = false;
         if (requestCode == REQ_PLAY && data != null) {
             String r = data.getStringExtra("result");

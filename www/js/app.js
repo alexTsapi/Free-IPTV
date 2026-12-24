@@ -30,10 +30,12 @@
   var CHUNK = /Android|Tizen|Web0S|webOS/i.test(navigator.userAgent) ? 60 : 120, RECENT_LIMIT = 60, SEARCH_LIMIT = 1000;
   var BACK_KEYS = [8, 27, 10009, 461], CH_UP = [33, 427], CH_DOWN = [34, 428];
   // ⚠ raise this with every new APK (same as versionName in android/app/build.gradle) – shown top right
-  var APP_VERSION = '5.5.1';
+  var APP_VERSION = '5.6';
   var APP_AUTHOR = 'Alexandros Tsapournias';
   /** 📰 What's new – newest first. Every line is English and is translated through i18n.js */
   var CHANGES = [
+    { v: '5.6', d: '25.12.2026', items: [
+      '📁 Add an M3U playlist from a file (phone, tablet, PC, boxes with a file manager) – it travels with «📤 Send my lists» to the TV too'] },
     { v: '5.5.1', d: '24.12.2026', items: [
       '🎭 Genre categories show only titles from the categories you have open – hidden, deleted or locked categories (and titles you hid) stay out'] },
     { v: '5.5', d: '24.12.2026', items: [
@@ -782,6 +784,11 @@
   function reloadActive() {
     var it = activeItem();
     if (!it) { showScreen('playlists'); return; }
+    if (it.source && it.source.type === 'm3ufile') {        // 📁 a file cannot be downloaded again: choose the newer copy
+      return modal({ title: T('🔄 Refresh'), text: T('This playlist is the file «{0}». Choose the newer copy of the file.', it.source.name || ''),
+        buttons: [{ label: T('📁 Choose the file'), value: true, primary: true }, { label: T('Cancel'), value: null }] })
+        .then(function (v) { if (v) pickM3uFile(it); });
+    }
     loadPlaylist(it.source, { merge: true, report: true });
   }
 
@@ -859,12 +866,44 @@
     loadPlaylist(src, { newName: name });
   }
 
+  // ───── 📁 5.6 · an M3U playlist from a file (phone, tablet, PC, boxes with a file manager) ─────
+  function pickM3uFile(forItem) {
+    var inp = $('f-file');
+    if (!inp) return;
+    inp.value = '';
+    FILEPICK.item = forItem || null;
+    FILEPICK.t = Date.now();
+    inp.onchange = function () {
+      var f = inp.files && inp.files[0];
+      if (!f) return;
+      if (f.size > 80 * 1024 * 1024) { modal({ title: T('📁 M3U file'), text: T('The file is too big ({0} MB).', Math.round(f.size / 1048576)) }); return; }
+      var rd = new FileReader();
+      rd.onload = function () {
+        var text = String(rd.result || '');
+        if (!/#EXTM3U|#EXTINF/i.test(text.slice(0, 200000))) { modal({ title: T('📁 M3U file'), text: T('«{0}» is not an M3U playlist.', f.name) }); return; }
+        var it = FILEPICK.item;
+        if (it) { loadPlaylist(it.source, { merge: true, report: true, text: text }); return; }      // a newer copy of the same list
+        var src = { type: 'm3ufile', name: f.name, fid: uid() };
+        var name = ($('f-name').value || '').trim() || f.name.replace(/\.(m3u8?|txt)$/i, '');
+        loadPlaylist(src, { newName: name, text: text });
+      };
+      rd.onerror = function () { modal({ title: T('📁 M3U file'), text: T('Could not read the file.') }); };
+      rd.readAsText(f);
+    };
+    inp.click();
+  }
+  var FILEPICK = { item: null, t: 0 };
+  function noFilePicker() {
+    modal({ title: T('📁 M3U file'), text: T('This TV has no file picker. Two easy ways:\n\n1. Add the file in the Theatro app on your phone or PC, then «📤 Send my lists» to this TV – the file goes with it.\n2. Or install a file manager on the TV (e.g. «X-plore» or «File Commander») and press the button again.') });
+  }
+
   function loadPlaylist(src, opts) {
     var prevAt = (!opts.newName && activeItem()) ? activeItem().updatedAt || 0 : 0;   // 5.4 · the last refresh, for «what is new»
     modal({ title: T('Loading playlist'), text: T('Connecting to {0} …', Core.describeSource(src)), buttons: [], noClose: true });
     var t0 = Date.now();
     dlog('load playlist ' + Core.describeSource(src));
-    return Core.loadSource(src, function (t) { $('m-text').textContent = t; }).then(function (res) {
+    return Core.loadSource(src, function (t) { $('m-text').textContent = t; }, opts.text).then(function (res) {
+      if (opts.text != null && src.type === 'm3ufile') Core.store.set('m3uf_' + src.fid, opts.text);     // 📁 kept for reloads and «Send my lists»
       dlog('loaded in ' + (Date.now() - t0) + ' ms: ' + res.groups.length + ' categories · ' + (res.msg || ''));
       if (!res.groups.length) throw new Error(T('The playlist contains no channels.'));
       if (opts.newName) {
@@ -972,7 +1011,7 @@
         return Promise.all([Core.store.get('st_' + it.id), Core.store.get('pl_' + it.id)]).then(function (r) {
           var groups = (it.id === S.meta.active && S.data) ? S.data.groups : ((r[1] && r[1].groups) || []);
           var item = {}; for (var k in it) if (it.hasOwnProperty(k) && k !== 'acc') item[k] = it[k];
-          out.playlists.push({ item: item, state: r[0] || null, layout: groups.map(function (g) {
+          var pl = { item: item, state: r[0] || null, layout: groups.map(function (g) {
             var o = { o: g.orig_name, n: g.name, s: g.section, h: g.hidden ? 1 : 0, l: g.locked ? 1 : 0, c: g.custom ? 1 : 0 };
             if (g.lazy) { o.z = 1; o.cat = g.cat_id; return o; }
             o.ch = g.channels.map(function (c) { return c.key; });
@@ -980,7 +1019,10 @@
             if (hid.length) o.hid = hid;
             g.channels.forEach(function (c) { if (c.name !== c.orig_name) { (o.ren = o.ren || {})[c.key] = c.name; } });
             return o;
-          }) });
+          }) };
+          out.playlists.push(pl);
+          if (it.source && it.source.type === 'm3ufile')                   // 📁 5.6 · the file travels with the list
+            return Core.store.get('m3uf_' + it.source.fid).then(function (t) { if (t) pl.m3u = t; });
         });
       });
     }, Promise.resolve()).then(function () { return JSON.stringify(out); });
@@ -1021,6 +1063,7 @@
           var id = same ? same.id : uid();
           var item = {}; for (var k in p.item) if (p.item.hasOwnProperty(k)) item[k] = p.item[k];
           item.id = id; item.needsReload = true;
+          if (p.m3u && item.source && item.source.type === 'm3ufile') Core.store.set('m3uf_' + item.source.fid, p.m3u);   // 📁 5.6
           if (same) S.meta.items[S.meta.items.indexOf(same)] = item; else S.meta.items.push(item);
           if (p.item.id === b.active) activeId = id;
           var groups = (p.layout || []).map(function (o) {
@@ -1310,7 +1353,7 @@
   function oneOn() { return settings().oneDevice !== false && cryptoOK() && !!window.WebSocket; }
   function oneSrc() {
     var src = source();
-    if (!src) return '';
+    if (!src || src.type === 'm3ufile') return '';
     return [src.type || '', String(src.server || src.location || src.url || '').toLowerCase().replace(/\/+$/, ''), src.user || '', src.pass || ''].join('|');
   }
   function oneParts() {
@@ -4902,6 +4945,7 @@
       case 'pl-add': openAdd(); break;
       case 'add-type': setAddType(arg); break;
       case 'add-save': addSave(); break;
+      case 'm3u-file': pickM3uFile(null); break;
       case 'edit': guardKids(toggleEdit); break;
       case 'manage': guardKids(function () { openManage('cats', null, null, 'browse'); }); break;
       case 'mg-back': mgClose(); break;
@@ -5153,6 +5197,7 @@
     },
     openFromHome: function (k) { openFromHome(k); },
     onXmltv: function (id, code, text) { var f = XNET[id]; delete XNET[id]; if (f) f(code, text); },
+    noFilePicker: noFilePicker,
     onNativeResult: function (json) {
       var r; try { r = JSON.parse(json); } catch (e) { return; }
       S.nativeOn = false; S.lastKeyAt = Date.now(); kidsStopTrack();
