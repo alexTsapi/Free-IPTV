@@ -1000,3 +1000,14 @@ body:not(.ui-classic) #s-browse:not(.vod) #items .li .epg { font-size: 0.82rem; 
 #nav .nv-exit .ni { color: #ff8a80; }
 #nav .nv-exit.focus { background: #c62828 !important; }
 #nav .nv-exit.focus .ni { color: #fff; }
+
+/* 🔄 5.4 · what the provider changed */
+.rf-head { color: #9aa4b6; margin: 0 0 0.6rem; }
+.rf-sec { padding: 0.5rem 0 0.7rem; border-bottom: 1px solid rgba(255,255,255,0.08); }
+.rf-sec h3 { margin: 0 0 0.35rem; font-size: 1.05em; }
+.rf-l { font-weight: 600; margin: 0.35rem 0 0.25rem; }
+.rf-names { display: flex; flex-wrap: wrap; gap: 0.3rem; max-height: 7.5em; overflow: auto; }
+.rf-names span { background: rgba(255,255,255,0.08); border-radius: 0.4rem; padding: 0.15rem 0.5rem; font-size: 0.88em; }
+.rf-names .rf-more { background: none; color: #9aa4b6; }
+.rf-ok { font-size: 1.1em; color: #8be28b; }
+.rf-note { color: #9aa4b6; font-size: 0.9em; }

@@ -30,10 +30,12 @@
   var CHUNK = /Android|Tizen|Web0S|webOS/i.test(navigator.userAgent) ? 60 : 120, RECENT_LIMIT = 60, SEARCH_LIMIT = 1000;
   var BACK_KEYS = [8, 27, 10009, 461], CH_UP = [33, 427], CH_DOWN = [34, 428];
   // ⚠ raise this with every new APK (same as versionName in android/app/build.gradle) – shown top right
-  var APP_VERSION = '5.3.4';
+  var APP_VERSION = '5.4';
   var APP_AUTHOR = 'Alexandros Tsapournias';
   /** 📰 What's new – newest first. Every line is English and is translated through i18n.js */
   var CHANGES = [
+    { v: '5.4', d: '24.12.2026', items: [
+      '🔄 Refresh button in the side menu, right under Search: it fetches the new channels, movies and series from your provider and shows in a window exactly what was added and what was removed'] },
     { v: '5.3.4', d: '24.12.2026', items: [
       '🎯 Subtitles match the video: the same quality (4K / 1080p / 720p), the same frame rate and the same copy (BluRay / WEB-DL) are chosen first – in every language',
       '🖼️ The new Theatro icon now shows on the Fire TV / Android TV home screen after the update too (if not at once: restart the Fire TV once)'] },
@@ -776,7 +778,53 @@
   function reloadActive() {
     var it = activeItem();
     if (!it) { showScreen('playlists'); return; }
-    loadPlaylist(it.source, { merge: true });
+    loadPlaylist(it.source, { merge: true, report: true });
+  }
+
+  /** 🔄 5.4 · after «Refresh»: one window that says exactly what the provider changed */
+  function reportChanges(it, d, prevAt) {
+    var lab = { live: T('📡 Live TV'), movie: T('🎬 Movies'), series: T('📺 Series') };
+    var catName = {};
+    S.data.groups.forEach(function (g) { if (g.cat_id) catName[g.section + ':' + g.cat_id] = g.name; });
+    var vod = Promise.resolve(null);
+    var xt = it.source && it.source.type === 'xtream';
+    if (xt && prevAt) {
+      var since = Math.floor(prevAt / 1000);
+      modal({ title: T('🔄 Refresh'), text: T('Looking for new movies and series…'), buttons: [], noClose: true });
+      vod = Core.xtNewSince(it.source, 'movie', since, function (t) { $('m-text').textContent = T('🎬 Movies') + ': ' + t; })
+        .then(function (m) { return Core.xtNewSince(it.source, 'series', since, function (t) { $('m-text').textContent = T('📺 Series') + ': ' + t; })
+          .then(function (s) { return { movie: m, series: s }; }, function () { return { movie: m }; }); }, function () { return null; });
+    }
+    return vod.then(function (nv) {
+      if (modalOpen() && M.opts && M.opts.noClose) closeModal();
+      var html = '', any = false;
+      var chips = function (arr, more) {
+        return '<div class="rf-names">' + arr.map(function (x) { return '<span>' + esc(x) + '</span>'; }).join('') +
+          (more > 0 ? '<span class="rf-more">' + esc(T('+{0} more', more)) + '</span>' : '') + '</div>';
+      };
+      ['live', 'movie', 'series'].forEach(function (k) {
+        var part = '';
+        var add = (d.secAdd && d.secAdd[k]) || [], del = (d.secDel && d.secDel[k]) || [];
+        if (d.add[k]) part += '<div class="rf-l">➕ ' + esc(T(k === 'live' ? '{0} new channels' : k === 'movie' ? '{0} new movies' : '{0} new series', d.add[k])) + '</div>' + chips(add.slice(0, 30), d.add[k] - Math.min(30, add.length));
+        if (nv && nv[k] && nv[k].n) {
+          var items = nv[k].items.slice(0, 30).map(function (x) { var c = catName[k + ':' + x.cat]; return x.name + (c ? ' · ' + c : ''); });
+          part += '<div class="rf-l">➕ ' + esc(T(k === 'movie' ? '{0} new movies' : '{0} new series or series with new episodes', nv[k].n)) + '</div>' + chips(items, nv[k].n - items.length);
+        }
+        if (d.del[k]) part += '<div class="rf-l">➖ ' + esc(T(k === 'live' ? '{0} channels removed' : k === 'movie' ? '{0} movies removed' : '{0} series removed', d.del[k])) + '</div>' + chips(del.slice(0, 30), d.del[k] - Math.min(30, del.length));
+        var ca = (d.catAddNames || []).filter(function (c) { return c.s === k; }).map(function (c) { return c.n; });
+        var cd = (d.catDelNames || []).filter(function (c) { return c.s === k; }).map(function (c) { return c.n; });
+        if (d.catAdd[k]) part += '<div class="rf-l">🗂 ' + esc(T('{0} new categories', d.catAdd[k])) + '</div>' + chips(ca, d.catAdd[k] - ca.length);
+        if (d.catDel[k]) part += '<div class="rf-l">🗑 ' + esc(T('{0} categories removed', d.catDel[k])) + '</div>' + chips(cd, d.catDel[k] - cd.length);
+        if (part) { any = true; html += '<div class="rf-sec"><h3>' + esc(lab[k]) + '</h3>' + part + '</div>'; }
+      });
+      var when = prevAt ? new Date(prevAt).toLocaleString(I18N.lang() === 'el' ? 'el-GR' : I18N.lang() === 'de' ? 'de-DE' : 'en-GB', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+      var head = '<p class="rf-head">' + esc(when ? T('Changes since the last refresh ({0}):', when) : T('Changes from the provider:')) + '</p>';
+      if (!any) html = '<p class="rf-ok">✔ ' + esc(T('Everything is up to date – the provider has nothing new.')) + '</p>';
+      if (xt && !prevAt) html += '<p class="rf-note">' + esc(T('New movies and series are shown from the next refresh on.')) + '</p>';
+      if (xt && prevAt && !nv) html += '<p class="rf-note">' + esc(T('The provider did not send the list of movies and series – try again later.')) + '</p>';
+      return modal({ title: T('🔄 Refreshed: {0}', it.name), html: head + html, wide: true, buttons: [{ label: T('OK'), value: true, primary: true }, { label: T('📜 All changes'), value: 'hist' }] })
+        .then(function (v) { if (v === 'hist') histShow(it); });
+    });
   }
 
   function openAdd() {
@@ -808,6 +856,7 @@
   }
 
   function loadPlaylist(src, opts) {
+    var prevAt = (!opts.newName && activeItem()) ? activeItem().updatedAt || 0 : 0;   // 5.4 · the last refresh, for «what is new»
     modal({ title: T('Loading playlist'), text: T('Connecting to {0} …', Core.describeSource(src)), buttons: [], noClose: true });
     var t0 = Date.now();
     dlog('load playlist ' + Core.describeSource(src));
@@ -827,6 +876,7 @@
         S.data.groups = r.groups;
         var dtx = histAdd(activeItem(), r.diff);
         msg += ' · ' + (dtx || T('no changes'));
+        if (opts.report) var report = r.diff;
       } else S.data.groups = res.groups;
       S.data.groups = applyRemoved(S.data.groups);
       S.data.groups.forEach(function (g) { if (g.lazy && !g.channels.length) { g.fetched = false; g.loading = null; } });
@@ -839,6 +889,7 @@
       rebuild(); saveAll(true); saveMeta();
       setTimeout(xmltvInit, 2000);
       closeModal();
+      if (report) { showScreen('home'); return reportChanges(it, report, prevAt); }
       toast(msg);
       showScreen('home');
       var liveCats = S.data.groups.filter(function (g) { return g.section === 'live'; }).length;
@@ -5086,7 +5137,7 @@
   function navMore() {
     modal({ title: T('More'), list: [
       { label: T('📅 TV guide'), value: 'guide' }, { label: T('🔖 My list'), value: 'mylist' },
-      { label: T('📋 Playlists'), value: 'playlists' }, { label: T('👤 Who is watching?'), value: 'profile' }, { label: T('🔄 Reload'), value: 'reload' },
+      { label: T('📋 Playlists'), value: 'playlists' }, { label: T('👤 Who is watching?'), value: 'profile' }, { label: T('🔄 Refresh'), value: 'reload' },
       { label: T('⚙ Settings'), value: 'settings' }, { label: T('📰 What\'s new'), value: 'set-news' }, { label: 'ℹ️ ' + T('About'), value: 'set-about' }, { label: T('⏻ Exit'), value: 'exit-app' }] })
       .then(function (v) { if (v) act(v, document.createElement('div')); });
   }

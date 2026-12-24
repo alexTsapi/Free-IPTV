@@ -498,7 +498,9 @@ var Core = (function () {
     var newAll = {}, used = {}, result = [], byOrig = {}, added = 0, lazyNew = {}, lazyUsed = {};
     // 📜 4.3 · what changed: per section, channels / films added and gone, categories added and gone
     var z = function () { return { live: 0, movie: 0, series: 0 }; };
-    var diff = { add: z(), del: z(), catAdd: z(), catDel: z(), addNames: [], delNames: [] };
+    var diff = { add: z(), del: z(), catAdd: z(), catDel: z(), addNames: [], delNames: [],
+      secAdd: { live: [], movie: [], series: [] }, secDel: { live: [], movie: [], series: [] },   // 5.4 · names per section
+      catAddNames: [], catDelNames: [] };
     var oldLazy = {};
     old.forEach(function (og) { if (og.lazy) oldLazy[og.orig_name] = 1; });
     fresh.forEach(function (g) { if (g.lazy) lazyNew[g.orig_name] = g; });
@@ -511,7 +513,7 @@ var Core = (function () {
         result.push(og); byOrig[og.orig_name] = og;
         return;
       }
-      if (og.lazy) { if (diff.catDel[og.section] != null && !og.custom) diff.catDel[og.section]++; return; }   // category no longer offered by the provider
+      if (og.lazy) { if (diff.catDel[og.section] != null && !og.custom) { diff.catDel[og.section]++; if (diff.catDelNames.length < 40) diff.catDelNames.push({ s: og.section, n: og.name }); } return; }   // category no longer offered by the provider
       var kept = [];
       og.channels.forEach(function (oc) {
         var nc = newAll[oc.key];
@@ -522,27 +524,53 @@ var Core = (function () {
         } else if (!nc) {
           if (diff.del[og.section] != null) diff.del[og.section]++;
           if (diff.delNames.length < 15) diff.delNames.push(oc.name);
+          if (diff.secDel[og.section] && diff.secDel[og.section].length < 60) diff.secDel[og.section].push(oc.name);
         }
       });
+      if (!kept.length && og.channels.length && !og.custom && diff.catDel[og.section] != null) { diff.catDel[og.section]++; if (diff.catDelNames.length < 40) diff.catDelNames.push({ s: og.section, n: og.name }); }
       og.channels = kept;
       if (kept.length || og.custom) { result.push(og); if (!byOrig[og.orig_name]) byOrig[og.orig_name] = og; }
     });
     fresh.forEach(function (ng) {
       if (ng.lazy) {
-        if (!lazyUsed[ng.orig_name]) { lazyUsed[ng.orig_name] = 1; result.push(ng); if (!oldLazy[ng.orig_name] && diff.catAdd[ng.section] != null) diff.catAdd[ng.section]++; }
+        if (!lazyUsed[ng.orig_name]) { lazyUsed[ng.orig_name] = 1; result.push(ng); if (!oldLazy[ng.orig_name] && diff.catAdd[ng.section] != null) { diff.catAdd[ng.section]++; if (diff.catAddNames.length < 40) diff.catAddNames.push({ s: ng.section, n: ng.name }); } }
         return;
       }
       ng.channels.forEach(function (nc) {
         if (used[nc.key]) return;
         used[nc.key] = 1;
         var t = byOrig[ng.orig_name];
-        if (!t) { t = newGroup(ng.name, ng.section, false, ng.orig_name); result.push(t); byOrig[ng.orig_name] = t; }
+        if (!t) {
+          t = newGroup(ng.name, ng.section, false, ng.orig_name); result.push(t); byOrig[ng.orig_name] = t;
+          if (old.length && diff.catAdd[ng.section] != null) { diff.catAdd[ng.section]++; if (diff.catAddNames.length < 40) diff.catAddNames.push({ s: ng.section, n: ng.name }); }
+        }
         t.channels.push(nc); added++;
         if (diff.add[ng.section] != null) diff.add[ng.section]++;
         if (diff.addNames.length < 15) diff.addNames.push(nc.name);
+        if (diff.secAdd[ng.section] && diff.secAdd[ng.section].length < 60) diff.secAdd[ng.section].push(nc.name);
       });
     });
     return { groups: result, added: added, diff: diff };
+  }
+
+  /** 🔄 5.4 · movies / series the provider added (or series that got new episodes) after a moment – from the
+      «added» / «last_modified» time of each title, so nothing has to be kept from the last time */
+  function xtNewSince(src, section, sinceSec, progress) {
+    var act = section === 'movie' ? 'get_vod_streams' : 'get_series';
+    return httpJson(xtApi(src) + '&action=' + act, progress).then(function (list) {
+      var out = [], n = 0, all = 0;
+      asList(list).forEach(function (s) {
+        if (!s || typeof s !== 'object') return;
+        all++;
+        var t = parseInt(section === 'movie' ? s.added : (s.last_modified || s.added), 10) || 0;
+        if (t > 1e12) t = Math.floor(t / 1000);
+        if (t <= sinceSec || t > Date.now() / 1000 + 86400) return;
+        n++;
+        out.push({ name: String(s.name || '').trim(), t: t, cat: String(s.category_id || ''), year: s.year || s.releaseDate || '' });
+      });
+      out.sort(function (a, b) { return b.t - a.t; });
+      return { n: n, all: all, items: out.slice(0, 60) };
+    });
   }
 
   function describeSource(src) {
@@ -596,6 +624,6 @@ var Core = (function () {
   };
 
   return { setEpgShift: function (fn) { epgShiftFn = fn; }, httpGet: httpGet, httpJson: httpJson, parseM3U: parseM3U, parseM3UAsync: parseM3UAsync, exportM3U: exportM3U, parseXtreamUrl: parseXtreamUrl,
-    xtBase: xtBase, xtCategory: xtCategory, xtSectionAll: xtSectionAll, xtAccount: xtAccount, xtVodInfo: xtVodInfo, xtSeriesInfo: xtSeriesInfo, xtShortEpg: xtShortEpg, xtGuide: xtGuide, xtGuideAll: xtGuideAll, xtNowNext: xtNowNext, srtToVtt: srtToVtt, pnSearch: pnSearch, pnDownloadUrl: pnDownloadUrl, xtArchive: xtArchive, xtCatchupUrl: xtCatchupUrl, loadSource: loadSource,
+    xtBase: xtBase, xtCategory: xtCategory, xtSectionAll: xtSectionAll, xtNewSince: xtNewSince, xtAccount: xtAccount, xtVodInfo: xtVodInfo, xtSeriesInfo: xtSeriesInfo, xtShortEpg: xtShortEpg, xtGuide: xtGuide, xtGuideAll: xtGuideAll, xtNowNext: xtNowNext, srtToVtt: srtToVtt, pnSearch: pnSearch, pnDownloadUrl: pnDownloadUrl, xtArchive: xtArchive, xtCatchupUrl: xtCatchupUrl, loadSource: loadSource,
     mergeLibrary: mergeLibrary, newGroup: newGroup, describeSource: describeSource, fmtMs: fmtMs, store: store };
 })();
