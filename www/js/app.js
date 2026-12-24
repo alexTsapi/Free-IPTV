@@ -30,10 +30,12 @@
   var CHUNK = /Android|Tizen|Web0S|webOS/i.test(navigator.userAgent) ? 60 : 120, RECENT_LIMIT = 60, SEARCH_LIMIT = 1000;
   var BACK_KEYS = [8, 27, 10009, 461], CH_UP = [33, 427], CH_DOWN = [34, 428];
   // ⚠ raise this with every new APK (same as versionName in android/app/build.gradle) – shown top right
-  var APP_VERSION = '5.4';
+  var APP_VERSION = '5.5';
   var APP_AUTHOR = 'Alexandros Tsapournias';
   /** 📰 What's new – newest first. Every line is English and is translated through i18n.js */
   var CHANGES = [
+    { v: '5.5', d: '24.12.2026', items: [
+      '🎭 Genre categories in Movies and Series – Comedy, Action, Drama, Horror, Animation & kids … – all titles of the provider of that genre in one place, the newest year first'] },
     { v: '5.4', d: '24.12.2026', items: [
       '🔄 Refresh button in the side menu, right under Search: it fetches the new channels, movies and series from your provider and shows in a window exactly what was added and what was removed'] },
     { v: '5.3.4', d: '24.12.2026', items: [
@@ -2093,7 +2095,17 @@
       r[0].concat(r[1]).forEach(function (x) { x.list.forEach(function (c) { idx.push([sNorm(c.name), c, x.g]); }); });
       SQ.idx = idx;
     }, function (e) { dlog('SEARCH index ' + (e && e.message || e)); SQ.idx = null; SQ.idxFor = ''; })
-      .then(function () { SQ.loading = false; searchState(); if (S.screen === 'search' && SQ.q) searchRun(true); });
+      .then(function () {
+        SQ.loading = false; searchState(); if (S.screen === 'search' && SQ.q) searchRun(true);
+        if (GEN.wait && S.screen === 'browse' && S.cur && /^genre:/.test(S.cur.v || '')) {      // 🎭 5.5
+          GEN.wait = false;
+          if (!SQ.idx) { $('items').innerHTML = '<div class="more">' + esc(T('Could not load: {0}', T('the list of the provider'))) + '</div>'; return; }
+          var hadF = Nav.cur && $('items').contains(Nav.cur), cv = S.cur.v;
+          renderCats();
+          S.catList.forEach(function (c, k) { if (c.v === cv) selectCat(k); });
+          if (hadF || gridOn()) { var f = $('items').querySelector('[data-f]'); if (f) Nav.focus(f); }
+        }
+      });
   }
   function searchState() {
     if (!$('sr-state')) return;
@@ -2215,6 +2227,7 @@
     $('v-update').textContent = 'v' + APP_VERSION;
     if ($('v-about')) $('v-about').textContent = 'v' + APP_VERSION + ' · ' + APP_AUTHOR;
     if ($('v-ui')) $('v-ui').textContent = (classicUi() ? T('🪶 Classic (light)') : T('✨ 4.0 – new look')) + (settings().ui ? '' : ' · ' + T('Auto'));
+    if ($('v-genres')) $('v-genres').textContent = settings().genres === false ? T('Off') : T('On');
     if ($('v-tidy')) $('v-tidy').textContent = settings().tidyCats === 'off' ? T('Off') : T('On') + (tidyWords().length ? ' · ' + tidyWords().length + ' ' + T('own words') : '');
     if ($('v-one')) $('v-one').textContent = settings().oneDevice === false ? T('Off') : T('On');
     $('v-prof').textContent = profiles().length > 1 ? profAv(cp) + ' ' + profName(cp) + ' · ' + T('{0} profiles', profiles().length) : T('Off');
@@ -2495,6 +2508,87 @@
     secGroups().forEach(function (g) { if (!g.hidden && !(g.locked && !S.unlocked)) n += visibleCount(g); });
     return n;
   }
+  // ═════════ 🎭 5.5 · genre categories for movies / series: one place for all comedies, all action films … newest first ═════════
+  // A title belongs to a genre when its own genre (from the provider) or the name of its provider category has one of the words.
+  var GENRES = [
+    ['action', '💥 Action', ['action', 'δρασ', 'δραση', 'aktion', 'azione', 'accion', 'martial', 'πολεμικες τεχνες']],
+    ['comedy', '😂 Comedy', ['comedy', 'comedie', 'commedia', 'comedia', 'κωμωδ', 'komodie', 'komoedie', 'humor', 'χιουμορ', 'sitcom']],
+    ['drama', '🎭 Drama', ['drama', 'δραμα', 'dramma']],
+    ['thriller', '🔪 Thriller', ['thriller', 'θριλερ', 'suspense', 'αγωνια', 'spannung']],
+    ['horror', '👻 Horror', ['horror', 'τρομου', 'τρομος', 'horreur', 'terror', 'grusel']],
+    ['crime', '🕵️ Crime', ['crime', 'αστυνομ', 'krimi', 'policier', 'mystery', 'μυστηρ']],
+    ['scifi', '🚀 Sci-Fi', ['sci-fi', 'scifi', 'science fiction', 'science-fiction', 'επιστημονικ', 'φαντασιας', 'fantascienza']],
+    ['fantasy', '🧙 Fantasy', ['fantasy', 'fantastique', 'φανταστικ']],
+    ['adventure', '🗺️ Adventure', ['adventure', 'περιπετει', 'abenteuer', 'aventure', 'avventura']],
+    ['animation', '🧸 Animation & kids', ['animation', 'animated', 'anime', 'cartoon', 'κινουμεν', 'παιδικ', 'kids', 'kinder', 'family', 'οικογενει', 'familie', 'disney', 'pixar', 'μεταγλωττ']],
+    ['romance', '❤️ Romance', ['romance', 'romantic', 'ρομαντ', 'romantik', 'love', 'αισθηματ']],
+    ['war', '🎖️ War & history', ['war', 'πολεμ', 'krieg', 'guerre', 'guerra', 'history', 'historical', 'ιστορικ', 'histor']],
+    ['western', '🤠 Western', ['western', 'γουεστερν', 'καουμπο']],
+    ['docu', '🌍 Documentary', ['documentar', 'docu', 'ντοκιμαντερ', 'dokumentation', 'doku', 'nature', 'φυση']],
+    ['music', '🎵 Music', ['music', 'musical', 'μουσικ', 'musik', 'concert', 'συναυλι']],
+    ['sport', '⚽ Sport', ['sport', 'αθλητ']]
+  ];
+  var GEN = { cache: {}, for: '' };
+  function genreById(id) { for (var i = 0; i < GENRES.length; i++) if (GENRES[i][0] === id) return GENRES[i]; return null; }
+  function genreHit(words, text) {
+    if (!text) return false;
+    var t = ' ' + sNorm(text).replace(/[^a-z0-9α-ω\-]+/g, ' ') + ' ';
+    for (var i = 0; i < words.length; i++) {
+      var w = words[i];
+      if (w === 'war') { if (t.indexOf(' war ') >= 0) return true; }                       // «Star Wars» is not a war film
+      else if (w === 'love' || w === 'kids' || w === 'docu' || w === 'doku' || w === 'sport') { if (t.indexOf(' ' + w + ' ') >= 0 || t.indexOf(' ' + w + 's ') >= 0) return true; }
+      else if (t.indexOf(w) >= 0) return true;
+    }
+    return false;
+  }
+  /** all titles of this section that the user may see: the loaded categories + (Xtream) the provider's whole list */
+  function genrePool() {
+    var out = [], seen = {};
+    var add = function (c, g) {
+      if (!c || c.hidden || !g || g.hidden || !kidsOK(g) || (g.locked && !S.unlocked) || seen[c.key]) return;
+      seen[c.key] = 1; out.push([c, g]);
+    };
+    secGroups().forEach(function (g) { g.channels.forEach(function (c) { add(c, g); }); });
+    if (SQ.idx && SQ.idxFor === S.meta.active) SQ.idx.forEach(function (x) { if (x[2].section === S.section) add(x[1], x[2]); });
+    return out;
+  }
+  function genreNeedsIndex() {
+    var src = source();
+    return !!(src && src.type === 'xtream' && secGroups().some(function (g) { return g.lazy; }) && !(SQ.idx && SQ.idxFor === S.meta.active));
+  }
+  function genreList(id) {
+    var key = S.meta.active + '|' + S.section + '|' + (SQ.idx ? SQ.idx.length : 0) + '|' + (S.unlocked ? 1 : 0) + '|' + S.data.groups.length;
+    if (GEN.for !== key) {                                   // all genres in one pass over the list, kept until the list changes
+      GEN.for = key; GEN.cache = {};
+      var lists = {}, dups = {}, catHits = {};
+      GENRES.forEach(function (ge) { lists[ge[0]] = []; dups[ge[0]] = {}; });
+      genrePool().forEach(function (p) {
+        var c = p[0], g = p[1];
+        var ch = catHits[g.orig_name];
+        if (!ch) { ch = catHits[g.orig_name] = GENRES.filter(function (ge) { return genreHit(ge[2], g.name); }).map(function (ge) { return ge[0]; }); }
+        var hits = ch;
+        if (c.genre) {
+          var own = GENRES.filter(function (ge) { return genreHit(ge[2], c.genre); }).map(function (ge) { return ge[0]; });
+          if (own.length) hits = ch.concat(own);
+        }
+        if (!hits.length) return;
+        var d = sNorm(c.name).replace(/[^a-z0-9α-ω]+/g, '') + '|' + (c.year || '');       // the same film in two categories → once
+        hits.forEach(function (gid) {
+          if (dups[gid][d]) return;
+          dups[gid][d] = 1;
+          lists[gid].push(c);
+        });
+        if (!S.by[c.key]) S.by[c.key] = { c: c, g: g };
+      });
+      GENRES.forEach(function (ge) {
+        lists[ge[0]].sort(function (a, b) { return (b.year || 0) - (a.year || 0) || (b.added || 0) - (a.added || 0); });   // newest first
+      });
+      GEN.cache = lists;
+    }
+    return (GEN.cache[id] || []).slice();
+  }
+  function genreLabel(v) { var ge = genreById(String(v).slice(6)); return ge ? T(ge[1]) : ''; }
+
   function sameCat(c) {
     if (!S.cur) return false;
     return c.g ? S.cur.g === c.g : S.cur.v === c.v;
@@ -2531,6 +2625,9 @@
     var list = [];
     var lazySec = S.data.groups.some(function (g) { return g.lazy && g.section === S.section; });
     if (S.edit) list.push({ v: 'new' }); else { list.push({ v: 'fav' }); if (S.section !== 'live') list.push({ v: 'wl' }); list.push({ v: 'recent' }); if (!lazySec) list.push({ v: 'all' }); }
+    if (!S.edit && S.section !== 'live' && settings().genres !== false) GENRES.forEach(function (ge) {     // 🎭 5.5
+      if (genreNeedsIndex() || genreList(ge[0]).length) list.push({ v: 'genre:' + ge[0] });
+    });
     secGroups().forEach(function (g) { if (!g.hidden || S.edit) list.push({ g: g }); });
     S.catList = list;
     if (S.cur && S.cur.g && list.every(function (c) { return c.g !== S.cur.g; })) S.cur = null;
@@ -2546,6 +2643,7 @@
       else if (c.v === 'recent') label = T('🕘 Recently watched');
       else if (c.v === 'all') { label = T('📋 All'); cnt = allCount(); }
       else if (c.v === 'new') label = T('＋ New category');
+      else if (/^genre:/.test(c.v)) { label = esc(genreLabel(c.v)); cls += ' genre'; if (!genreNeedsIndex()) cnt = genreList(c.v.slice(6)).length; }
       else { label = (c.g.locked ? '🔒 ' : '') + esc(gname(c.g)); cnt = c.g.lazy && !c.g.fetched ? '' : visibleCount(c.g); if (c.g.hidden) { cls += ' dim'; label += T(' · hidden'); } }
       if (sameCat(c)) cls += ' sel';
       return '<div class="' + cls + '" data-f data-zone="cats" data-act="cat" data-i="' + i + '"><span class="tx">' + label + '</span>' +
@@ -2571,6 +2669,7 @@
   function catLabel(c) {
     if (!c) return '';
     if (c.g) return gname(c.g);
+    if (/^genre:/.test(c.v || '')) return genreLabel(c.v);
     return { fav: T('⭐ Favorites'), wl: T('🔖 My list'), recent: T('🕘 Recently watched'), all: T('📋 All') }[c.v] || '';
   }
   function gridLabel() {
@@ -2635,6 +2734,7 @@
       return all;
     }
     if (c.v === 'gsearch') return c.list.slice();
+    if (/^genre:/.test(c.v)) return genreList(c.v.slice(6));
     if (c.v === 'search') {
       var out = [], q = c.q;
       secGroups().some(function (g) {
@@ -2651,6 +2751,7 @@
     var c = S.cur;
     if (!c) return '';
     if (c.g) return gname(c.g);
+    if (/^genre:/.test(c.v || '')) return genreLabel(c.v) + ' · ' + T('newest first');
     return { wl: T('🔖 My list'), fav: T('Favorites'), recent: T('Recently watched'), all: T('All'), search: T('Search: “{0}”', c.q), gsearch: T('Search: “{0}”', c.q) }[c.v] || '';
   }
 
@@ -2748,6 +2849,17 @@
       }, function (e) {
         if (S.cur && S.cur.g === lg) bx.innerHTML = '<div class="more">' + esc(T('Could not load: {0}', (e && e.message) || e)) + '</div>';
       });
+      return;
+    }
+    if (S.cur && /^genre:/.test(S.cur.v || '') && genreNeedsIndex()) {      // 🎭 5.5 · the whole list once, then the genre
+      var gb = $('items');
+      S.list = []; S.rendered = 0; S.from = 0; S.spaceTop = 0;
+      gb.classList.remove('grid');
+      $('items-title').textContent = catTitle();
+      gb.innerHTML = '<div class="more">' + esc(T('⏳ Loading all movies & series of the provider…')) + '</div>';
+      GEN.wait = true;
+      searchIndex();
+      if (!SQ.loading && !SQ.idx) gb.innerHTML = '<div class="more">' + esc(T('Could not load: {0}', T('the list of the provider'))) + '</div>';
       return;
     }
     var list = currentChannels(), box = $('items');
@@ -4801,6 +4913,11 @@
       case 'set-xmltv': xmltvMenu(); break;
       case 'set-log': logMenu(); break;
       case 'set-news': whatsNew(null); break;
+      case 'set-genres':                     // 🎭 5.5
+        modal({ title: T('🎭 Genre categories (movies & series)'), text: T('Adds categories like «😂 Comedy» or «💥 Action» on top of the movies and series: all titles of the provider of that genre in one place, the newest first.'),
+          list: [{ label: T('On'), value: 'on' }, { label: T('Off'), value: 'off' }] })
+          .then(function (v) { if (!v) return; settings().genres = v === 'on'; GEN.for = ''; saveMeta(); renderSettings(); });
+        break;
       case 'set-tidy':
         modal({ title: T('🧹 Tidy category names'), text: T('Removes junk from the category names on the screen – «GR |», «FHD», «VIP», ★ – so you read only the name. The playlist itself does not change. Names you renamed yourself stay as you wrote them.'),
           list: [{ label: T('On'), value: 'on' }, { label: T('Off'), value: 'off' }, { label: T('✎ Also remove my own words…'), value: 'words' }] })
