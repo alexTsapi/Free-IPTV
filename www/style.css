@@ -1006,8 +1006,28 @@ body:not(.ui-classic) #s-browse:not(.vod) #items .li .epg { font-size: 0.82rem; 
 .rf-sec { padding: 0.5rem 0 0.7rem; border-bottom: 1px solid rgba(255,255,255,0.08); }
 .rf-sec h3 { margin: 0 0 0.35rem; font-size: 1.05em; }
 .rf-l { font-weight: 600; margin: 0.35rem 0 0.25rem; }
-.rf-names { display: flex; flex-wrap: wrap; gap: 0.3rem; max-height: 7.5em; overflow: auto; }
+.rf-names { display: flex; flex-wrap: wrap; gap: 0.3rem; }
 .rf-names span { background: rgba(255,255,255,0.08); border-radius: 0.4rem; padding: 0.15rem 0.5rem; font-size: 0.88em; }
 .rf-names .rf-more { background: none; color: #9aa4b6; }
 .rf-ok { font-size: 1.1em; color: #8be28b; }
 .rf-note { color: #9aa4b6; font-size: 0.9em; }
+
+/* 📜 5.6.1 · everything scrolls when it does not fit */
+#nav { overflow-x: hidden; overflow-y: auto; scrollbar-width: none; }
+#nav::-webkit-scrollbar { display: none; }
+#nav > * { flex-shrink: 0; }
+#nav .nv-sp { flex: 1 0 0.5rem; }
+.mbox { overflow: hidden; }
+.mbox > * { flex-shrink: 0; }
+#m-text { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding-right: 0.3rem; }
+#m-text::-webkit-scrollbar { width: 0.4rem; }
+#m-text::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.25); border-radius: 0.2rem; }
+#m-list { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
+.screen { overflow-y: auto; }
+.screen > .bar, .screen > header { flex-shrink: 0; }
+@media (max-width: 820px) {
+  #nav { overflow: visible; }
+  #nav > * { flex-shrink: 1; }
+}
+.screen { scrollbar-width: none; }
+.screen::-webkit-scrollbar { display: none; }

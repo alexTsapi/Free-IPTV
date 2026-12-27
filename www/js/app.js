@@ -30,10 +30,12 @@
   var CHUNK = /Android|Tizen|Web0S|webOS/i.test(navigator.userAgent) ? 60 : 120, RECENT_LIMIT = 60, SEARCH_LIMIT = 1000;
   var BACK_KEYS = [8, 27, 10009, 461], CH_UP = [33, 427], CH_DOWN = [34, 428];
   // ⚠ raise this with every new APK (same as versionName in android/app/build.gradle) – shown top right
-  var APP_VERSION = '5.6';
+  var APP_VERSION = '5.6.1';
   var APP_AUTHOR = 'Alexandros Tsapournias';
   /** 📰 What's new – newest first. Every line is English and is translated through i18n.js */
   var CHANGES = [
+    { v: '5.6.1', d: '27.12.2026', items: [
+      '📜 Everything scrolls: the side menu (⏻ Exit is reachable again), long windows like «🔄 Refreshed» (▲▼ on the remote scroll the text) and any screen that does not fit'] },
     { v: '5.6', d: '25.12.2026', items: [
       '📁 Add an M3U playlist from a file (phone, tablet, PC, boxes with a file manager) – it travels with «📤 Send my lists» to the TV too'] },
     { v: '5.5.1', d: '24.12.2026', items: [
@@ -484,6 +486,19 @@
     }
   };
 
+  /** 📜 5.6.1 · a long text in a window (e.g. «what the provider changed»): with the remote ▲▼ scroll it while the focus is on the buttons */
+  function modalTextScroll(d) {
+    var t = $('m-text'), c = Nav.cur;
+    if (!t || t.classList.contains('hidden') || t.scrollHeight <= t.clientHeight + 2) return false;
+    if (t.querySelector('[data-f]') && !(c && c.closest('#m-btns'))) return false;              // the text has its own buttons: move between them
+    if (c && !c.closest('#m-btns')) return false;
+    if (d < 0 && ($('m-list').children.length || visible($('m-input')))) return false;
+    var step = Math.max(40, Math.round(t.clientHeight * 0.7));
+    if (d > 0 && t.scrollTop + t.clientHeight < t.scrollHeight - 2) { t.scrollTop += step; return true; }
+    if (d < 0 && t.scrollTop > 0) { t.scrollTop -= step; return true; }
+    return false;
+  }
+
   function ensureVisible(el) {
     // rows that scroll sideways (home): keep the card in view
     var h = el.parentElement;
@@ -657,6 +672,7 @@
       $('m-title').textContent = o.title || '';
       if (o.html) $('m-text').innerHTML = o.html; else $('m-text').textContent = o.text || '';
       $('m-text').classList.toggle('hidden', !o.text && !o.html);
+      $('m-text').scrollTop = 0;
       var inp = $('m-input');
       if (o.input) {
         inp.classList.remove('hidden'); inp.type = o.input.type || 'text';
@@ -5054,6 +5070,7 @@
     if (S.trailerOn) { if (inArr(k, BACK_KEYS) || k === 13) closeTrailer(); return true; }   // 🎞 trailer on screen
     if (inArr(k, BACK_KEYS)) { back(); return true; }
     if (modalOpen()) {
+      if ((k === 38 || k === 40) && modalTextScroll(k === 38 ? -1 : 1)) return true;     // 📜 5.6.1 · long text: ▲▼ scroll it
       if (k >= 37 && k <= 40) Nav.move(['left', 'up', 'right', 'down'][k - 37]);
       else if (k === 13) activate(Nav.cur);
       else return false;
