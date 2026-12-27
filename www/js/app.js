@@ -30,10 +30,12 @@
   var CHUNK = /Android|Tizen|Web0S|webOS/i.test(navigator.userAgent) ? 60 : 120, RECENT_LIMIT = 60, SEARCH_LIMIT = 1000;
   var BACK_KEYS = [8, 27, 10009, 461], CH_UP = [33, 427], CH_DOWN = [34, 428];
   // ⚠ raise this with every new APK (same as versionName in android/app/build.gradle) – shown top right
-  var APP_VERSION = '5.6.1';
+  var APP_VERSION = '5.6.2';
   var APP_AUTHOR = 'Alexandros Tsapournias';
   /** 📰 What's new – newest first. Every line is English and is translated through i18n.js */
   var CHANGES = [
+    { v: '5.6.2', d: '27.12.2026', items: [
+      '🛠 Fixes: the colour buttons of the remote opened the subtitle-keys menu – now each has its own menu again; search no longer shows titles from hidden or deleted categories; after «🔄 Refresh» search and genres use the new list; small text fixes'] },
     { v: '5.6.1', d: '27.12.2026', items: [
       '📜 Everything scrolls: the side menu (⏻ Exit is reachable again), long windows like «🔄 Refreshed» (▲▼ on the remote scroll the text) and any screen that does not fit'] },
     { v: '5.6', d: '25.12.2026', items: [
@@ -933,6 +935,7 @@
       if (opts.merge && S.data.groups.length) {
         var r = Core.mergeLibrary(S.data.groups, res.groups);
         S.data.groups = r.groups;
+        SQ.idx = null; SQ.idxFor = ''; GEN.for = '';           // 5.6.2 · search & genres read the fresh list next time
         var dtx = histAdd(activeItem(), r.diff);
         msg += ' · ' + (dtx || T('no changes'));
         if (opts.report) var report = r.diff;
@@ -2189,9 +2192,12 @@
         if (sNorm(e.c.name).indexOf(n) >= 0 && GS[e.g.section].length < 300) { seenK[k] = 1; GS[e.g.section].push(e.c); }
       });
       if (SQ.idx && SQ.idxFor === S.meta.active) {
+        var curG = {};                                     // 5.6.2 · the category as it is NOW (hidden / deleted later → not found)
+        S.data.groups.forEach(function (g) { curG[g.orig_name] = g; });
         SQ.idx.forEach(function (x) {
-          var c = x[1], g = x[2];
-          if (seenK[c.key] || x[0].indexOf(n) < 0 || g.hidden || !kidsOK(g) || (g.locked && !S.unlocked) || GS[g.section].length >= 300) return;
+          var c = x[1], g = curG[x[2].orig_name];
+          if (!g || seenK[c.key] || x[0].indexOf(n) < 0 || g.hidden || !kidsOK(g) || (g.locked && !S.unlocked) || !GS[g.section] || GS[g.section].length >= 300) return;
+          if (g.hiddenKeys && g.hiddenKeys[c.key]) return;
           seenK[c.key] = 1; GS[g.section].push(c);
           if (!S.by[c.key]) S.by[c.key] = { c: c, g: g };
         });
@@ -3991,7 +3997,7 @@
     return n;
   }
   /** 5.3.3 · the three big subtitle sites that need the user's own free key */
-  function keysMenu() {
+  function subKeysMenu() {
     var sk = settings().subKeys || {}, oc = settings().osc || {};
     var st = function (on) { return on ? '✅ ' + T('On') : T('Off'); };
     modal({ title: T('🔑 Subtitle sites with your own key'), text: T('These big sites (the ones Kodi, Jellyfin and Stremio use) give subtitles only with a free key of your own. Each takes a couple of minutes, best on the phone or the PC. Without keys Theatro still searches OpenSubtitles.org, Podnapisi, GreekSubs and YIFY.'),
@@ -4023,7 +4029,7 @@
     modal({ title: '🔑 ' + d.name + ' (' + T('optional') + ')', html: html, wide: true, list: [
       { label: '🔑 ' + T('API key') + ': ' + (k ? k.slice(0, 4) + '••••' + k.slice(-3) : T('not set')), value: 'k' },
       { label: '✔ ' + T('Test'), value: 'test' }, { label: '🗑 ' + T('Remove'), value: 'del' }, { label: '✔ ' + T('Done'), value: 'done' }] }).then(function (v) {
-      if (!v || v === 'done') return keysMenu();
+      if (!v || v === 'done') return subKeysMenu();
       var c = settings().subKeys || {};
       if (v === 'k') return askText('🔑 ' + T('API key') + ' – ' + d.name, c[id] || '').then(function (x) {
         if (x != null) { c[id] = x.replace(/\s+/g, ''); settings().subKeys = c; saveMeta(); renderSettings(); }
@@ -4066,7 +4072,7 @@
       { label: '✔ ' + T('Test'), value: 'test' },
       { label: '🗑 ' + T('Remove'), value: 'del' },
       { label: '✔ ' + T('Done'), value: 'done' }] }).then(function (v) {
-      if (!v || v === 'done') return keysMenu();
+      if (!v || v === 'done') return subKeysMenu();
       var c = settings().osc || {};
       var save = function () { settings().osc = c; saveMeta(); renderSettings(); oscMenu(); };
       if (v === 'k') return askText(T('🔑 API key from opensubtitles.com'), c.k || '').then(function (x) { if (x == null) return oscMenu(); c.k = x.replace(/\s+/g, ''); save(); });
@@ -4621,6 +4627,7 @@
     mgPaint(el); mgCount();
   }
   function mgSetAll(on) {
+    if (!MG) return;                                      // 5.6.2 · the manage screen is not open
     MG.view.forEach(function (i) { MG.rows[i].on = on; });
     MG.dirty = true;
     [].forEach.call($('mg-list').querySelectorAll('[data-act="mg-toggle"]'), mgPaint);
@@ -4644,11 +4651,13 @@
     return [shown, hid];
   }
   function mgSave() {
+    if (!MG) return;                                      // 5.6.2 · the manage screen is not open
     var kidsSave = MG.mode === 'kids', n = mgApply();
     toast(kidsSave ? T('Saved: {0} categories allowed', n[0]) : T('Saved: {0} shown, {1} hidden', n[0], n[1]));
     mgClose();
   }
   function mgDelete() {
+    if (!MG) return;                                      // 5.6.2 · the manage screen is not open
     var del = MG.rows.filter(function (r) { return !r.on; });
     if (!del.length) { toast(T('Nothing selected to delete')); return; }
     confirmBox(T('🗑 Delete unchecked'), T('Delete {0} unchecked items permanently?\nHidden items can be shown again later – deleted ones cannot (they also stay deleted after a reload).', del.length), T('Delete'))
@@ -5038,7 +5047,7 @@
       case 'set-rc': rcMenu(); break;
       case 'set-conn': settings().connCheck = settings().connCheck === 'off' ? 'on' : 'off'; saveMeta(); renderSettings(); break;
       case 'set-sublangs': subLangsMenu(); break;
-      case 'set-osc': keysMenu(); break;
+      case 'set-osc': subKeysMenu(); break;
       case 'set-autosubs': settings().autoSubs = settings().autoSubs === 'off' ? 'on' : 'off'; saveMeta(); renderSettings();
         if (settings().autoSubs !== 'off' && settings().subLang === 'off') toast(T('Choose the subtitle language in «💬 Preferred subtitles»')); break;
       case 'set-text': lookMenu('text'); break;

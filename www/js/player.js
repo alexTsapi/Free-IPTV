@@ -177,7 +177,7 @@ var Player = (function () {
       try {
         if (webapis.avplay.getState() === 'PLAYING') webapis.avplay.pause(); else webapis.avplay.play();
       } catch (e) { /* */ }
-    } else if (video) { if (video.paused) video.play(); else video.pause(); }
+    } else if (video) { if (video.paused) { var pp = video.play(); if (pp && pp['catch']) pp['catch'](function () { /* no source / blocked */ }); } else video.pause(); }
   }
 
   function paused() {
