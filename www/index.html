@@ -203,6 +203,7 @@
     <div id="set-tabs" class="set-tabs">
       <div class="btn" data-f data-zone="settabs" data-act="set-tab" data-arg="gen" data-i18n>⚙ General</div>
       <div class="btn" data-f data-zone="settabs" data-act="set-tab" data-arg="play" data-i18n>▶ Player</div>
+      <div class="btn" data-f data-zone="settabs" data-act="set-tab" data-arg="sound" data-i18n>🔊 Sound</div>
       <div class="btn" data-f data-zone="settabs" data-act="set-tab" data-arg="subs" data-i18n>💬 Subtitles</div>
       <div class="btn" data-f data-zone="settabs" data-act="set-tab" data-arg="guide" data-i18n>📅 Guide</div>
       <div class="btn" data-f data-zone="settabs" data-act="set-tab" data-arg="family" data-i18n>👨‍👩‍👧 Family</div>
@@ -219,7 +220,11 @@
       <div data-sec="play" class="srow" data-f data-zone="set" data-act="set-buffer"><span data-i18n>⏳ Buffer (against stuttering)</span><span class="val" id="v-buffer"></span></div>
       <div data-sec="play" class="srow" data-f data-zone="set" data-act="set-preview"><span data-i18n>📺 Live TV preview on the right</span><span class="val" id="v-preview"></span></div>
       <div data-sec="play" class="srow" data-f data-zone="set" data-act="set-next"><span data-i18n>⏭ Next episode automatically</span><span class="val" id="v-next"></span></div>
-      <div data-sec="play" class="srow" data-f data-zone="set" data-act="set-alang"><span data-i18n>🎧 Preferred audio language</span><span class="val" id="v-alang"></span></div>
+      <div data-sec="sound" class="srow" data-f data-zone="set" data-act="set-soundfix"><span data-i18n>🩺 No sound? Fix it step by step</span><span class="val" id="v-soundfix"></span></div>
+      <div data-sec="sound" class="srow" data-f data-zone="set" data-act="set-beep"><span data-i18n>🔔 Test the sound (two beeps)</span><span class="val"></span></div>
+      <div data-sec="sound" class="srow hidden" id="row-aout" data-f data-zone="set" data-act="set-aout"><span data-i18n>🔈 Sound output</span><span class="val" id="v-aout"></span></div>
+      <div data-sec="sound" class="srow hidden" id="row-tzweb" data-f data-zone="set" data-act="set-tzweb"><span data-i18n>📺 Samsung: player</span><span class="val" id="v-tzweb"></span></div>
+      <div data-sec="sound" class="srow" data-f data-zone="set" data-act="set-alang"><span data-i18n>🎧 Preferred audio language</span><span class="val" id="v-alang"></span></div>
       <div data-sec="subs" class="srow" data-f data-zone="set" data-act="set-slang"><span data-i18n>💬 Preferred subtitles</span><span class="val" id="v-slang"></span></div>
       <div data-sec="subs" class="srow" data-f data-zone="set" data-act="set-sublangs"><span data-i18n>🌐 Languages to search for subtitles (only these)</span><span class="val" id="v-sublangs"></span></div>
       <div id="row-osc" data-sec="subs" class="srow" data-f data-zone="set" data-act="set-osc"><span data-i18n>🔑 Subtitle sites with your own key (optional)</span><span class="val" id="v-osc"></span></div>
@@ -238,7 +243,7 @@
       <div data-sec="gen" class="srow" data-f data-zone="set" data-act="set-remauto"><span data-i18n>🛟 Remote help on this TV</span><span class="val" id="v-remauto"></span></div>
       <div data-sec="guide" class="srow" data-f data-zone="set" data-act="set-xmltv"><span data-i18n>📅 TV guide link (XMLTV) for M3U</span><span class="val" id="v-xmltv"></span></div>
       <div data-sec="play" class="srow hidden" id="row-afr" data-f data-zone="set" data-act="set-afr"><span data-i18n>🎞 Smooth picture (frame rate)</span><span class="val" id="v-afr"></span></div>
-      <div data-sec="play" class="srow hidden" id="row-pass" data-f data-zone="set" data-act="set-pass"><span data-i18n>🔊 Dolby to the soundbar (passthrough)</span><span class="val" id="v-pass"></span></div>
+      <div data-sec="sound" class="srow hidden" id="row-pass" data-f data-zone="set" data-act="set-pass"><span data-i18n>🔊 Dolby to the soundbar (passthrough)</span><span class="val" id="v-pass"></span></div>
       <div data-sec="play" class="srow" data-f data-zone="set" data-act="set-conn"><span data-i18n>🔌 Warn when the account plays on another device</span><span class="val" id="v-conn"></span></div>
       <div data-sec="play" class="srow" data-f data-zone="set" data-act="set-keys"><span data-i18n>🎨 Colour buttons of the remote</span><span class="val" id="v-keys"></span></div>
       <div data-sec="adv" class="srow" data-f data-zone="set" data-act="set-check"><span data-i18n>🩺 Check live channels (find dead ones)</span><span class="val"></span></div>

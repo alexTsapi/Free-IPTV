@@ -30,10 +30,12 @@
   var CHUNK = /Android|Tizen|Web0S|webOS/i.test(navigator.userAgent) ? 60 : 120, RECENT_LIMIT = 60, SEARCH_LIMIT = 1000;
   var BACK_KEYS = [8, 27, 10009, 461], CH_UP = [33, 427], CH_DOWN = [34, 428];
   // ⚠ raise this with every new APK (same as versionName in android/app/build.gradle) – shown top right
-  var APP_VERSION = '5.6.2';
+  var APP_VERSION = '5.7';
   var APP_AUTHOR = 'Alexandros Tsapournias';
   /** 📰 What's new – newest first. Every line is English and is translated through i18n.js */
   var CHANGES = [
+    { v: '5.7', d: '28.12.2026', items: [
+      '🔊 New «Sound» tab in Settings: a test beep, «🩺 No sound? Fix it step by step» (tries the safe ways one by one), sound output for Android boxes (AudioTrack / OpenSL ES / AAudio) and the player choice on Samsung TVs'] },
     { v: '5.6.2', d: '27.12.2026', items: [
       '🛠 Fixes: the colour buttons of the remote opened the subtitle-keys menu – now each has its own menu again; search no longer shows titles from hidden or deleted categories; after «🔄 Refresh» search and genres use the new list; small text fixes'] },
     { v: '5.6.1', d: '27.12.2026', items: [
@@ -2324,7 +2326,11 @@
       : XMLTV.data ? T('{0} channels', Object.keys(XMLTV.data.ch).length) : '…';
     settingsTab(S.setTab || 'gen', true);
     var andr = !!(window.AndroidApp && AndroidApp.hdmiDolby);
-    ['row-afr', 'row-pass'].forEach(function (id) { $(id).classList.toggle('hidden', !andr); });
+    ['row-afr', 'row-pass', 'row-aout'].forEach(function (id) { $(id).classList.toggle('hidden', !andr); });
+    $('row-tzweb').classList.toggle('hidden', Player.platform !== 'tizen');
+    $('v-aout').textContent = AOUTS[settings().aout || ''] ? T(AOUTS[settings().aout || '']) : T('Auto');
+    $('v-tzweb').textContent = tzWebOn() ? T('Web player') : T('Samsung player (AVPlay)');
+    $('v-soundfix').textContent = settings().soundFix ? T('step {0} of {1} tried', settings().soundFix, soundFixes().length) : '';
     if (andr) {
       $('v-afr').textContent = (settings().afr2 || 'off') === 'off' ? T('Off') : T('On');
       var pt = settings().pass2 || 'off', ok = false;
@@ -3688,6 +3694,7 @@
     if (sk && (sk.subdl || sk.subsource)) o.subKeys = { subdl: sk.subdl || '', subsource: sk.subsource || '' };
     o.afr = settings().afr2 || 'off';                     // 🎞 the TV follows the frame rate (opt-in since 2.9)
     o.passthrough = settings().pass2 || 'off';
+    o.aout = settings().aout || '';                       // 🔊 5.7 · sound output (Settings → Sound)
     o.accent = ACCENTS[accentOf()][0];
     o.ckeys = keyMap();                                     // 🎨 4.5 · colour buttons
     var pit = activeItem(); if (pit && pit.ua) o.ua = pit.ua;          // 🕵 4.2 · the playlist's own User-Agent
@@ -5055,6 +5062,10 @@
       case 'set-remauto': settings().remoteAuto = !settings().remoteAuto; saveMeta(); renderSettings(); break;
       case 'set-afr': afrMenu(); break;
       case 'set-pass': passMenu(); break;
+      case 'set-beep': beep(); toast(T('🔔 Two beeps – do you hear them?')); break;
+      case 'set-aout': aoutMenu(); break;
+      case 'set-tzweb': tzWebMenu(); break;
+      case 'set-soundfix': soundFix(); break;
       case 'season': renderEpisodes(i); break;
       case 'ep': S.epIdx = i; playVod(S.selected, S.seasons[S.season].episodes[i], 'ask'); break;
       case 'set-pin': case 'set-format': case 'set-reset': case 'set-code': case 'set-backup':
@@ -5612,6 +5623,71 @@
       list: [{ label: T('On'), value: 'on' }, { label: T('Off'), value: 'off' }] })
       .then(function (v) { if (!v) return; settings().afr2 = v; saveMeta(); renderSettings(); });
   }
+  // ═════════════════════════ 🔊 5.7 · Sound: a test beep, the sound output and a step-by-step fix ═════════════════════════
+  var AOUTS = { '': 'Auto', audiotrack: 'AudioTrack (most boxes)', opensles: 'OpenSL ES (older boxes)', aaudio: 'AAudio (new devices)' };
+  /** two short beeps through the device – if you hear them, the TV / box sound works and only the channel's sound is the problem */
+  function beep() {
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return false;
+      var ctx = beep.ctx || (beep.ctx = new AC());
+      if (ctx.resume) ctx.resume();
+      [[660, 0], [880, 0.35]].forEach(function (b) {
+        var o = ctx.createOscillator(), g = ctx.createGain(), t0 = ctx.currentTime + 0.05 + b[1];
+        o.frequency.value = b[0]; o.type = 'sine';
+        g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.4, t0 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.28);
+        o.connect(g); g.connect(ctx.destination); o.start(t0); o.stop(t0 + 0.3);
+      });
+      return true;
+    } catch (e) { return false; }
+  }
+  function tzWebOn() { try { return localStorage.getItem('theatro_tzweb') === '1'; } catch (e) { return false; } }
+  function setTzWeb(on) { try { localStorage.setItem('theatro_tzweb', on ? '1' : '0'); } catch (e) { /* */ } }
+  function aoutMenu() {
+    var cur = settings().aout || '';
+    modal({ title: T('🔈 Sound output'), text: T('How the sound leaves the app (VLC player). «Auto» is right for most TVs. If a box stays silent, try the others one by one.'),
+      list: Object.keys(AOUTS).map(function (k) { return { label: (k === cur ? '✓ ' : '') + T(AOUTS[k]), value: k || 'auto' }; }) })
+      .then(function (v) { if (!v) return; settings().aout = v === 'auto' ? '' : v; saveMeta(); renderSettings(); toast(T('Saved – it counts from the next channel')); });
+  }
+  function tzWebMenu() {
+    var on = tzWebOn();
+    modal({ title: T('📺 Samsung: player'), text: T('The Samsung player (AVPlay) plays almost everything. If you hear no sound, try the web player – the app starts again.'),
+      list: [{ label: (!on ? '✓ ' : '') + T('Samsung player (AVPlay)'), value: 'av' }, { label: (on ? '✓ ' : '') + T('Web player'), value: 'web' }] })
+      .then(function (v) { if (!v || (v === 'web') === on) return; setTzWeb(v === 'web'); location.reload(); });
+  }
+  /** the ways to try, in order – the safest first */
+  function soundFixes() {
+    if (Player.platform === 'android') return [
+      { t: 'VLC player, Dolby off, sound output Auto', f: function (st) { st.player = 'vlc'; st.pass2 = 'off'; st.aout = ''; } },
+      { t: 'Sound output AudioTrack', f: function (st) { st.player = 'vlc'; st.pass2 = 'off'; st.aout = 'audiotrack'; } },
+      { t: 'Sound output OpenSL ES', f: function (st) { st.player = 'vlc'; st.pass2 = 'off'; st.aout = 'opensles'; } },
+      { t: 'Sound output AAudio', f: function (st) { st.player = 'vlc'; st.pass2 = 'off'; st.aout = 'aaudio'; } }];
+    if (Player.platform === 'tizen') return [
+      { t: 'Web player', f: function () { setTzWeb(true); }, reload: true },
+      { t: 'Samsung player (AVPlay)', f: function () { setTzWeb(false); }, reload: true }];
+    return [];
+  }
+  function soundFix() {
+    beep();
+    modal({ title: T('🩺 No sound? Step 1'), text: T('You should hear two short beeps now.\n\nDid you hear them?'),
+      buttons: [{ label: T('✔ Yes, I heard them'), value: 'yes', primary: true }, { label: T('✖ No'), value: 'no' }, { label: T('🔔 Again'), value: 'again' }] })
+      .then(function (v) {
+        if (v === 'again') return soundFix();
+        if (v === 'no') return modal({ title: T('🩺 No sound'), text: T('Then the sound is off before the app – nothing in the app can fix that. Check:\n\n• the volume and mute of the TV and of the box (two remotes!)\n• on the box: Settings → Sound / Display & Sound → audio output «PCM» or «Stereo» instead of «Auto» / «Passthrough» / «Dolby»\n• on the TV: speaker «TV speaker» (not a soundbar that is off)\n\nThen press «🩺 No sound?» again.') });
+        if (v !== 'yes') return;
+        var list = soundFixes();
+        if (!list.length) return modal({ title: T('🩺 No sound'), text: T('The device plays sound, so the channel sends a sound this device cannot play (often Dolby AC3 or MP2). Try:\n\n• in the player, the 🎧 audio button – choose another sound track\n• Settings → Player → 📡 Live stream format: try TS / HLS\n• or watch this channel in the Android app (it plays every sound).') });
+        var st = settings(), n = (st.soundFix || 0) % list.length, fx = list[n];
+        fx.f(st);
+        st.soundFix = n + 1;
+        saveMeta();
+        renderSettings();
+        modal({ title: T('🩺 Way {0} of {1}', n + 1, list.length), text: T('The TV plays sound, so the problem is how the app sends it. I set now:\n\n➜ {0}\n\nPlay a channel. Still no sound? Come back here and press «🩺 No sound?» again – I will try the next way.\n\nOnly some channels silent? In the player press 🎧 and choose another sound track.', T(fx.t)) + (fx.reload ? '\n\n' + T('The app starts again now.') : ''),
+          buttons: [{ label: T('OK'), value: true, primary: true }] })
+          .then(function () { if (fx.reload) location.reload(); });
+      });
+  }
+
   function passMenu() {
     modal({ title: T('🔊 Dolby to the soundbar (passthrough)'), text: T('The Dolby sound (AC3 / E-AC3) goes untouched to the TV / soundbar / receiver – real 5.1. «Auto» does it only when the TV says it can. If you hear no sound with a channel, choose «Off».'),
       list: [{ label: T('Auto'), value: 'auto' }, { label: T('On'), value: 'on' }, { label: T('Off'), value: 'off' }] })

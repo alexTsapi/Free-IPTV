@@ -127,6 +127,7 @@ public class VlcPlayerActivity extends Activity {
     // what to search online for this film / episode (Podnapisi.net – free, no key)
     private String subQ = "", subYear = "", subLangsQ = "el,en";
     private boolean endedAll = false, dubbed = false;   // ⏭ played to the end · 🗣 already spoken in the subtitle language
+    private String aout = "";                            // 🔊 5.7 · sound output: "" = VLC chooses, audiotrack / opensles / aaudio
     private boolean afr = true, passOn = false;         // 🎞 frame rate matching · 🔊 Dolby passthrough
     private boolean passChanged = false;                // 3.4 · 🔊 changed with the bar button → saved in the app's settings
     private Button bSound;
@@ -213,6 +214,8 @@ public class VlcPlayerActivity extends Activity {
             JSONObject km = p.optJSONObject("ckeys");                                 // 🎨 4.5 · colour buttons
             if (km != null) { keyRed = km.optString("red", ""); keyGreen = km.optString("green", ""); keyYellow = km.optString("yellow", ""); keyBlue = km.optString("blue", ""); }
             try { String ac = p.optString("accent", ""); if (ac.matches("#[0-9a-fA-F]{6}")) accent = Color.parseColor(ac); } catch (Exception ignored) { }   // 🎨 4.4
+            String ao = p.optString("aout", "");
+            if (ao.equals("audiotrack") || ao.equals("opensles") || ao.equals("aaudio")) aout = ao;
             String pt = p.optString("passthrough", "auto");
             passOn = "on".equals(pt) || ("auto".equals(pt) && DisplayHelper.hdmiDolby(this));
             JSONObject sq = p.optJSONObject("subq");
@@ -330,7 +333,12 @@ public class VlcPlayerActivity extends Activity {
         args.add("--http-reconnect");
         args.add("--audio-time-stretch");
         if (passOn) args.add("--spdif");                 // 🔊 Dolby (AC3 / E-AC3) straight to the TV / soundbar
-        libVLC = new LibVLC(this, args);
+        if (!aout.isEmpty()) args.add("--aout=" + aout);   // 🔊 5.7 · some boxes / TVs stay silent with VLC's own choice
+        try { libVLC = new LibVLC(this, args); }
+        catch (Throwable e) {                             // that output does not exist on this device → VLC's own choice
+            args.remove("--aout=" + aout);
+            libVLC = new LibVLC(this, args);
+        }
         mp = new MediaPlayer(libVLC);
         mp.attachViews(layout1, null, true, false);
         mp.setEventListener(this::onVlcEvent);

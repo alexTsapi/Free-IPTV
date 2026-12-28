@@ -8,7 +8,9 @@ var Player = (function () {
   // window.AndroidApp = native bridge (Android app, or the Python PC app which sets AndroidApp.pc = true)
   var platform = window.AndroidApp ? (window.AndroidApp.pc ? 'pc' : 'android')
     : (/Tizen/i.test(ua) ? 'tizen' : (/Web0S|webOS|NetCast/i.test(ua) || window.PalmSystem ? 'webos' : 'web'));
-  var mode = window.AndroidApp ? 'native' : (platform === 'tizen' ? 'tizen' : 'html5');
+  var tzWeb = false;                                   // 🔊 5.7 · Samsung: the web player instead of AVPlay (Settings → Sound)
+  try { tzWeb = localStorage.getItem('theatro_tzweb') === '1'; } catch (e) { /* */ }
+  var mode = window.AndroidApp ? 'native' : (platform === 'tizen' && !tzWeb ? 'tizen' : 'html5');
   var handlers = {};
   var video = null, hls = null, mpg = null, avObj = null, layer = null;
   var tzState = 'idle', tzSubTimer = null;
