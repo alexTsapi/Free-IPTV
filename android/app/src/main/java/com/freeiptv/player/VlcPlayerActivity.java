@@ -126,7 +126,10 @@ public class VlcPlayerActivity extends Activity {
     private final ArrayList<String> subLangs = new ArrayList<>();
     // what to search online for this film / episode (Podnapisi.net – free, no key)
     private String subQ = "", subYear = "", subLangsQ = "el,en";
-    private boolean endedAll = false, dubbed = false;   // ⏭ played to the end · 🗣 already spoken in the subtitle language
+    private boolean endedAll = false, dubbed = false;
+    // 🔁 5.7.1 · film / episode: the last good place, so a dropped connection (long pause, provider timeout) goes on from there
+    private long lastVodMs = 0, lastVodLen = 0, pausedSince = 0, reopenAt = 0;
+    private int vodRetry = 0;   // ⏭ played to the end · 🗣 already spoken in the subtitle language
     private String aout = "";                            // 🔊 5.7 · sound output: "" = VLC chooses, audiotrack / opensles / aaudio
     private boolean afr = true, passOn = false;         // 🎞 frame rate matching · 🔊 Dolby passthrough
     private boolean passChanged = false;                // 3.4 · 🔊 changed with the bar button → saved in the app's settings
@@ -167,15 +170,15 @@ public class VlcPlayerActivity extends Activity {
     // ───────────── texts ─────────────
     private String t(String key) {
         String[][] el = {{"audio", "🎧 Ήχος"}, {"sbon", "🔊 Soundbar: ναι"}, {"sboff", "🔊 Soundbar: όχι"}, {"subs", "💬 Υπότιτλοι"}, {"off", "Κλειστό"}, {"none", "Δεν υπάρχουν"},
-                {"loading", "Φόρτωση…"}, {"error", "⚠ Αυτή η ροή δεν παίζει\n(εκτός λειτουργίας ή όριο συνδέσεων)"}, {"close", "✕ Κλείσιμο"},
+                {"loading", "Φόρτωση…"}, {"reconnect", "🔁 Ξανασύνδεση – συνεχίζω από εκεί που ήσουν"}, {"error", "⚠ Αυτή η ροή δεν παίζει\n(εκτός λειτουργίας ή όριο συνδέσεων)"}, {"close", "✕ Κλείσιμο"},
                 {"noprev", "Δεν υπάρχει προηγούμενο κανάλι"}, {"backup", "⚠ Το κανάλι δεν απαντά – δοκιμάζω εφεδρική πηγή"}, {"info", "ℹ Σήμα"}, {"dark", "🌙 Μόνο ήχος"}, {"darkhint", "🌙 Η οθόνη σβήνει, ο ήχος συνεχίζει · ένα κουμπί τη φέρνει πίσω"}, {"multi", "▣ 2 κανάλια"}, {"pick2", "Δεύτερο κανάλι"}, {"multihelp", "◀ ▶ αλλάζει ποιο ακούγεται · ▲▼ αλλάζει κανάλι · BACK κλείνει το δεύτερο"},
                 {"online", "🌐 Αναζήτηση υποτίτλων στο internet"}, {"autosub", "Υπότιτλοι μπήκαν αυτόματα"}, {"autosearch", "Ψάχνω υπότιτλους…"}, {"autonone", "Δεν βρέθηκαν υπότιτλοι"}, {"dubbed", "Μεταγλωττισμένο στη γλώσσα σου – δεν χρειάζονται υπότιτλοι"}, {"autoown", "Το βίντεο έχει ήδη υπότιτλους στη γλώσσα σου"}, {"sync", "⏱ Συγχρονισμός υποτίτλων"}, {"later", "Αργότερα"}, {"earlier", "Νωρίτερα"}, {"reset", "Μηδενισμός"}, {"fixed", "διορθώθηκε αυτόματα ο χρόνος"}, {"searching", "🌐 Ψάχνω υπότιτλους…"}, {"notfound", "Δεν βρέθηκαν υπότιτλοι στο internet"}, {"channels", "☰ Κανάλια"}, {"fill", "⛶ Γεμίζει την οθόνη"}, {"fit", "▭ Κανονικό μέγεθος"}, {"bright", "☀ Φωτεινότητα"}, {"vol", "🔊 Ένταση"}, {"format", "⚠ Δοκιμάζω άλλη μορφή:"}};
         String[][] de = {{"audio", "🎧 Ton"}, {"sbon", "🔊 Soundbar: an"}, {"sboff", "🔊 Soundbar: aus"}, {"subs", "💬 Untertitel"}, {"off", "Aus"}, {"none", "Keine Spuren"},
-                {"loading", "Wird geladen…"}, {"error", "⚠ Dieser Stream kann nicht abgespielt werden\n(offline oder Verbindungslimit erreicht)"}, {"close", "✕ Schließen"},
+                {"loading", "Wird geladen…"}, {"reconnect", "🔁 Neu verbinden – weiter an derselben Stelle"}, {"error", "⚠ Dieser Stream kann nicht abgespielt werden\n(offline oder Verbindungslimit erreicht)"}, {"close", "✕ Schließen"},
                 {"noprev", "Kein vorheriger Sender"}, {"backup", "⚠ Sender antwortet nicht – versuche Ersatzquelle"}, {"info", "ℹ Signal"}, {"dark", "🌙 Nur Ton"}, {"darkhint", "🌙 Bild aus, der Ton läuft weiter · eine Taste bringt es zurück"}, {"multi", "▣ 2 Sender"}, {"pick2", "Zweiter Sender"}, {"multihelp", "◀ ▶ wählt den Ton · ▲▼ wechselt Sender · BACK schließt den zweiten"},
                 {"online", "🌐 Untertitel im Internet suchen"}, {"autosub", "Untertitel automatisch eingeschaltet"}, {"autosearch", "Suche Untertitel…"}, {"autonone", "Keine Untertitel gefunden"}, {"dubbed", "In deiner Sprache synchronisiert – keine Untertitel nötig"}, {"autoown", "Das Video hat schon Untertitel in deiner Sprache"}, {"sync", "⏱ Untertitel synchronisieren"}, {"later", "Später"}, {"earlier", "Früher"}, {"reset", "Zurücksetzen"}, {"fixed", "Timing automatisch korrigiert"}, {"searching", "🌐 Suche Untertitel…"}, {"notfound", "Keine Untertitel im Internet gefunden"}, {"channels", "☰ Sender"}, {"fill", "⛶ Bildschirm füllen"}, {"fit", "▭ Normale Größe"}, {"bright", "☀ Helligkeit"}, {"vol", "🔊 Lautstärke"}, {"format", "⚠ Versuche anderes Format:"}};
         String[][] en = {{"audio", "🎧 Audio"}, {"sbon", "🔊 Soundbar: on"}, {"sboff", "🔊 Soundbar: off"}, {"subs", "💬 Subtitles"}, {"off", "Off"}, {"none", "No tracks"},
-                {"loading", "Loading…"}, {"error", "⚠ This stream could not be played\n(offline, or account limit reached)"}, {"close", "✕ Close"},
+                {"loading", "Loading…"}, {"reconnect", "🔁 Reconnecting – going on from where you were"}, {"error", "⚠ This stream could not be played\n(offline, or account limit reached)"}, {"close", "✕ Close"},
                 {"noprev", "No previous channel"}, {"backup", "⚠ Channel not answering – trying a backup source"}, {"info", "ℹ Signal"}, {"dark", "🌙 Sound only"}, {"darkhint", "🌙 The picture goes off, the sound goes on · any button brings it back"}, {"multi", "▣ 2 channels"}, {"pick2", "Second channel"}, {"multihelp", "◀ ▶ picks the sound · ▲▼ changes channel · BACK closes the second"},
                 {"online", "🌐 Search subtitles on the internet"}, {"autosub", "Subtitles switched on automatically"}, {"autosearch", "Looking for subtitles…"}, {"autonone", "No subtitles found"}, {"dubbed", "Dubbed in your language – no subtitles needed"}, {"autoown", "The video already has subtitles in your language"}, {"sync", "⏱ Subtitle timing"}, {"later", "Later"}, {"earlier", "Earlier"}, {"reset", "Reset"}, {"fixed", "timing fixed automatically"}, {"searching", "🌐 Searching subtitles…"}, {"notfound", "No subtitles found on the internet"}, {"channels", "☰ Channels"}, {"fill", "⛶ Fill screen"}, {"fit", "▭ Normal size"}, {"bright", "☀ Brightness"}, {"vol", "🔊 Volume"}, {"format", "⚠ Trying another format:"}};
         String[][] d = "el".equals(lang) ? el : "de".equals(lang) ? de : en;
@@ -515,6 +518,8 @@ public class VlcPlayerActivity extends Activity {
                 if (infoOn) infoView.setText(signalInfo());
                 if (!live) {
                     long tm = mp.getTime(), len = mp.getLength();
+                    if (mp.isPlaying() && tm > 0) { lastVodMs = tm; if (len > 0) lastVodLen = len; }
+                    if (vodRetry > 0 && mp.isPlaying() && now - reopenAt > 60000) vodRetry = 0;   // plays fine again
                     if (now - lastPosSave > 10000) savePos();        // 5.2 · the TV switched off mid-film: the place is kept
                     if (len > 0 && !userSeeking) seek.setProgress((int) (1000 * Math.max(0, tm) / len));
                     timeView.setText("  " + fmt(tm) + " / " + fmt(len));
@@ -619,15 +624,31 @@ public class VlcPlayerActivity extends Activity {
                 handler.postDelayed(hideOsd, 2500);
                 break;
             case MediaPlayer.Event.EncounteredError:
+                if (!live && reopenVod()) break;                 // 🔁 5.7.1 · the provider closed the film: open it again at the same place
                 if (!tryForget() && !tryOtherFormat() && !tryBackup()) { message(t("error"), 9000); showBar(); }
                 break;
             case MediaPlayer.Event.EndReached:
-                if (!live) { endedAll = true; finishWithResult(); }
+                if (!live) {
+                    // 🔁 5.7.1 · «the end» long before the real end = the connection was cut (e.g. after a long pause): go on, do not mark it watched
+                    if (lastVodLen > 0 && lastVodMs < lastVodLen - 90000 && reopenVod()) break;
+                    endedAll = true; finishWithResult();
+                }
                 else if (!tryForget() && !tryOtherFormat() && !tryBackup()) message(t("error"), 9000);
                 break;
             default:
                 break;
         }
+    }
+
+    /** 🔁 5.7.1 · a film / episode stopped by the provider: open the same address again a few seconds before where it was */
+    private boolean reopenVod() {
+        if (live || finished || lastVodMs <= 0 || vodRetry >= 3) return false;
+        vodRetry++;
+        reopenAt = System.currentTimeMillis();
+        final long from = Math.max(0, lastVodMs - 3000);
+        message(t("reconnect") + (vodRetry > 1 ? "  (" + vodRetry + "/3)" : ""), 4000);
+        handler.postDelayed(() -> { if (!finished) play(index, from); }, vodRetry == 1 ? 300 : 2000);
+        return true;
     }
 
     /** the channel failed or hangs: play the same channel from another category / list (HD → SD …) */
@@ -1003,7 +1024,18 @@ public class VlcPlayerActivity extends Activity {
     }
 
     private void togglePause() {
-        if (mp.isPlaying()) { mp.pause(); userPaused = true; } else { mp.play(); userPaused = false; }
+        if (mp.isPlaying()) { mp.pause(); userPaused = true; pausedSince = System.currentTimeMillis(); return; }
+        userPaused = false;
+        // 🔁 5.7.1 · paused for more than a minute: most providers have closed the film by now → open it again at the same place
+        if (!live && pausedSince > 0 && System.currentTimeMillis() - pausedSince > 60000) {
+            long tm = 0;
+            try { tm = mp.getTime(); } catch (Throwable ignored) { }
+            if (tm > 0) lastVodMs = tm;
+            pausedSince = 0;
+            if (lastVodMs > 0) { vodRetry = 0; reopenAt = System.currentTimeMillis(); message(t("reconnect"), 3000); play(index, Math.max(0, lastVodMs - 2000)); return; }
+        }
+        pausedSince = 0;
+        mp.play();
     }
 
     private void seekBy(int sec) {
@@ -1636,7 +1668,9 @@ public class VlcPlayerActivity extends Activity {
             r.put("live", live);
             r.put("index", index);
             r.put("key", index < keys.size() ? keys.get(index) : "");
-            r.put("pos", endedAll && len > 0 ? len : mp != null ? Math.max(0, mp.getTime()) : 0);
+            long cur = mp != null ? Math.max(0, mp.getTime()) : 0;
+            if (cur <= 0 && !live) cur = lastVodMs;                   // 🔁 5.7.1 · the stream was already cut: the last good place
+            r.put("pos", endedAll && len > 0 ? len : cur);
             r.put("dur", len > 0 ? len : -1);
             r.put("ended", endedAll);
             if (passChanged) r.put("pass", passOn ? "on" : "off");

@@ -153,7 +153,18 @@ public class PlayerActivity extends Activity {
                     Format f = player.getVideoFormat();
                     if (afr && f != null && f.frameRate > 0) DisplayHelper.matchFrameRate(PlayerActivity.this, f.frameRate);
                 }
-                if (state == Player.STATE_ENDED && !live) finishWithResult();
+                if (state == Player.STATE_ENDED && !live) {
+                    // 🔁 5.7.1 · «the end» long before the real end = the provider cut the connection: go on from the same place
+                    long d = player.getDuration(), pp = player.getCurrentPosition();
+                    if (d != C.TIME_UNSET && d > 0 && pp < d - 90000 && vodReopen < 3) {
+                        vodReopen++;
+                        player.seekTo(Math.max(0, pp - 2000));
+                        player.prepare();
+                        player.play();
+                        return;
+                    }
+                    finishWithResult();
+                }
             }
         });
         player.setMediaItems(items, Math.max(0, Math.min(index, items.size() - 1)), start > 0 ? start : C.TIME_UNSET);
@@ -247,6 +258,8 @@ public class PlayerActivity extends Activity {
         player.prepare();
         player.play();
     }
+
+    private int vodReopen = 0;                           // 🔁 5.7.1
 
     private void finishWithResult() {
         if (finished) return;

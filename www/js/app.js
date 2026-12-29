@@ -30,10 +30,12 @@
   var CHUNK = /Android|Tizen|Web0S|webOS/i.test(navigator.userAgent) ? 60 : 120, RECENT_LIMIT = 60, SEARCH_LIMIT = 1000;
   var BACK_KEYS = [8, 27, 10009, 461], CH_UP = [33, 427], CH_DOWN = [34, 428];
   // ⚠ raise this with every new APK (same as versionName in android/app/build.gradle) – shown top right
-  var APP_VERSION = '5.7';
+  var APP_VERSION = '5.7.1';
   var APP_AUTHOR = 'Alexandros Tsapournias';
   /** 📰 What's new – newest first. Every line is English and is translated through i18n.js */
   var CHANGES = [
+    { v: '5.7.1', d: '29.12.2026', items: [
+      '🔁 A film or episode paused for a long time no longer throws you out and starts from the beginning: the app reconnects and goes on from the same place (also when the provider cuts the connection)'] },
     { v: '5.7', d: '28.12.2026', items: [
       '🔊 New «Sound» tab in Settings: a test beep, «🩺 No sound? Fix it step by step» (tries the safe ways one by one), sound output for Android boxes (AudioTrack / OpenSL ES / AAudio) and the player choice on Samsung TVs'] },
     { v: '5.6.2', d: '27.12.2026', items: [
